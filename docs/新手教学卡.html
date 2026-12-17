@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>七步杀 · 新手教学卡</title>
+<style>
+  :root {
+    --ink: #2b2118;
+    --paper: #fffaf0;
+    --line: 3px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 20px 48px;
+    font-family: "KaiTi", "STKaiti", "楷体", "Comic Sans MS", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    background-color: #fdf3dc;
+    background-image:
+      radial-gradient(#e8cfa0 1px, transparent 1px),
+      radial-gradient(#e8cfa0 1px, transparent 1px);
+    background-size: 26px 26px;
+    background-position: 0 0, 13px 13px;
+  }
+  .page-head {
+    text-align: center;
+    margin: 0 auto 26px;
+    max-width: 900px;
+  }
+  .page-head h1 {
+    display: inline-block;
+    margin: 0;
+    padding: 6px 26px 10px;
+    font-size: 34px;
+    letter-spacing: 2px;
+    color: #fff;
+    background: #e8552f;
+    border: var(--line) solid var(--ink);
+    border-radius: 255px 16px 225px 16px / 16px 225px 16px 255px;
+    box-shadow: 5px 5px 0 var(--ink);
+    transform: rotate(-1.5deg);
+  }
+  .page-head p {
+    margin: 16px 0 0;
+    font-size: 16px;
+    color: #6b4f35;
+  }
+
+  .cards {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: stretch;
+    gap: 22px;
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+
+  .card {
+    position: relative;
+    flex: 1 1 288px;
+    max-width: 320px;
+    min-height: 660px;
+    padding: 18px 16px 14px;
+    background: var(--paper);
+    border: var(--line) solid var(--ink);
+    border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+    box-shadow: 7px 8px 0 var(--ink);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border: 2px dashed var(--accent);
+    border-radius: 225px 15px 255px 15px / 15px 255px 15px 225px;
+    opacity: .55;
+    pointer-events: none;
+  }
+  .c1 { --accent: #e0392b; --soft: #ffe1d6; }
+  .c2 { --accent: #6a3fc0; --soft: #ece0ff; }
+  .c3 { --accent: #138a5b; --soft: #d9f5e6; }
+  .c4 { --accent: #e07f12; --soft: #ffe9c4; }
+
+  .badge {
+    position: absolute;
+    top: 12px;
+    left: -10px;
+    z-index: 3;
+    padding: 5px 14px 6px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #fff;
+    background: var(--accent);
+    border: var(--line) solid var(--ink);
+    border-radius: 14px 4px 14px 4px;
+    box-shadow: 3px 3px 0 var(--ink);
+    transform: rotate(-6deg);
+  }
+  .card h2 {
+    margin: 14px 0 2px;
+    text-align: center;
+    font-size: 23px;
+    color: var(--accent);
+    text-shadow: 1px 1px 0 #fff, 2px 2px 0 rgba(0,0,0,.08);
+  }
+  .subtitle {
+    margin: 0 0 10px;
+    text-align: center;
+    font-size: 13px;
+    color: #7a6247;
+  }
+
+  .scene {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 4px;
+    min-height: 150px;
+    padding: 6px 2px 8px;
+    margin-bottom: 8px;
+    background: var(--soft);
+    border: 2px solid var(--accent);
+    border-radius: 18px 14px 20px 12px;
+  }
+  .chibi { width: 92px; height: 130px; flex: 0 0 auto; }
+  .chibi.small { width: 74px; height: 112px; }
+  .bubble {
+    position: absolute;
+    max-width: 132px;
+    padding: 7px 10px;
+    font-size: 12px;
+    line-height: 1.45;
+    background: #fff;
+    border: 2px solid var(--ink);
+    border-radius: 14px 14px 14px 3px;
+    box-shadow: 2px 2px 0 var(--ink);
+    z-index: 2;
+  }
+  .bubble::after {
+    content: "";
+    position: absolute;
+    left: 14px;
+    bottom: -11px;
+    border-width: 11px 10px 0 0;
+    border-style: solid;
+    border-color: var(--ink) transparent transparent transparent;
+  }
+  .bubble::before {
+    content: "";
+    position: absolute;
+    left: 15px;
+    bottom: -7px;
+    border-width: 8px 7px 0 0;
+    border-style: solid;
+    border-color: #fff transparent transparent transparent;
+    z-index: 1;
+  }
+  .b-left { top: 6px; left: 6px; }
+  .b-right { top: 6px; right: 6px; border-radius: 14px 14px 3px 14px; }
+  .b-right::after { left: auto; right: 14px; border-width: 11px 0 0 10px; }
+  .b-right::before { left: auto; right: 15px; border-width: 8px 0 0 7px; }
+
+  .points {
+    list-style: none;
+    margin: 0 0 12px;
+    padding: 0;
+    flex: 1 1 auto;
+  }
+  .point {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding: 7px 9px;
+    background: #fff;
+    border: 2px solid #d9c7a8;
+    border-left: 5px solid var(--accent);
+    border-radius: 9px 4px 9px 4px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .point .tag {
+    flex: 0 0 auto;
+    min-width: 34px;
+    padding: 1px 5px;
+    text-align: center;
+    font-weight: bold;
+    font-size: 12px;
+    color: #fff;
+    background: var(--accent);
+    border-radius: 6px 2px 6px 2px;
+  }
+  .point .body b { color: var(--accent); }
+
+  .seat-row {
+    display: flex;
+    justify-content: center;
+    gap: 3px;
+    flex-wrap: wrap;
+    margin-bottom: 9px;
+  }
+  .seat {
+    width: 50px;
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.25;
+    padding: 4px 2px;
+    background: #fff;
+    border: 2px solid var(--ink);
+    border-radius: 8px 3px 8px 3px;
+  }
+  .seat b { display: block; font-size: 12px; color: var(--accent); }
+  .seat.open { background: #ffe9a8; }
+
+  .ruler {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 12px;
+    margin-top: 4px;
+  }
+  .ruler span.line {
+    width: 54px;
+    height: 0;
+    border-top: 3px dashed var(--accent);
+    position: relative;
+  }
+
+  .hint {
+    flex: 0 0 auto;
+    margin-top: auto;
+    padding: 9px 11px;
+    font-size: 13px;
+    line-height: 1.5;
+    background: #fffbe8;
+    border: 3px dashed var(--accent);
+    border-radius: 12px 5px 12px 5px;
+  }
+  .hint b { color: var(--accent); }
+
+  .foot {
+    text-align: center;
+    margin-top: 24px;
+    font-size: 13px;
+    color: #7a6247;
+  }
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>七步杀 · 新手教学卡</h1>
+  <p>第一次玩也没关系，四张卡带你从零上手</p>
+</div>
+
+<div class="cards">
+
+  <!-- 卡 1：基本牌 -->
+  <section class="card c1">
+    <div class="badge">新手友好</div>
+    <h2>四张基本牌</h2>
+    <p class="subtitle">先认全最常用的四张，出牌就不慌</p>
+
+    <div class="scene">
+      <div class="bubble b-left">看我这一刀！</div>
+      <svg class="chibi" viewBox="0 0 100 130" aria-label="Q版武将挥刀">
+        <path d="M8 118 Q50 96 92 118 L92 128 L8 128 Z" fill="#e0392b" stroke="#2b2118" stroke-width="3"/>
+        <circle cx="50" cy="58" r="28" fill="#ffe0bd" stroke="#2b2118" stroke-width="3"/>
+        <path d="M22 52 Q26 20 50 22 Q76 20 78 52 Q62 38 50 40 Q36 38 22 52 Z" fill="#3b2b20" stroke="#2b2118" stroke-width="3"/>
+        <circle cx="41" cy="60" r="3.2" fill="#2b2118"/>
+        <circle cx="60" cy="60" r="3.2" fill="#2b2118"/>
+        <path d="M43 72 Q51 79 59 72" fill="none" stroke="#2b2118" stroke-width="3" stroke-linecap="round"/>
+        <path d="M78 30 L86 12 L90 16 L82 34 Z" fill="#e8e8e8" stroke="#2b2118" stroke-width="3"/>
+        <path d="M72 34 L88 30" stroke="#2b2118" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      <svg class="chibi small" viewBox="0 0 100 130" aria-label="Q版小将举桃">
+        <path d="M12 120 Q50 100 88 120 L88 128 L12 128 Z" fill="#f2b134" stroke="#2b2118" stroke-width="3"/>
+        <circle cx="50" cy="62" r="25" fill="#ffe0bd" stroke="#2b2118" stroke-width="3"/>
+        <path d="M25 58 Q30 28 50 30 Q72 28 75 58 Z" fill="#6b3f22" stroke="#2b2118" stroke-width="3"/>
+        <circle cx="42" cy="64" r="3" fill="#2b2118"/>
+        <circle cx="58" cy="64" r="3" fill="#2b2118"/>
+        <path d="M44 75 Q50 81 56 75" fill="none" stroke="#2b2118" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="78" cy="96" r="13" fill="#ff6b5e" stroke="#2b2118" stroke-width="3"/>
+        <path d="M78 83 Q84 76 90 80" fill="none" stroke="#2a9d4b" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      <div class="bubble b-right">我有桃，别慌</div>
+    </div>
+
+    <ul class="points">
+      <li class="point"><span class="tag">杀</span><span class="body">出牌阶段<b>每回合只能用 1 张</b>，打给攻击范围内一人。对方出闪就挡住，不出就掉 1 点体力。</span></li>
+      <li class="point"><span class="tag">闪</span><span class="body">不能主动出。只在别人对你用<b>杀</b>或万箭齐发时打出，挡掉一次。</span></li>
+      <li class="point"><span class="tag">桃</span><span class="body">给自己回 1 点体力；<b>任何人濒死</b>时也能打出去救人，包括救自己。</span></li>
+      <li class="point"><span class="tag">酒</span><span class="body">用了以后本回合<b>下一张杀多打 1 点</b>；自己快死时喝一口能回 1 点。每回合限 1 张。</span></li>
+    </ul>
+
+    <div class="hint"><b>◆ 新手提示：</b>轮到你时先问自己一句——我要打人（杀），还是要保命（桃）。杀和酒都每回合只能用一次。</div>
+  </section>
+
+  <!-- 卡 2：锦囊牌 -->
+  <section class="card c2">
+    <div class="badge">新手友好</div>
+    <h2>三张关键锦囊</h2>
+    <p class="subtitle">一张能挡，两张会拖住对手的节奏</p>
+
+    <div class="scene">
+      <div class="bubble b-left">你的锦囊，挡！</div>
+      <svg class="chibi" viewBox="0 0 100 130" aria-label="Q版法师挥手">
+        <path d="M10 120 Q50 98 90 120 L90 128 L10 128 Z" fill="#6a3fc0" stroke="#2b2118" stroke-width="3"/>
+        <circle cx="50" cy="58" r="27" fill="#ffe0bd" stroke="#2b2118" stroke-width="3"/>
+        <path d="M23 54 Q28 22 50 24 Q74 22 77 54 Z" fill="#2d2150" stroke="#2b2118" stroke-width="3"/>
+        <circle cx="41" cy="60" r="3.2" fill="#2b2118"/>
+        <circle cx="59" cy="60" r="3.2" fill="#2b2118"/>
+        <path d="M44 72 Q50 78 56 72" fill="none" stroke="#2b2118" stroke-width="3" stroke-linecap="round"/>
+        <path d="M76 44 L92 30 M78 56 L96 52" stroke="#2b2118" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <svg class="chibi small" viewBox="0 0 100 130" aria-label="Q版角色犯困">
+        <path d="M14 120 Q50 102 86 120 L86 128 L14 128 Z" fill="#4aa78a" stroke="#2b2118" stroke-width="3"/>
+        <circle cx="50" cy="62" r="25" fill="#ffe0bd" stroke="#2b2118" stroke-width="3"/>
+        <path d="M25 58 Q30 30 50 32 Q72 30 75 58 Z" fill="#243b33" stroke="#2b2118" stroke-width="3"/>
+        <path d="M36 62 q5 5 10 0 M54 62 q5 5 10 0" fill="none" stroke="#2b2118" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="50" cy="75" r="4" fill="#c96b5e"/>
+      </svg>
+      <div class="bubble b-right">我下回合动不了了</div>
+    </div>
+
+    <ul class="points">
+      <li class="point"><span class="tag">无懈</span><span class="body">别人用锦囊时，你可以打出<b>无懈可击</b>抵消它。挡无懈的牌也是无懈：全场打出的无懈是<b>单数</b>，锦囊被挡；<b>双数</b>（含 0 张），锦囊照常生效。</span></li>
+      <li class="point"><span class="tag">乐</span><span class="body"><b>乐不思蜀</b>放进对方判定区。他下回合判定时翻一张牌：如果翻出<b>红桃</b>，就跳过整个出牌阶段，只能看别人表演。</span></li>
+      <li class="point"><span class="tag">兵粮</span><span class="body"><b>兵粮寸断</b>也放进判定区。判定翻出<b>梅花</b>时，对方那回合<b>摸不到 2 张牌</b>，手牌会越来越紧。</span></li>
+    </ul>
+
+    <div class="hint"><b>◆ 新手提示：</b>乐不思蜀和兵粮寸断不会马上生效，要等对方下个回合的判定阶段翻牌才能见分晓。</div>
+  </section>
+
+  <!-- 卡 3：身份机制 -->
+  <section class="card c3">
+    <div class="badge">新手友好</div>
+    <h2>五人四个身份</h2>
+    <p class="subtitle">先弄清谁和自己一队，再决定打谁</p>
+
+    <div class="scene">
+      <div class="seat-row">
+        <div class="seat open"><b>主公</b>座位0<br>亮身份</div>
+        <div class="seat"><b>忠臣</b>座位1<br>暗置</div>
+        <div class="seat"><b>反贼</b>座位2<br>暗置</div>
+        <div class="seat"><b>反贼</b>座位3<br>暗置</div>
+        <div class="seat"><b>内奸</b>座位4<br>暗置</div>
+      </div>
+      <div class="bubble b-left">谁在打我？</div>
+      <svg class="chibi" viewBox="0 0 100 130" aria-label="Q版主公">
+        <path d="M10 120 Q50 98 90 120 L90 128 L10 128 Z" fill="#e0b423" stroke="#2b2118" stroke-width="3"/>
+        <circle cx="50" cy="58" r="27" fill="#ffe0bd" stroke="#2b2118" stroke-width="3"/>
+        <path d="M23 52 L30 26 L50 36 L70 26 L77 52 Z" fill="#c99700" stroke="#2b2118" stroke-width="3"/>
+        <circle cx="41" cy="60" r="3.2" fill="#2b2118"/>
+        <circle cx="59" cy="60" r="3.2" fill="#2b2118"/>
+        <path d="M44 71 Q50 76 56 71" fill="none" stroke="#2b2118" stroke-width="3" stroke-linecap="round"/>
+        <path d="M50 26 L50 14 M43 18 L57 18" stroke="#2b2118" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <div class="bubble b-right">先帮着清场</div>
+    </div>
+
+    <ul class="points">
+      <li class="point"><span class="tag">主忠</span><span class="body">主公开局<b>亮明身份</b>，体力上限比英雄卡多 1。忠臣暗置，任务是护住主公；<b>反贼全灭且主公活着</b>，主忠方就赢。</span></li>
+      <li class="point"><span class="tag">反贼</span><span class="body">共 2 人，暗置。<b>杀死主公就赢</b>。谁杀死一名反贼，谁就摸 3 张牌，所以反贼会集火主公。</span></li>
+      <li class="point"><span class="tag">内奸</span><span class="body">只有 1 人，暗置。要先让别人互相消耗，<b>最后单独杀死主公</b>才算赢；只剩主公和内奸时进入单挑。</span></li>
+      <li class="point"><span class="tag">胜负</span><span class="body">主公一死立刻结算：<b>只有内奸一人活着</b>则内奸胜，否则反贼方胜。主公若误杀忠臣，要弃掉全部手牌和装备。</span></li>
+    </ul>
+
+    <div class="hint"><b>◆ 新手提示：</b>开局除了主公，没人亮身份。别急着报身份，先看谁在打主公、谁在劝和，再判断队友是谁。</div>
+  </section>
+
+  <!-- 卡 4：距离与攻击范围 -->
+  <section class="card c4">
+    <div class="badge">新手友好</div>
+    <h2>距离与攻击范围</h2>
+    <p class="subtitle">够得着，才打得中</p>
+
+    <div class="scene">
+      <div class="bubble b-left">我够不到你</div>
+      <svg class="chibi small" viewBox="0 0 100 130" aria-label="Q版角色丈量距离">
+        <path d="M14 120 Q50 100 86 120 L86 128 L14 128 Z" fill="#3b78c4" stroke="#2b2118" stroke-width="3"/>
+        <circle cx="50" cy="62" r="25" fill="#ffe0bd" stroke="#2b2118" stroke-width="3"/>
+        <path d="M25 58 Q30 30 50 32 Q72 30 75 58 Z" fill="#1f3d66" stroke="#2b2118" stroke-width="3"/>
+        <circle cx="42" cy="64" r="3" fill="#2b2118"/>
+        <circle cx="58" cy="64" r="3" fill="#2b2118"/>
+        <path d="M44 75 Q50 80 56 75" fill="none" stroke="#2b2118" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <div class="ruler">
+        <span>你</span><span class="line"></span><span>隔着 1 人</span><span class="line"></span><span>我</span>
+      </div>
+      <svg class="chibi small" viewBox="0 0 100 130" aria-label="Q版角色拿武器">
+        <path d="M14 120 Q50 100 86 120 L86 128 L14 128 Z" fill="#d9534f" stroke="#2b2118" stroke-width="3"/>
+        <circle cx="50" cy="62" r="25" fill="#ffe0bd" stroke="#2b2118" stroke-width="3"/>
+        <path d="M25 58 Q30 30 50 32 Q72 30 75 58 Z" fill="#5c2320" stroke="#2b2118" stroke-width="3"/>
+        <circle cx="42" cy="64" r="3" fill="#2b2118"/>
+        <circle cx="58" cy="64" r="3" fill="#2b2118"/>
+        <path d="M44 75 Q50 80 56 75" fill="none" stroke="#2b2118" stroke-width="3" stroke-linecap="round"/>
+        <path d="M74 100 L94 62" stroke="#2b2118" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+      <div class="bubble b-right">装上武器就够了</div>
+    </div>
+
+    <ul class="points">
+      <li class="point"><span class="tag">距离</span><span class="body">座位围成一个圈。两个人之间的距离，取<b>顺时针和逆时针中较小的步数</b>；挨着坐是 1，隔一个人是 2。</span></li>
+      <li class="point"><span class="tag">范围</span><span class="body">没装武器时，攻击范围按规则文档是 <b>1</b>；装上武器后变成武器标注的范围，通常是 <b>2 到 6</b>。</span></li>
+      <li class="point"><span class="tag">出杀</span><span class="body">用杀时，目标的<b>距离必须小于等于你的攻击范围</b>。够不着就只能先装备武器，或等别人靠近。</span></li>
+      <li class="point"><span class="tag">修正</span><span class="body">马和技能可以改变距离或范围，但<b>距离最小只会算到 1</b>，不会出现 0 距离。</span></li>
+    </ul>
+
+    <div class="hint"><b>◆ 新手提示：</b>想打谁，先数座位。隔着一个人时，1 范围的杀够不着，先找武器装上再出手。</div>
+  </section>
+
+</div>
+
+<p class="foot">规则依据：design/规则-5人身份局.md ｜ 七步杀项目组</p>
+
+</body>
+</html>

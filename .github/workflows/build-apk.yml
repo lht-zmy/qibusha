@@ -1,0 +1,119 @@
+# 七步杀 · Android APK 云端构建
+# 本机无需 Java / Android SDK / Gradle，全部由 GitHub Actions 云端完成。
+# 触发方式：1) 推送 v* 标签（如 v1.0.0）；2) 在 Actions 页面手动 Run workflow。
+# 产物：可安装的 debug 签名 APK（app-debug.apk）。
+
+name: Build Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'          # 仅 v 开头的标签触发，例如 v1.0.0
+  workflow_dispatch:  # 允许在网页上手动点击运行
+
+# 创建 GitHub Release 并上传 APK 需要写权限
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: 构建 debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      # ---------- 环境 ----------
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      # Capacitor 6 + Android Gradle Plugin 8 需要 JDK 17
+      - name: 设置 JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 设置 Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # ---------- 依赖 ----------
+      - name: 安装 npm 依赖
+        run: |
+          # 若仓库里已提交 package-lock.json，用 npm ci 保证可复现；
+          # 否则退回 npm install，避免首次构建因缺少 lock 文件而失败。
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      # ---------- 原生工程 ----------
+      - name: 确保 android 原生工程存在
+        run: |
+          # 首次推送时仓库里通常还没有 android/ 目录。
+          # cap add 会自动生成原生工程（此步不需要本地 SDK）。
+          # 若团队已把 android/ 提交进仓库则跳过，避免覆盖既有配置。
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+
+      - name: 同步 Web 资产到原生工程
+        run: npx cap sync android
+
+      # ---------- 平台约束 ----------
+      # capacitor.config.json 里写了 orientation/cleartext 的意图，
+      # 但 Capacitor 生成的 AndroidManifest.xml 默认允许明文且跟随系统旋转，
+      # 这里直接改 manifest，确保「竖屏锁定 + 禁止 HTTP 明文」真正生效。
+      - name: 锁定竖屏并禁止明文 HTTP
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+
+          # 竖屏：把主 Activity 的 screenOrientation 设为 portrait
+          if 'android:screenOrientation' in s:
+              s = re.sub(r'android:screenOrientation="[^"]*"',
+                         'android:screenOrientation="portrait"', s)
+          else:
+              s = re.sub(r'(<activity\b[^>]*?)(/?>)',
+                         lambda m: m.group(1) + ' android:screenOrientation="portrait"' + m.group(2),
+                         s, count=1)
+
+          # 禁止明文 HTTP：application 节点关闭 usesCleartextTraffic
+          if 'android:usesCleartextTraffic' in s:
+              s = re.sub(r'android:usesCleartextTraffic="[^"]*"',
+                         'android:usesCleartextTraffic="false"', s)
+          else:
+              s = re.sub(r'(<application\b[^>]*?)(/?>)',
+                         lambda m: m.group(1) + ' android:usesCleartextTraffic="false"' + m.group(2),
+                         s, count=1)
+
+          open(p, 'w', encoding='utf-8').write(s)
+          print('Manifest patched: portrait + no cleartext.')
+          PY
+
+      # ---------- 构建 ----------
+      - name: 赋予 gradlew 可执行权限
+        run: chmod +x android/gradlew
+
+      - name: Gradle 构建 debug APK
+        run: cd android && ./gradlew assembleDebug --no-daemon
+
+      # ---------- 产物 ----------
+      - name: 上传 APK 为 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qibusha-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      # 仅标签触发时创建 Release 并附上 APK（手动运行只有 artifact）
+      - name: 创建 GitHub Release 并附带 APK
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+          generate_release_notes: true
+          name: 七步杀 ${{ github.ref_name }}

@@ -1,0 +1,52 @@
+/* 七步杀 · 卡牌样式（竖版 3:4.2，令牌来自 main.css / 美术规格） */
+.hero-frame {
+  position: relative;
+  width: 52px;
+  aspect-ratio: 3 / 4.2;
+  flex: 0 0 auto;
+  border: var(--card-border) solid var(--gold-deep);
+  border-radius: var(--card-radius);
+  background: var(--card-art-bg);
+  overflow: hidden;
+  box-shadow: inset 0 0 0 var(--frame-inner) #000, 0 2px 8px #000;
+}
+.hero-frame .hero-img { position: absolute; inset: var(--art-inset); width: calc(100% - 2 * var(--art-inset)); height: calc(100% - 2 * var(--art-inset)); object-fit: contain; object-position: center bottom; }
+.hero-placeholder { position: absolute; inset: 0; align-items: center; justify-content: center; color: var(--gold-deep); font-size: 13px; letter-spacing: .08em; }
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  width: calc(72px * var(--card-u));
+  aspect-ratio: 3 / 4.2;
+  flex: 0 0 auto;
+  padding: 5px 3px;
+  border: var(--card-border) solid var(--card-edge);
+  border-radius: var(--card-radius);
+  background: linear-gradient(155deg, var(--card-bg-3) 0%, var(--card-bg) 62%);
+  color: var(--ink);
+  box-shadow: 0 3px 8px #000, inset 0 0 0 1px rgba(217, 178, 90, .25);
+  cursor: pointer;
+  transition: transform .14s, box-shadow .14s, border-color .14s;
+}
+.card::before { content: ''; position: absolute; inset: 3px; border: 1px solid rgba(217, 178, 90, .35); border-radius: 6px; pointer-events: none; }
+.card.type-basic { border-color: var(--type-basic); }
+.card.type-trick { border-color: var(--type-trick); }
+.card.type-equip { border-color: var(--type-equip); }
+.card .card-suit { align-self: flex-start; font-size: 13px; line-height: 1; }
+.card .card-suit.red, .card .card-rank.red { color: var(--hp-red); }
+.card .card-name { margin-top: 8px; font-size: var(--fs-name); font-weight: 700; color: var(--gold-light); writing-mode: vertical-rl; letter-spacing: .08em; max-height: 62px; overflow: hidden; }
+.card .card-rank { position: absolute; right: 5px; bottom: 5px; font-size: var(--fs-num); }
+.card .card-range { position: absolute; left: 4px; bottom: 4px; font-size: var(--fs-title); color: var(--type-equip); }
+.card.selected { transform: translateY(-12px); border-color: var(--gold-light); box-shadow: 0 0 0 2px var(--gold-glow), 0 8px 16px #000; }
+.card.disabled { opacity: .4; pointer-events: none; filter: grayscale(.7); }
+.hand-card:active { transform: scale(.96); }
+
+.detail-card.type-basic { border-color: var(--type-basic); }
+.detail-card.type-trick { border-color: var(--type-trick); }
+.detail-card.type-equip { border-color: var(--type-equip); }
+
+@media (min-width: 390px) { .card { width: calc(78px * var(--card-u)); } }
+@media (min-width: 420px) { .card { width: calc(86px * var(--card-u)); } }

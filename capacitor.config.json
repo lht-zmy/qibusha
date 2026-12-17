@@ -1,0 +1,14 @@
+{
+  "appId": "com.qibusha.game",
+  "appName": "七步杀",
+  "webDir": "src",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "orientation": "portrait"
+}
