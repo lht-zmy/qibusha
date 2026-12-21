@@ -4,3 +4,5 @@ android/build/
 android/app/build/
 *.log
 .DS_Store
+*.apk
+output/

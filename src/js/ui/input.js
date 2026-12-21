@@ -17,7 +17,22 @@
   var sfx = function () {};
   var rootEl = null;
   var longTimer = null;
+  var longStageTimer = null;
   var touchStart = null;
+
+  function safeUid(uid) { return String(uid == null ? '' : uid).replace(/[^0-9a-zA-Z_-]/g, ''); }
+  function cardEl(uid) {
+    return rootEl && rootEl.querySelector ? rootEl.querySelector('.hand-card[data-uid="' + safeUid(uid) + '"]') : null;
+  }
+  function micro(el, frames, ms) {
+    if (!el || !el.animate) return;
+    try { el.animate(frames, { duration: ms, easing: 'cubic-bezier(.22,.8,.30,1)' }); } catch (e) {}
+  }
+  function markError(el) {
+    if (!el) return;
+    el.classList.add('is-error');
+    setTimeout(function () { el.classList.remove('is-error'); }, 260);
+  }
 
   function ui() {
     QBS.UIState = QBS.UIState || { selectedUid: null, targetPid: null, singleTarget: false, selectedDiscard: [], detail: null, pendingSelectUid: null };
@@ -53,6 +68,9 @@
     if (u.singleTarget) u.targetPid = act.targets[0];
     sfx('select');
     refresh();
+    micro(cardEl(uid), [
+      { filter: 'brightness(1)' }, { filter: 'brightness(1.35)' }, { filter: 'brightness(1)' }
+    ], 160);
   }
   function submitPlay() {
     var u = ui();
@@ -143,7 +161,7 @@
       if (u4.selectedUid) {
         var a = findAction(u4.selectedUid);
         if (a && (a.targets || []).indexOf(pid) >= 0) { u4.targetPid = pid; sfx('select'); refresh(); }
-        else sfx('error');
+        else { sfx('error'); markError(seatEl); }
       }
       return;
     }
@@ -154,31 +172,78 @@
     u.pendingSelectUid = null;
     refresh();
   }
+  function clearTouchVisual(el) {
+    if (!el) return;
+    el.classList.remove('is-pressing', 'is-longpress', 'is-swiping');
+    el.style.removeProperty('--drag-y');
+  }
   function onTouchStart(e) {
     if (QBS.Main && QBS.Main.armAudio) QBS.Main.armAudio();
     var t = e.target.closest && e.target.closest('.hand-card');
-    touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, uid: t && t.getAttribute('data-uid') };
-    if (t) {
-      clearTimeout(longTimer);
-      longTimer = setTimeout(function () {
-        var s = state();
-        if (!s || !t) return;
-        var me = s.players[s.self];
-        var found = null;
-        if (Array.isArray(me.hand)) me.hand.forEach(function (c) { if (c.uid === touchStart.uid) found = c; });
-        if (found) {
-          ui().detail = found;
-          ui().pendingSelectUid = touchStart.uid;
-          refresh();
+    if (!t || !e.touches || !e.touches.length) { touchStart = null; return; }
+    touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, uid: t.getAttribute('data-uid'), el: t, swiping: false };
+    clearTimeout(longTimer);
+    clearTimeout(longStageTimer);
+    t.classList.add('is-pressing');
+    longStageTimer = setTimeout(function () {
+      if (touchStart && touchStart.el === t && !touchStart.swiping) t.classList.add('is-longpress');
+    }, 180);
+    longTimer = setTimeout(function () {
+      var s = state();
+      if (!s || !t || (touchStart && touchStart.swiping)) return;
+      var me = s.players[s.self];
+      var found = null;
+      if (Array.isArray(me.hand)) me.hand.forEach(function (c) { if (c.uid === touchStart.uid) found = c; });
+      if (found) {
+        ui().detail = found;
+        ui().pendingSelectUid = touchStart.uid;
+        if (typeof navigator !== 'undefined' && navigator && typeof navigator.vibrate === 'function') {
+          try { navigator.vibrate(10); } catch (e) {}
         }
-      }, 520);
+        refresh();
+      }
+      t.classList.remove('is-longpress');
+    }, 520);
+  }
+  // 上滑跟手：只写 CSS 变量，绝不 refresh / 重渲染。
+  function onTouchMove(e) {
+    if (!touchStart || !touchStart.el || !e.touches || !e.touches.length) return;
+    var dy = e.touches[0].clientY - touchStart.y;
+    if (dy > -8) return;
+    touchStart.swiping = true;
+    clearTimeout(longTimer);
+    clearTimeout(longStageTimer);
+    touchStart.el.classList.remove('is-longpress');
+    touchStart.el.classList.add('is-swiping');
+    if (ui().selectedUid === touchStart.uid) {
+      touchStart.el.style.setProperty('--drag-y', Math.max(-90, dy) + 'px');
     }
   }
   function onTouchEnd(e) {
     clearTimeout(longTimer);
+    clearTimeout(longStageTimer);
     if (!touchStart || !e.changedTouches || !e.changedTouches.length) return;
+    var el = touchStart.el;
     var dy = e.changedTouches[0].clientY - touchStart.y;
-    if (dy < -60 && touchStart.uid && ui().selectedUid === touchStart.uid) submitPlay();
+    var shouldPlay = dy < -60 && touchStart.uid && ui().selectedUid === touchStart.uid;
+    if (el) {
+      var drag = el.style.getPropertyValue('--drag-y') || '0px';
+      clearTouchVisual(el);
+      if (!shouldPlay) {
+        micro(el, [
+          { transform: 'translateY(' + drag + ')' },
+          { transform: 'translateY(0)' }
+        ], 180);
+      }
+    }
+    // 样本由 FX.play 在引擎回调内同步采样（此刻 DOM 尚未重绘），起点与手指位置一致。
+    if (shouldPlay) submitPlay();
+    touchStart = null;
+  }
+  function onTouchCancel() {
+    clearTimeout(longTimer);
+    clearTimeout(longStageTimer);
+    if (touchStart) clearTouchVisual(touchStart.el);
     touchStart = null;
   }
 
@@ -188,7 +253,9 @@
     sfx = sound || sfx;
     rootEl.addEventListener('click', onClick);
     rootEl.addEventListener('touchstart', onTouchStart, { passive: true });
+    rootEl.addEventListener('touchmove', onTouchMove, { passive: true });
     rootEl.addEventListener('touchend', onTouchEnd, { passive: true });
+    rootEl.addEventListener('touchcancel', onTouchCancel, { passive: true });
     rootEl.addEventListener('pointerdown', function () { if (QBS.Main && QBS.Main.armAudio) QBS.Main.armAudio(); }, { passive: true });
   };
   Input.reset = reset;

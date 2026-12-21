@@ -22,7 +22,15 @@
   var steps = 0;
   var armed = false;
   var mounted = false;
+  var unbindEvents = [];
 
+  function FX() { return QBS.FX || (root && root.QBS && root.QBS.FX) || null; }
+  function fx(kind, payload) {
+    try {
+      var f = FX();
+      if (f && typeof f.play === 'function') f.play(kind, payload);
+    } catch (e) { /* 动效永远不能阻断对局 */ }
+  }
   function SFX() { return root.SFX || QBS.SFX || null; }
   function sfx(kind, payload) {
     try {
@@ -55,21 +63,30 @@
     timer = setTimeout(fn, ms);
   }
   function bindEngineEvents(g) {
+    unbindEvents.forEach(function (off) { try { if (typeof off === 'function') off(); } catch (e) {} });
+    unbindEvents = [];
     var map = {
       draw: 'draw', playCard: 'playCard', kill: 'death', dodge: 'dodge', damage: 'damage',
       peach: 'peach', trick: 'trick', equip: 'equip', judge: 'judge', turnStart: 'turnStart', skill: 'skill'
     };
     Object.keys(map).forEach(function (ev) {
-      g.on(ev, function (payload) { sfx(map[ev], payload); });
+      // 音效走别名（kill→death），FX 必须走原始事件名，否则 kill 高光永不触发。
+      var off = g.on(ev, function (payload) {
+        sfx(map[ev], payload);
+        fx(ev, payload);
+      });
+      unbindEvents.push(off);
     });
-    g.on('win', function (p) {
+    unbindEvents.push(g.on('win', function (p) {
       if (p && p.pid === selfSlot) bgm('win');
       sfx('win', p);
-    });
-    g.on('lose', function (p) {
+      fx('win', p);
+    }));
+    unbindEvents.push(g.on('lose', function (p) {
       if (p && p.pid === selfSlot) bgm('lose');
       sfx('lose', p);
-    });
+      fx('lose', p);
+    }));
   }
 
   function loop() {
@@ -105,6 +122,15 @@
   function start(opts) {
     opts = opts || {};
     clearTimeout(timer);
+    unbindEvents.forEach(function (off) { try { if (typeof off === 'function') off(); } catch (e) {} });
+    unbindEvents = [];
+    try {
+      var f0 = FX();
+      if (f0) {
+        if (typeof f0.unbind === 'function') f0.unbind();
+        if (typeof f0.clear === 'function') f0.clear();
+      }
+    } catch (e) { /* 动效清理失败不影响新局 */ }
     steps = 0;
     selfSlot = opts.selfSlot == null ? selfSlot : Number(opts.selfSlot);
     if (opts.level) level = Math.max(1, Math.min(3, Number(opts.level)));
@@ -120,6 +146,10 @@
       QBS.Input.init(el('app'), dispatch, sfx);
       mounted = true;
     }
+    try {
+      var f1 = FX();
+      if (f1 && typeof f1.init === 'function') f1.init(el('app'));
+    } catch (e) { /* noop */ }
     bindEngineEvents(game);
     bgm('play');
     renderNow();
@@ -164,6 +194,9 @@
           '<label>AI 速度<select data-field="speed">' +
             '<option value="650">慢</option><option value="420" selected>标准</option><option value="180">快</option>' +
           '</select></label>' +
+          '<label>动效<select data-field="fxlevel">' +
+            '<option value="0">关</option><option value="1">精简</option><option value="2" selected>标准</option><option value="3">强</option>' +
+          '</select></label>' +
           '<div class="settings-actions">' +
             '<button class="btn primary" data-set="apply">开始新局</button>' +
             '<button class="btn" data-set="close">关闭</button>' +
@@ -177,6 +210,11 @@
         if (what === 'close') { panel.classList.remove('show'); return; }
         var sp = panel.querySelector('[data-field="speed"]');
         speed = sp ? Number(sp.value) : 420;
+        var fxSel = panel.querySelector('[data-field="fxlevel"]');
+        try {
+          var f2 = FX();
+          if (f2 && typeof f2.setLevel === 'function') f2.setLevel(fxSel ? fxSel.value : 2);
+        } catch (e) { /* noop */ }
         panel.classList.remove('show');
         restart();
       });
@@ -189,8 +227,12 @@
   function boot() {
     root.addEventListener('touchstart', armAudio, { passive: true, once: true });
     root.addEventListener('pointerdown', armAudio, { passive: true, once: true });
+    root.addEventListener('resize', function () {
+      try { var f = FX(); if (f && typeof f.clear === 'function') f.clear(); } catch (e) {}
+    }, { passive: true });
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) unlockAudio();
+      try { var f = FX(); if (f && typeof f.clear === 'function') f.clear(); } catch (e) {}
     });
     start({ selfSlot: 0, level: 2, seed: Date.now() % 2147483647 });
   }
