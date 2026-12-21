@@ -1,7 +1,8 @@
 /*
- * 七步杀 · 手机触控交互 input.js
+ * 七步杀 · 横屏牌桌触控交互 input.js
  * 点选手牌 → 详情大卡读规则 → 选用 → 高亮合法目标 → 确认出牌。
- * 适配 360~430px 竖屏；所有点击区由 CSS 保证 ≥44px。
+ * 扇形手牌：点击/长按看卡、上滑出牌；左下六边形技能钮；右下结束回合圆钮。
+ * 所有点击区由 CSS 保证 ≥44px；上滑跟手只写 CSS 变量，绝不 refresh / 重渲染。
  */
 (function (root, factory) {
   var ns = (typeof globalThis !== 'undefined' ? globalThis.QBS : null) || (root && root.QBS) || {};
@@ -69,7 +70,7 @@
     sfx('select');
     refresh();
     micro(cardEl(uid), [
-      { filter: 'brightness(1)' }, { filter: 'brightness(1.35)' }, { filter: 'brightness(1)' }
+      { filter: 'brightness(1)' }, { filter: 'brightness(1.28)' }, { filter: 'brightness(1)' }
     ], 160);
   }
   function submitPlay() {
@@ -80,6 +81,41 @@
     dispatch({ type: 'play', pid: state().self, cardUid: u.selectedUid, targets: targets });
     reset();
   }
+  function openHeroDetail(pid) {
+    var s = state();
+    var p = s && s.players && s.players[pid];
+    if (!p) return;
+    var u = ui();
+    u.detail = {
+      __hero: true,
+      heroId: p.heroId,
+      heroName: p.heroName,
+      name: p.name,
+      title: p.heroName,
+      hp: p.hp,
+      maxHp: p.maxHp,
+      skills: p.skills || [],
+      identityName: p.identityName
+    };
+    u.pendingSelectUid = null;
+    sfx('tap');
+    refresh();
+  }
+  function primaryAction() {
+    var s = state();
+    if (!s || !s.pending || s.pending.pid !== s.self) return;
+    if (s.pending.type === 'play') { dispatch({ type: 'pass', pid: s.self }); reset(); sfx('button'); return; }
+    if (s.pending.type === 'respond') {
+      dispatch({ type: 'respond', pid: s.self, cardUid: null, allow: s.pending.allow });
+      reset(); return;
+    }
+    if (s.pending.type === 'discard') {
+      var u = ui();
+      if (!u.selectedDiscard.length) { sfx('error'); return; }
+      dispatch({ type: 'discard', pid: s.self, cardUids: u.selectedDiscard.slice() });
+      reset(); return;
+    }
+  }
 
   function onClick(e) {
     var t = e.target;
@@ -89,18 +125,28 @@
 
     if (act === 'settings') { if (QBS.Main) QBS.Main.openSettings(); return; }
     if (act === 'restart') { if (QBS.Main) QBS.Main.restart(); return; }
-    if (act === 'close-detail' || (actEl && actEl.classList && actEl.classList.contains('detail-overlay') && !t.classList.contains('detail-card'))) {
-      uDetailClose(); return;
-    }
+    if (act === 'close-detail') { uDetailClose(); return; }
     if (act === 'use-card') {
       var uid = ui().pendingSelectUid;
       var cur = state();
       var isRespond = cur && cur.pending && cur.pending.type === 'respond' && cur.pending.pid === cur.self;
+      var isDiscard = cur && cur.pending && cur.pending.type === 'discard' && cur.pending.pid === cur.self;
       uDetailClose();
-      if (uid && isRespond) { ui().selectedUid = uid; sfx('select'); refresh(); }
+      if (isDiscard && uid) {
+        var arr = ui().selectedDiscard;
+        if (arr.indexOf(uid) < 0) arr.push(uid);
+        sfx('select'); refresh();
+      } else if (uid && isRespond) { ui().selectedUid = uid; sfx('select'); refresh(); }
       else if (uid) selectCard(uid);
       return;
     }
+    if (act === 'skill') {
+      var s0 = state();
+      var skId = actEl.getAttribute('data-skill-id');
+      if (s0 && skId) { dispatch({ type: 'skill', pid: s0.self, skillId: skId }); reset(); }
+      return;
+    }
+    if (act === 'turn-end') { primaryAction(); return; }
     if (act === 'cancel') { reset(); sfx('button'); return; }
     if (act === 'pass') { dispatch({ type: 'pass', pid: state().self }); reset(); sfx('button'); return; }
     if (act === 'confirm') { submitPlay(); return; }
@@ -133,14 +179,14 @@
       reset(); return;
     }
 
-    var cardEl = t.closest && t.closest('.hand-card');
-    if (cardEl) {
-      var cuid = cardEl.getAttribute('data-uid');
+    var cardNode = t.closest && t.closest('.hand-card');
+    if (cardNode) {
+      var cuid = cardNode.getAttribute('data-uid');
       var s4 = state();
-      if (s4 && s4.pending && s4.pending.type === 'discard') {
-        var arr = ui().selectedDiscard;
-        var pos = arr.indexOf(cuid);
-        if (pos >= 0) arr.splice(pos, 1); else arr.push(cuid);
+      if (s4 && s4.pending && s4.pending.type === 'discard' && s4.pending.pid === s4.self) {
+        var arr2 = ui().selectedDiscard;
+        var pos = arr2.indexOf(cuid);
+        if (pos >= 0) arr2.splice(pos, 1); else arr2.push(cuid);
         sfx('select'); refresh();
       } else {
         var card = null;
@@ -162,6 +208,8 @@
         var a = findAction(u4.selectedUid);
         if (a && (a.targets || []).indexOf(pid) >= 0) { u4.targetPid = pid; sfx('select'); refresh(); }
         else { sfx('error'); markError(seatEl); }
+      } else {
+        openHeroDetail(pid);
       }
       return;
     }
@@ -227,12 +275,10 @@
     var dy = e.changedTouches[0].clientY - touchStart.y;
     var shouldPlay = dy < -60 && touchStart.uid && ui().selectedUid === touchStart.uid;
     if (el) {
-      var drag = el.style.getPropertyValue('--drag-y') || '0px';
       clearTouchVisual(el);
       if (!shouldPlay) {
         micro(el, [
-          { transform: 'translateY(' + drag + ')' },
-          { transform: 'translateY(0)' }
+          { filter: 'brightness(1.18)' }, { filter: 'brightness(1)' }
         ], 180);
       }
     }

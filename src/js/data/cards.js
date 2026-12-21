@@ -4,19 +4,19 @@
 
 const BASIC_CARDS = [
   {
-    id: 'sha', name: '杀', type: 'basic',
+    id: 'sha', name: '杀', displayName: '开火', type: 'basic',
     text: '出牌阶段限一张，对攻击范围内一名角色使用。目标打出一张闪则无效，否则受到1点伤害。'
   },
   {
-    id: 'shan', name: '闪', type: 'basic',
+    id: 'shan', name: '闪', displayName: '闪避', type: 'basic',
     text: '响应杀、万箭齐发或需要闪的技能时打出，抵消一次该事件。'
   },
   {
-    id: 'tao', name: '桃', type: 'basic',
+    id: 'tao', name: '桃', displayName: '药剂', type: 'basic',
     text: '出牌阶段对自己使用回复1点体力；或任意角色濒死时打出救其回复1点体力。'
   },
   {
-    id: 'jiu', name: '酒', type: 'basic',
+    id: 'jiu', name: '酒', displayName: '酒', type: 'basic',
     text: '出牌阶段使用：本回合下一张杀伤害+1；自己濒死时使用：回复1点体力。每回合限一张。'
   }
 ];

@@ -4,24 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0B0C10">
-  <title>七步杀</title>
+  <meta name="theme-color" content="#1E2A24">
+  <title>七步杀 · 横屏牌桌</title>
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/cards.css">
 </head>
 <body>
-  <div id="app"></div>
+  <div id="stage"><div id="app"></div></div>
   <div id="settings-panel" class="settings-panel"></div>
+  <div class="rotate-hint" aria-hidden="true">
+    <div class="rotate-emblem">七步杀</div>
+    <div class="rotate-copy">请横屏游玩</div>
+    <div class="rotate-sub">本局牌桌为 16:9 横屏布局</div>
+  </div>
 
   <!--
-    UMD / 全局聚合方案：
-    1) data/*.js 由设计成员用 CommonJS `module.exports` 产出。浏览器没有真正的 module，
-       这里预先放置一个全局 module/exports 作为「Capture 槽」，每个 data 脚本执行后立刻把
-       module.exports 转存到 window.QBS，并重置槽位，避免下一份数据污染上一份。
-    2) engine/ai/ui/main 均为自增式 UMD：无论 file:// 还是 Capacitor(http://localhost)
-       都挂到 window.QBS；Node 下走 module.exports 供 smoke test 使用。
-    3) 加载顺序不可调整：data → fx → engine(cards/skills/core) → ai → ui → main。
-       core 在 require 阶段读取 Cards/Skills，因此这两者必须先于 core。
+    UMD / 全局聚合方案（加载顺序不可调整）：
+    data → fx → engine(cards/skills/core) → ai → ui → main。
+    core 在 require 阶段读取 Cards/Skills，因此这两者必须先于 core。
   -->
   <script>
     window.QBS = window.QBS || {};

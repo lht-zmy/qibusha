@@ -23,6 +23,9 @@
   var armed = false;
   var mounted = false;
   var unbindEvents = [];
+  var RING_MS = 30000;
+  var ringTurnKey = '';
+  var ringStartAt = Date.now();
 
   function FX() { return QBS.FX || (root && root.QBS && root.QBS.FX) || null; }
   function fx(kind, payload) {
@@ -54,9 +57,34 @@
   }
 
   function el(id) { return document.getElementById(id); }
+  /** 固定 1600×900 舞台等比缩放居中，非 16:9 视口留边不拉伸。 */
+  function fitStage() {
+    var stage = el('stage');
+    if (!stage || !root || !root.innerWidth) return;
+    var s = Math.min(root.innerWidth / 1600, root.innerHeight / 900);
+    stage.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+  }
+  /** 右下圆钮环形倒计时：纯视觉，不改引擎回合推进；每回合重置。 */
+  function updateRing() {
+    if (!docQuery()) return;
+    var c = docQuery()('[data-role="turn-ring"]');
+    if (!c || !c.setAttribute) return;
+    var p = Math.max(0, Math.min(1, (Date.now() - ringStartAt) / RING_MS));
+    c.setAttribute('stroke-dashoffset', (283 * p).toFixed(1));
+  }
+  function docQuery() {
+    return (typeof document !== 'undefined' && document && typeof document.querySelector === 'function') ? document.querySelector : null;
+  }
+  function syncRing(state) {
+    var key = state.round + '|' + state.current;
+    if (key !== ringTurnKey) { ringTurnKey = key; ringStartAt = Date.now(); }
+    updateRing();
+  }
   function renderNow() {
     if (!game) return;
-    QBS.Render.render(game.getState(selfSlot));
+    var state = game.getState(selfSlot);
+    QBS.Render.render(state);
+    syncRing(state);
   }
   function schedule(fn, ms) {
     clearTimeout(timer);
@@ -228,12 +256,15 @@
     root.addEventListener('touchstart', armAudio, { passive: true, once: true });
     root.addEventListener('pointerdown', armAudio, { passive: true, once: true });
     root.addEventListener('resize', function () {
+      fitStage();
       try { var f = FX(); if (f && typeof f.clear === 'function') f.clear(); } catch (e) {}
     }, { passive: true });
+    fitStage();
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) unlockAudio();
       try { var f = FX(); if (f && typeof f.clear === 'function') f.clear(); } catch (e) {}
     });
+    setInterval(updateRing, 200);
     start({ selfSlot: 0, level: 2, seed: Date.now() % 2147483647 });
   }
   function armAudio() {

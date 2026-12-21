@@ -1,68 +1,216 @@
-/* 七步杀 · 卡牌样式（竖版 3:4.2，令牌来自 main.css / 美术规格） */
-.hero-frame {
+/* =============================================================
+   七步杀 · 卡牌样式
+   1) 竖版英雄卡（基准网格 630×880）：CSS 画框 + 真立绘 + DOM 文字
+      用途：详情大卡 264×368 / 出牌区 112×152 / 判定区 84×120
+      座位 96px 圆头像走独立路径，不套卡框。
+   2) 底部扇形手牌：104×146，宣纸底 + 铜框 + 横排大字 + 右下花色点数
+   ============================================================= */
+
+/* ---------- 竖版卡通用框 ---------- */
+.tall-card {
+  --hero-accent: var(--copper-light);
+  --hero-accent-dim: var(--copper-deep);
   position: relative;
-  width: 52px;
-  aspect-ratio: 3 / 4.2;
+  width: 264px; height: 368px;
   flex: 0 0 auto;
-  border: var(--card-border) solid var(--gold-deep);
-  border-radius: var(--card-radius);
-  background: radial-gradient(ellipse at 50% 32%, var(--card-art-bg), var(--felt-deep));
+  border: 4px solid var(--copper);
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(92deg, rgba(74,52,24,.035) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(4deg, rgba(74,52,24,.028) 0 1px, transparent 1px 5px),
+    linear-gradient(160deg, var(--ink-green) 0%, var(--ink-green-deep) 100%);
+  box-shadow:
+    inset 0 0 0 1px var(--copper-deep),
+    inset 0 2px 3px var(--gloss-warm),
+    0 8px 20px var(--shadow-deep);
   overflow: hidden;
-  box-shadow: inset 0 0 0 var(--frame-inner) #000, inset 0 1px 0 var(--gloss-top), 0 2px 8px var(--shadow-deep), 0 0 8px var(--specular);
+  color: var(--text-light);
 }
-/* 容器层双层圆角 + 暖金投影；42 张立绘本身零改动 */
-.hero-frame::after { content: ''; position: absolute; inset: 2px; border: 1px solid var(--card-rim); border-radius: calc(var(--card-radius) - 2px); pointer-events: none; }
-.hero-frame .hero-img { position: absolute; inset: var(--art-inset); width: calc(100% - 2 * var(--art-inset)); height: calc(100% - 2 * var(--art-inset)); object-fit: contain; object-position: center bottom; filter: drop-shadow(0 3px 6px var(--shadow-deep)); }
-.hero-placeholder { position: absolute; inset: 0; align-items: center; justify-content: center; color: var(--gold-deep); font-size: 13px; letter-spacing: .08em; background: radial-gradient(circle at 50% 40%, var(--card-bg-3), var(--felt-deep)); }
+.tall-card[data-season="s1"] { --hero-accent: var(--hero-s1-accent); --hero-accent-dim: var(--hero-s1-accent-dim); }
+.tall-card[data-season="s2"] { --hero-accent: var(--hero-s2-accent); --hero-accent-dim: var(--hero-s2-accent-dim); }
+.tall-card[data-season="s3"] { --hero-accent: var(--hero-s3-accent); --hero-accent-dim: var(--hero-s3-accent-dim); }
+.tall-card[data-season="s4"] { --hero-accent: var(--hero-s4-accent); --hero-accent-dim: var(--hero-s4-accent-dim); }
+.tall-card[data-season="s5"] { --hero-accent: var(--hero-s5-accent); --hero-accent-dim: var(--hero-s5-accent-dim); }
+.tall-card[data-season="s6"] { --hero-accent: var(--hero-s6-accent); --hero-accent-dim: var(--hero-s6-accent-dim); }
+.tall-card[data-season="s7"] { --hero-accent: var(--hero-s7-accent); --hero-accent-dim: var(--hero-s7-accent-dim); }
+.tall-card::before {
+  content: ''; position: absolute; inset: 5px; pointer-events: none; z-index: 7;
+  border: 1px solid rgba(212,174,110,.32);
+  background:
+    radial-gradient(circle at 0 0, var(--hero-accent-dim) 0 10px, transparent 11px),
+    radial-gradient(circle at 100% 0, var(--hero-accent-dim) 0 10px, transparent 11px),
+    radial-gradient(circle at 0 100%, var(--hero-accent-dim) 0 10px, transparent 11px),
+    radial-gradient(circle at 100% 100%, var(--hero-accent-dim) 0 10px, transparent 11px);
+  opacity: .65;
+}
+.tall-card::after {
+  content: ''; position: absolute; left: 50%; bottom: 2%; width: 13%; height: 6%;
+  transform: translateX(-50%) rotate(45deg);
+  border: 1px solid var(--copper-light); background: rgba(169,128,63,.14);
+  pointer-events: none; z-index: 7;
+}
 
+/* 左上势力徽记：40,40,96,96 (630×880) */
+.hero-faction {
+  position: absolute; left: 6.35%; top: 4.55%; z-index: 5;
+  width: 15.24%; aspect-ratio: 1;
+  clip-path: polygon(50% 0, 88% 22%, 100% 62%, 72% 100%, 28% 100%, 0 62%, 12% 22%);
+  background: linear-gradient(155deg, var(--hero-accent), var(--hero-accent-dim));
+  border: 1px solid var(--copper-light);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-on-copper); font-size: 13px; font-weight: 700;
+}
+/* 顶部勾玉：222,44,200,56 */
+.jade-top {
+  position: absolute; left: 35.2%; right: 12.7%; top: 5%; z-index: 5;
+  display: flex; align-items: center; justify-content: center; gap: 2px;
+}
+.jade-top i {
+  width: 11px; height: 14px; border-radius: 46% 46% 42% 42%;
+  background: linear-gradient(155deg, var(--copper-light), var(--copper) 62%, var(--copper-deep));
+  border: 1px solid var(--copper-shadow);
+  box-shadow: inset 0 1px 1px var(--gloss-warm);
+}
+/* 左侧竖排称号条：52,124,54,396 */
+.title-ribbon {
+  position: absolute; left: 8.25%; top: 14.1%; width: 8.57%; height: 45%; z-index: 5;
+  writing-mode: vertical-rl; text-orientation: upright;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(180deg, #D4AE6E, var(--hero-accent) 52%, var(--hero-accent-dim));
+  border: 1px solid var(--copper-deep);
+  color: var(--copper-light); font-size: 12px; letter-spacing: .12em;
+  overflow: hidden; white-space: nowrap;
+}
+/* 中央立绘窗：112,96,472,480 */
+.hero-art {
+  position: absolute; left: 17.8%; top: 10.9%; width: 74.9%; height: 54.5%; z-index: 3;
+  border: 3px solid var(--copper-deep); border-radius: 3px; overflow: hidden;
+  background: linear-gradient(180deg, #8A7A62, #4A5B4E 58%, #1E2A24);
+  box-shadow: inset 0 0 10px rgba(0,0,0,.45), 0 2px 6px var(--shadow-deep);
+}
+.hero-art .hero-img {
+  width: 100%; height: 100%; display: block;
+  object-fit: cover; object-position: center 18%;
+  filter: saturate(.82) contrast(1.04) drop-shadow(0 2px 4px var(--shadow-deep));
+}
+.hero-placeholder {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  background: var(--paper); color: #3A2E1C; font-family: serif; font-size: 20px;
+}
+.card-glyph {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  font-size: 40px; font-weight: 800; color: var(--text-on-copper);
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(255,248,220,.42), transparent 62%),
+    linear-gradient(155deg, var(--paper), var(--paper-deep));
+  text-shadow: 0 1px 0 rgba(255,255,255,.35);
+}
+/* 下半技能区：64,596,502,210 */
+.skill-panel {
+  position: absolute; left: 10.2%; top: 67.7%; width: 79.7%; height: 23.9%; z-index: 4;
+  border: 2px solid var(--vermilion);
+  background: rgba(10,14,12,.82);
+  box-shadow: inset 0 0 0 1px var(--copper-deep), inset 0 0 12px rgba(0,0,0,.7);
+  padding: 3% 4%; display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  overflow: hidden;
+}
+.skill-name { color: var(--copper-light); font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skill-text { color: var(--text-light); font-size: 10px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.skill-text + .skill-text { -webkit-line-clamp: 1; }
+.card-meta-line { color: var(--copper-light); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 三处复用尺寸 */
+.hero-card--detail { width: 264px; height: 368px; }
+.hero-card--play { width: 112px; height: 152px; border-width: 3px; }
+.hero-card--judge { width: 84px; height: 120px; border-width: 2px; box-shadow: inset 0 0 0 1px var(--vermilion), 0 6px 16px var(--shadow-deep); }
+/* 缩略卡：隐藏称号条与技能区，保留外框/铜角/立绘窗/勾玉 */
+.tall-card.hero-card--play .title-ribbon,
+.tall-card.hero-card--judge .title-ribbon,
+.tall-card.hero-card--play .skill-panel,
+.tall-card.hero-card--judge .skill-panel { display: none; }
+.tall-card.hero-card--play .hero-art,
+.tall-card.hero-card--judge .hero-art { top: 18%; height: 70%; }
+.tall-card.hero-card--play .hero-faction,
+.tall-card.hero-card--judge .hero-faction { font-size: 8px; }
+.tall-card.hero-card--play .jade-top i,
+.tall-card.hero-card--judge .jade-top i { width: 7px; height: 9px; }
+.tall-card.type-basic { --hero-accent: var(--type-basic); }
+.tall-card.type-trick { --hero-accent: var(--identity-loyal); }
+.tall-card.type-equip { --hero-accent: var(--copper-light); }
+
+/* ---------- 座位圆头像（独立路径，96px） ---------- */
+.seat-avatar .hero-img { width: 84px; height: 84px; margin: 6px; }
+.seat.is-self .seat-avatar .hero-img { width: 38px; height: 38px; margin: 1px; }
+
+/* ---------- 扇形手牌卡面 104×146 ---------- */
+/* 630×945 母版按 104×146 等比映射：牌名区 70%×12%，插画区高 55% */
 .card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  width: calc(72px * var(--card-u));
-  aspect-ratio: 3 / 4.2;
-  flex: 0 0 auto;
-  padding: 5px 3px;
-  border: var(--card-border) solid var(--card-edge);
-  border-radius: var(--card-radius);
-  background: linear-gradient(155deg, var(--card-bg-3) 0%, var(--card-bg) 62%);
-  color: var(--ink);
-  --lift: 0px;
-  --band: var(--band-basic);
-  box-shadow: 0 3px 8px var(--shadow-deep), inset 0 0 0 1px var(--card-rim), inset 0 1px 0 var(--gloss-top);
-  cursor: pointer;
-  transform: translateY(var(--lift));
-  transition: transform var(--fx-t-micro) var(--fx-ease-back), box-shadow var(--fx-t-micro) var(--fx-ease-soft), border-color var(--fx-t-micro) var(--fx-ease-soft), opacity var(--fx-t-micro) var(--fx-ease-soft), filter var(--fx-t-micro) var(--fx-ease-soft);
+  width: 104px; height: 146px; padding: 0;
+  border: 3px solid var(--master-brown-deep); border-radius: 5px;
+  background:
+    repeating-linear-gradient(92deg, rgba(74,52,24,.035) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(4deg, rgba(74,52,24,.028) 0 1px, transparent 1px 5px),
+    linear-gradient(155deg, var(--master-paper) 0%, var(--master-paper-deep) 78%, var(--master-paper-edge) 100%);
+  color: var(--master-brown-deep);
+  --band: var(--master-red);
+  box-shadow: inset 0 0 0 1px var(--master-brown), inset 0 0 0 3px var(--master-paper), 0 6px 16px var(--shadow-deep);
+  cursor: pointer; overflow: hidden;
 }
-/* 品类色带：只升级内描边，不改盒模型 */
-.card::before { content: ''; position: absolute; inset: 3px; border: 1px solid rgba(217, 178, 90, .35); border-left: 3px solid var(--band); border-radius: 6px; pointer-events: none; }
-.card.type-basic { border-color: var(--type-basic); --band: var(--band-basic); }
-.card.type-trick { border-color: var(--type-trick); --band: var(--band-trick); }
-.card.type-equip { border-color: var(--type-equip); --band: var(--band-equip); }
-.card .card-suit, .card .card-name { position: relative; z-index: 1; }
-.card .card-suit { align-self: flex-start; font-size: 13px; line-height: 1; }
-.card .card-suit.red, .card .card-rank.red { color: var(--hp-red); }
-.card .card-name { margin-top: 8px; font-size: var(--fs-name); font-weight: 700; color: var(--gold-light); writing-mode: vertical-rl; letter-spacing: .08em; max-height: 62px; overflow: hidden; }
-.card .card-rank { position: absolute; right: 5px; bottom: 5px; font-size: var(--fs-num); }
-.card .card-range { position: absolute; left: 4px; bottom: 4px; font-size: var(--fs-title); color: var(--type-equip); }
-.card.selected { --lift: -12px; border-color: var(--gold-light); box-shadow: 0 0 0 2px var(--glow-gold), 0 8px 16px var(--shadow-deep); animation: fx-select-glow 160ms var(--fx-ease-out); }
-.card.disabled { opacity: var(--layer-disabled); pointer-events: none; filter: grayscale(.7); }
-.card.is-pressing { transform: translateY(var(--lift)) scale(.96); box-shadow: 0 0 0 2px var(--glow-gold), 0 4px 12px var(--shadow-deep); }
-.card.is-swiping { transform: translateY(calc(var(--lift) + var(--drag-y, 0px))) scale(1.02); border-color: var(--gold-light); box-shadow: 0 0 0 2px var(--glow-gold), 0 0 18px var(--glow-gold); transition: none; }
-.card.is-longpress::after { content: ''; position: absolute; inset: -3px; border-radius: calc(var(--card-radius) + 2px); pointer-events: none; background: conic-gradient(var(--gold-light) 0 38%, transparent 38% 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); animation: fx-longpress 340ms linear forwards; }
-.hand-card:active { transform: translateY(var(--lift)) scale(.96); }
-@keyframes fx-select-glow {
-  0% { filter: brightness(1); }
-  45% { filter: brightness(1.35); }
-  100% { filter: brightness(1); }
+.card::before {
+  content: ''; position: absolute; inset: 4px; pointer-events: none; z-index: 4;
+  border: 1px solid var(--master-brown); border-radius: 2px;
 }
-@keyframes fx-longpress { from { transform: rotate(0deg); opacity: .4; } to { transform: rotate(360deg); opacity: 1; } }
+.card::after {
+  content: ''; position: absolute; left: 15%; top: 22.4%; width: 70%; height: 2px;
+  background: var(--band); opacity: .85; pointer-events: none; z-index: 4;
+}
+.card.type-basic { --band: var(--master-red); }
+.card.type-trick { --band: var(--master-brown); }
+.card.type-equip { --band: var(--master-gold); }
+.card-art {
+  position: absolute; left: 16.7%; top: 26%; width: 66.7%; height: 65%; z-index: 1;
+  border: 1px solid var(--master-gold); overflow: hidden;
+  background: linear-gradient(155deg, var(--master-paper), var(--master-paper-deep));
+}
+.card-art img {
+  width: 100%; height: 100%; display: block; object-fit: cover;
+  filter: saturate(.72) contrast(1.05) sepia(.10);
+}
+.card-art img.art-fire { object-position: 65% 50%; }
+.card-art img.art-dodge { object-position: 35% 50%; }
+.card-art img.art-potion { object-fit: contain; object-position: 50% 50%; }
+.card-art img.art-wine { object-position: 50% 55%; }
+.card-art-fallback::after {
+  content: ''; position: absolute; inset: 8px;
+  border: 1px solid var(--master-gold-light);
+}
+.card-badge {
+  position: absolute; left: 5px; top: 5px; width: 8px; height: 8px; z-index: 5;
+  border: 1px solid var(--band); background: transparent;
+}
+.card.type-basic .card-badge { border-radius: 0; }
+.card.type-basic .card-badge::after {
+  content: ''; position: absolute; left: 2px; top: 0; width: 2px; height: 6px;
+  background: var(--band); box-shadow: 2px 2px 0 var(--band);
+}
+.card.type-trick .card-badge { transform: rotate(45deg); }
+.card.type-equip .card-badge { border-radius: 50%; }
+.card .card-suit, .card .card-name, .card .card-rank, .card .card-range { position: absolute; z-index: 3; }
+.card .card-suit { left: 8px; top: 3px; font-size: 13px; line-height: 1; color: var(--master-brown); }
+.card .card-name {
+  left: 15%; top: 10.5%; width: 70%; height: 12%;
+  display: flex; align-items: center; justify-content: center;
+  writing-mode: horizontal-tb; text-orientation: mixed;
+  font-size: 17px; font-weight: 800; letter-spacing: .02em; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+  border: 1px solid var(--master-brown); border-radius: 2px;
+  background: rgba(232,220,192,.72);
+  color: var(--master-brown-deep); text-shadow: 0 1px 0 var(--master-gold-light);
+}
+.card .card-rank { right: 8px; bottom: 6px; font-size: 13px; font-weight: 700; color: var(--master-brown-deep); }
+.card .card-suit.red, .card .card-rank.red { color: var(--master-red); }
+.card .card-range { left: 8px; bottom: 7px; font-size: 10px; color: var(--master-brown); }
 
-.detail-card.type-basic { border-color: var(--type-basic); }
-.detail-card.type-trick { border-color: var(--type-trick); }
-.detail-card.type-equip { border-color: var(--type-equip); }
-
-@media (min-width: 390px) { .card { width: calc(78px * var(--card-u)); } }
-@media (min-width: 420px) { .card { width: calc(86px * var(--card-u)); } }
+.detail-card.type-basic { --hero-accent: var(--type-basic); }
+.detail-card.type-trick { --hero-accent: var(--identity-loyal); }
+.detail-card.type-equip { --hero-accent: var(--copper-light); }

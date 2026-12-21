@@ -6,3 +6,22 @@ android/app/build/
 .DS_Store
 *.apk
 output/
+
+# 设计交付原始大图（121M 原始 PNG 不入仓，仅保留联络表 jpg）
+docs/tricks/*.png
+docs/tricks/*-view.jpg
+docs/tricks/*.miora
+docs/tricks/tricks-contact-2x3.jpg
+docs/qibusha-*.png
+docs/qibusha-*.jpg
+docs/card-*.png
+docs/card-*-view.jpg
+docs/ref_*.png
+docs/landscape-1600-check.jpg
+
+# Office 临时锁文件
+docs/~$*
+
+# 凭据相关脚本（不入库）
+tools/push_via_api.py
+tools/push_workflow_via_gitdata.py

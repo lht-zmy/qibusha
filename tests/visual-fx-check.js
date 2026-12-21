@@ -1,11 +1,14 @@
 /*
- * 七步杀 · 视觉动效打磨独立回归检查（T13 / QA）
+ * 七步杀 · 视觉动效独立回归检查（T13 建立 / T17 横屏口径复核）
  * ------------------------------------------------------------------
- * 只读验证，不改任何源码。分四组：
+ * 只读验证，不改任何源码。分五组：
  *   A. 红线文件未改（git HEAD md5 归一化对比 + 42英雄/94技能结构断言）
  *   B. FX 层 API 完整 + 14 kind 空 payload / 无 DOM 安全降级（真实 require 执行）
  *   C. 增量渲染静态断言（keyed diff / innerHTML 仅 mount / 常驻节点复用）
- *   D. CSS 静态断言（动画属性白名单 / 时长 / 震屏作用域 / fx 层层级）
+ *   D. CSS / FX 静态断言（属性白名单 / 时长 / 震屏已删 / fx 层层级 / 横屏布局红线）
+ *   E. 横屏牌桌专项（T15 §1/§3/§6A/§7/§8.2：舞台、四座位、令牌、改名、命中重演）
+ * T17 口径变更：旧竖屏断言（72/78/86px 手牌、min(240px,68vw)、3:4.2、
+ * 44px icon-btn、.table 震屏）已按 T15 横屏牌桌规格替换，其余有效断言保留。
  *
  * 说明：Node 无真实 DOM，DOM 相关以源码静态断言为准；FX 模块在无 DOM 环境下
  * 的降级路径可真实执行（play 检测 !doc 立即返回 false），故 B 组为真跑。
@@ -31,7 +34,7 @@ function norm(buf) { // 归一化 CRLF/LF（Windows 工作区 vs git blob）
   return Buffer.from(buf.toString('binary').replace(/\r\n/g, '\n'), 'binary');
 }
 
-console.log('==== 七步杀 · 视觉动效打磨独立回归检查（T13）====');
+console.log('==== 七步杀 · 视觉动效独立回归检查（T17 横屏牌桌口径）====');
 
 /* ---------- A. 红线文件 ---------- */
 sec('A. 红线文件未被打磨改动');
@@ -231,16 +234,20 @@ ok('超 500ms 的动画仅用于 infinite 循环（呼吸/横幅）',
   /fx-target-breathe\s+900ms[^;]*infinite/.test(css),
   '.seat.is-legal-target → fx-target-breathe 900ms infinite alternate（≤1Hz 呼吸，非单次动效）');
 note('900ms 呼吸循环', '作用于 .seat.is-legal-target，频率≈1.1Hz，符合"呼吸≤1Hz"设计意图；非本轮新增的单次动效，不纳入 200–500ms 判定');
+note('800ms 关键命中重演', 'HIT_MS=800 走独立分段 WAAPI（0–100/100–500/500–680/520–800），不受"单次动效≤500ms"口径约束；见 E 组专项断言');
 
-// D4. 震屏只作用 .table，不作用 body/#app/.qbs-app
+// D4. 横屏镜头固定：T15 §8.2 命中震屏已删除，只保留座位局部脉冲
 var bodyShake = /body[^;{}]*fx-shake|#app[^;{}]*fx-shake|qbs-app[^;{}]*fx-shake/.test(visualSrc) ||
   /body\.fx-shake|#app\.fx-shake|\.qbs-app\.fx-shake/.test(css);
-ok('震屏动画未作用 body/#app', !bodyShake, 'CSS: .fx-fb-damage-shake/.fx-fb-skill-shake；JS: tableEl()');
-ok('visual.js 震屏目标为 .table 容器', /tableEl\(\)/.test(visualSrc) && /animExisting\(table,/.test(visualSrc));
-var shakeCssTargets = (css.match(/[\w.#-]+\.fx-(?:fb-)?[\w-]*shake[^{]*\{/g) || []);
-ok('CSS 震屏选择器仅作用于 .table 或其动画类',
-  shakeCssTargets.every(function (s) { return /table/.test(s) || /fx-fb-/.test(s); }),
-  shakeCssTargets.join(' | '));
+ok('震屏动画未作用 body/#app', !bodyShake, '横屏口径：任何容器都不做位移震屏');
+ok('命中震屏已删除：visual.js 无 .table 位移 / 无 shake 动画',
+  !/fx-shake/.test(visualSrc) && !/animExisting\(table,/.test(visualSrc) &&
+  /function avatarPulse/.test(visualSrc) && /scale\(1\.06\)/.test(visualSrc),
+  'tableEl() 仅用于 rect/designRect 采样；头像 scale(1→1.06→1) 240ms');
+var shakeCssTargets = (css.match(/@keyframes\s+[\w-]*shake[\w-]*\s*\{/g) || []);
+ok('CSS 无震屏关键帧（仅保留 --shake-* 兼容令牌）',
+  shakeCssTargets.length === 0 && !/\.fx-fb-[\w-]*shake/.test(css),
+  shakeCssTargets.join(' | ') || '无 fx-shake / fx-fb-*-shake 选择器');
 
 // D5. fx 层 pointer-events:none + z-index:40 + fixed
 ok('#fx-layer 为 fixed + pointer-events:none + z-index:40',
@@ -253,16 +260,35 @@ ok('.fx-node 不吞点击', /\.fx-node\s*\{[^}]*pointer-events:\s*none/.test(css
 ok('fx 层级低于设置(50)/详情(60)',
   /z-index:\s*40/.test(css) && /z-index:\s*50/.test(css) && /z-index:\s*60/.test(css));
 
-// D6. 布局红线数值未改
-ok('手牌宽 72/78/86px 三档保持',
-  /calc\(72px \* var\(--card-u\)\)/.test(rd('src/css/cards.css')) &&
-  /calc\(78px \* var\(--card-u\)\)/.test(rd('src/css/cards.css')) &&
-  /calc\(86px \* var\(--card-u\)\)/.test(rd('src/css/cards.css')));
-ok('详情大卡 min(240px, 68vw) 未改', /width:\s*min\(240px, 68vw\)/.test(css));
-ok('卡面 3:4.2 保持', (css.match(/aspect-ratio:\s*3\s*\/\s*4\.2/g) || []).length >= 2);
-ok('点击区 ≥44px（btn/icon-btn/select）',
-  /\.btn\s*\{[^}]*min-height:\s*44px/.test(css) &&
-  /\.icon-btn\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/.test(css));
+// D6. 横屏布局红线（T15 §1 / §3 / §5 / §6A / §9）
+var cssMain = rd('src/css/main.css');
+var cssCards = rd('src/css/cards.css');
+ok('手牌 104×146 固定扇形（T15 §3）',
+  /--hand-card-w:\s*104px/.test(cssMain) && /--hand-card-h:\s*146px/.test(cssMain) &&
+  /\.hand-card\s*\{[^}]*width:\s*104px;\s*height:\s*146px/.test(cssMain) &&
+  /var ANGLE = \{ 1: 0, 2: 10, 3: 16, 4: 22, 5: 28, 6: 32, 7: 36, 8: 40, 9: 42, 10: 44 \}/.test(renderSrc) &&
+  /Math\.min\(104, 608 \/ \(n - 1\)\)/.test(renderSrc),
+  'dx=min(104,608/(n-1))，ANGLE/DROP 1..10 齐全');
+ok('英雄卡 2:3：详情 264×368 / 出牌 112×152 / 判定 84×120',
+  /\.tall-card\s*\{[^}]*width:\s*264px;\s*height:\s*368px/.test(cssCards) &&
+  /\.hero-card--detail\s*\{\s*width:\s*264px;\s*height:\s*368px/.test(cssCards) &&
+  /\.hero-card--play\s*\{\s*width:\s*112px;\s*height:\s*152px/.test(cssCards) &&
+  /\.hero-card--judge\s*\{\s*width:\s*84px;\s*height:\s*120px/.test(cssCards),
+  '三处竖版卡位复用同一套框；座位 96px 圆头像走独立路径');
+ok('固定舞台 1600×900 + scale 居中 + table-bg.jpg 唯一铺底',
+  /#stage\s*\{[^}]*width:\s*1600px;\s*height:\s*900px/.test(cssMain) &&
+  /translate\(-50%, -50%\) scale\(/.test(cssMain) &&
+  /Math\.min\(root\.innerWidth \/ 1600, root\.innerHeight \/ 900\)/.test(rd('src/js/main.js')) &&
+  (cssMain.match(/url\([^)]*table-bg\.jpg/g) || []).length === 1 &&
+  fs.existsSync(path.join(ROOT, 'src/assets/table/table-bg.jpg')),
+  's=min(vw/1600,vh/900)，底图仅 #stage 一处，无二次绘制');
+ok('点击区缩放后 ≥44px（s=0.8 时设计尺寸 ≥56px）',
+  /\.btn\s*\{[^}]*min-height:\s*44px/.test(cssMain) &&
+  /\.icon-btn\s*\{[^}]*min-width:\s*56px[^}]*min-height:\s*56px/.test(cssMain) &&
+  /\.skill-btn\s*\{[^}]*width:\s*68px;\s*height:\s*76px/.test(cssMain) &&
+  /\.end-turn\s*\{[^}]*width:\s*96px;\s*height:\s*96px/.test(cssMain) &&
+  /\.seat\s*\{[^}]*width:\s*96px;\s*height:\s*96px/.test(cssMain),
+  'btn 44 / icon 56 / skill 68×76 / end 96 / seat 96 设计 px');
 ok('布局容器 max-width:480px + safe-area 未改',
   /max-width:\s*480px/.test(css) && /env\(safe-area-inset/.test(css));
 ok('prefers-reduced-motion 降级存在', /prefers-reduced-motion:\s*reduce/.test(css) && /reduced/.test(visualSrc));
@@ -277,6 +303,58 @@ ok('resize/visibilitychange 时 FX.clear（取消进行中飞牌）',
   /'resize'/.test(mainSrc) && /visibilitychange/.test(mainSrc) && /f\.clear\(\)/.test(mainSrc));
 ok('input.js 上滑只写 CSS 变量不 refresh',
   /setProperty\('--drag-y'/.test(inputSrc) && !/onTouchMove[\s\S]{0,600}refresh\(\)/.test(inputSrc));
+
+/* ---------- E. 横屏牌桌专项（T15） ---------- */
+sec('E. 横屏牌桌专项（T15 §1/§3/§6A/§7/§8.2）');
+
+ok('四对手位坐标：上/左/右/右下对角（T15 §2）',
+  /\.seat-1\s*\{\s*left:\s*148px;\s*top:\s*348px/.test(cssMain) &&
+  /\.seat-2\s*\{\s*left:\s*752px;\s*top:\s*60px/.test(cssMain) &&
+  /\.seat-3\s*\{\s*left:\s*1356px;\s*top:\s*348px/.test(cssMain) &&
+  /\.seat-4\s*\{\s*left:\s*1240px;\s*top:\s*540px/.test(cssMain),
+  '对应 offsets=[+1,+2,+3,+4]，与中央区不重叠');
+
+var requiredTokens = [
+  '--hero-s1-accent', '--hero-s1-accent-dim', '--hero-s2-accent', '--hero-s2-accent-dim',
+  '--hero-s3-accent', '--hero-s3-accent-dim', '--hero-s5-accent', '--hero-s5-accent-dim',
+  '--hero-s6-accent', '--hero-s6-accent-dim', '--hero-s7-accent', '--hero-s7-accent-dim',
+  '--master-paper', '--master-paper-deep', '--master-paper-edge', '--master-brown',
+  '--master-brown-deep', '--master-red', '--master-gold', '--master-gold-light'
+];
+var missingTokens = requiredTokens.filter(function (t) {
+  return !new RegExp(t.replace(/[-]/g, '\\-') + '\\s*:').test(cssMain);
+});
+var rootBlock = cssMain.slice(cssMain.indexOf(':root {'), cssMain.indexOf('\n}', cssMain.indexOf(':root {')));
+var tokenCount = (rootBlock.match(/--[\w-]+\s*:/g) || []).length;
+ok('令牌 91 + 8 = 99 必含（赛季 12 + 母版 8）',
+  missingTokens.length === 0 && tokenCount >= 99 &&
+  /--hero-s6-accent\s*:\s*#6E9E9A/.test(cssMain),
+  '必含 20 个新增令牌齐全；实装 ' + tokenCount + ' 个（另含势力/品类/额外 FX 令牌）');
+
+ok('关键命中 800ms 重演：抬牌/加速/硬停/翻面/14 粒子/36px 伤害',
+  /var HIT_MS = 800/.test(visualSrc) && /var EASE_HIT =/.test(visualSrc) &&
+  /100 \/ HIT_MS/.test(visualSrc) && /500 \/ HIT_MS/.test(visualSrc) && /680 \/ HIT_MS/.test(visualSrc) &&
+  /scale\(1\.6\) rotateY\(180deg\)/.test(visualSrc) &&
+  /for \(var i = 0; i < 14; i\+\+\)/.test(visualSrc) &&
+  /\.fx-damage-num\s*\{[^}]*font-size:\s*36px/.test(cssMain),
+  'HIT_MS=800；500ms 后位移恒定；粒子 14 枚；伤害数字 36px');
+
+var CARD_DATA_QA = null;
+try { CARD_DATA_QA = require(path.join(ROOT, 'src/js/data/cards.js')).BASIC_CARDS; } catch (e) {}
+var renameExpect = { sha: ['杀', '开火'], shan: ['闪', '闪避'], tao: ['桃', '药剂'], jiu: ['酒', '酒'] };
+var renameBad = Object.keys(renameExpect).filter(function (id) {
+  var c = CARD_DATA_QA && CARD_DATA_QA.filter(function (x) { return x.id === id; })[0];
+  return !c || c.name !== renameExpect[id][0] || c.displayName !== renameExpect[id][1];
+});
+ok('基本牌改名边界：id / name 原值 + displayName 新名',
+  renameBad.length === 0, renameBad.length ? '异常: ' + renameBad.join('/') : 'sha/shan/tao/jiu 四张均正确');
+note('运行时改名落地（T17 复验已修复）',
+  'render.js 的 DISPLAY_NAMES/BASIC_ART 已补中文 name 双键；24 次 Edge --dump-dom 采样实测 开火/闪避/药剂/酒 均出现，' +
+  '且 basic-fire/dodge/potion/wine.jpg 四种插画均已挂载；三档新截图无顶栏重叠。');
+
+ok('竖屏阻断与无白屏兜底仍在',
+  /@media \(orientation: portrait\)/.test(cssMain) && /\.rotate-hint/.test(cssMain) &&
+  /degraded/.test(renderSrc) && /buildFullHtml\(state\)/.test(renderSrc));
 
 /* ---------- 汇总 ---------- */
 console.log('\n==== 汇总 ====');

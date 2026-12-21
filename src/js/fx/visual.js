@@ -1,14 +1,16 @@
 /*
- * 七步杀 · 视觉动效层 visual.js
+ * 七步杀 · 视觉动效层 visual.js（横屏牌桌适配）
  * ------------------------------------------------------------------
- * 与 fx/audio.js 同构的 UMD 模块；对外暴露 QBS.FX（node 下 module.exports）。
- *
  * 契约：
  *  - 由 main.js 在 g.on(ev, ...) 回调内与 sfx() 同帧调用 FX.play(ev, payload)；
  *    本模块在回调内同步采样 getBoundingClientRect()，两次 rAF 后才落动画。
  *  - fire-and-forget：不 await、不 setTimeout 播音效、绝不阻断 game.step()。
- *  - 只动 transform / opacity / filter；全屏层 #fx-layer fixed / pointer-events:none / z-index:40。
+ *  - 只动 transform / opacity / filter / box-shadow / background；全屏层 #fx-layer fixed / pointer-events:none / z-index:40。
  *  - 任何 payload 缺失 / 节点不存在都静默降级，不抛错。
+ *
+ * 横屏改动：飞牌起点=底部扇形手牌 → 终点=中部出牌区；判定=顶部判定区；
+ * 回合横幅沿牌桌扫过；命中震屏改为「镜头固定 + 头像抖动 + 伤害数字」。
+ * 关键命中节点（造成伤害 / 锦囊命中）走 800ms 重演：抬牌→前推放大1.6→落桌翻面→朱红光晕+粒子。
  */
 (function (root, factory) {
   var ns = (typeof globalThis !== 'undefined' ? globalThis.QBS : null) || (root && root.QBS) || {};
@@ -43,6 +45,10 @@
   var EASE_OUT = 'cubic-bezier(.22,.8,.30,1)';
   var EASE_MOVE = 'cubic-bezier(.2,.7,.3,1)';
   var EASE_IN = 'cubic-bezier(.50,0,.90,.4)';
+  // 关键命中：0–100ms 抬起，100–500ms 加速前推，500ms 硬停，500–800ms 零位移翻面
+  var EASE_HIT = 'cubic-bezier(.45,0,.85,.35)';
+  var HIT_MS = 800;
+  var FLIP_MS = 180;
 
   function safePid(pid) { return String(pid == null ? '' : pid).replace(/[^0-9a-zA-Z_-]/g, ''); }
   function dur(ms) { return Math.max(40, Math.round(ms / speed)); }
@@ -66,7 +72,8 @@
   function seatEl(pid) { return query('.seat[data-pid="' + safePid(pid) + '"]'); }
   function deckEl() { return query('[data-role="deck"]'); }
   function discardEl() { return query('[data-role="discard"]'); }
-  function centerEl() { return query('.table-center'); }
+  function judgeEl() { return query('[data-role="judge-zone"]'); }
+  function playEl() { return query('[data-role="play-zone"]'); }
   function tableEl() { return query('.table'); }
 
   function rectOf(el) {
@@ -78,8 +85,16 @@
     } catch (e) { return null; }
   }
   function viewport() {
-    if (!root || !root.innerWidth) return { x: 0, y: 0, w: 360, h: 640, cx: 180, cy: 320 };
+    if (!root || !root.innerWidth) return { x: 0, y: 0, w: 1600, h: 900, cx: 800, cy: 450 };
     return { x: 0, y: 0, w: root.innerWidth, h: root.innerHeight, cx: root.innerWidth / 2, cy: root.innerHeight / 2 };
+  }
+  /** 把 1600×900 设计坐标换算到已缩放舞台的视口 rect（FX 层是 fixed 视口坐标）。 */
+  function designRect(stageRect, x, y, w, h) {
+    var base = stageRect || rectOf(tableEl());
+    if (!base) return { x: x, y: y, w: w, h: h, cx: x + w / 2, cy: y + h / 2 };
+    var sx = base.w / 1600, sy = base.h / 900;
+    return { x: base.x + x * sx, y: base.y + y * sy, w: w * sx, h: h * sy,
+      cx: base.x + (x + w / 2) * sx, cy: base.y + (y + h / 2) * sy };
   }
 
   /** 事件回调内同步采样：只存 rect 与纯文本，不存 DOM 引用（DOM 随后会被 patch）。 */
@@ -89,25 +104,30 @@
     var cardUid = p.card && p.card.uid;
     var discard = rectOf(discardEl());
     var deck = rectOf(deckEl());
+    var judgeZone = rectOf(judgeEl());
+    var playZone = rectOf(playEl());
     var actor = rectOf(seatEl(p.pid));
     var st = state();
     var me = st && st.players && st.players[st.self];
+    var handRect = (cardUid && me && String(p.pid) === String(st.self))
+      ? rectOf(query('.hand-card[data-uid="' + safePid(cardUid) + '"]')) : null;
 
     if (kind === 'playCard' || kind === 'trick' || kind === 'equip') {
-      var from = null;
-      if (me && String(p.pid) === String(st.self) && cardUid) {
-        from = rectOf(query('.hand-card[data-uid="' + safePid(cardUid) + '"]'));
-      }
-      s.from = from || actor || deck;
-      s.to = discard || deck || viewport();
+      // 横屏：手牌扇形 → 中部出牌区
+      s.from = handRect || actor || deck;
+      s.to = playZone || discard || deck || viewport();
       if (kind === 'equip') s.to = rectOf(seatEl(p.pid)) || s.to;
     } else if (kind === 'damage') {
-      s.from = lastFlightEnd || discard || rectOf(seatEl(p.source)) || deck;
+      // 重演落点仍是出牌区；伤害数字/头像抖动作用在受击座位
+      s.from = handRect || lastFlightEnd || discard || rectOf(seatEl(p.source)) || deck;
+      s.landing = playZone || lastFlightEnd || discard || deck || viewport();
       s.to = actor || discard || viewport();
+      s.amount = Number(p.amount) || 1;
     } else if (kind === 'draw') {
       s.from = deck; s.to = actor;
     } else if (kind === 'judge') {
-      s.from = rectOf(centerEl()) || deck; s.to = s.from;
+      // 横屏：判定牌落在顶部判定区
+      s.from = judgeZone || deck; s.to = s.from;
     } else if (kind === 'skill') {
       s.name = skillName(p) || s.name;
       s.from = actor || deck; s.to = actor;
@@ -197,6 +217,23 @@
   function cancelKind(kind) {
     (running[kind] || []).slice().forEach(function (h) { h.cancel(); });
   }
+  /** 延迟触发一段 fx，可被 FX.clear / cancelKind('damage') 取消，防节点泄漏。 */
+  function laterFx(ms, fn, key) {
+    var handle = { timer: null, cancelled: false };
+    handle.cancel = function () {
+      if (handle.cancelled) return;
+      handle.cancelled = true;
+      if (handle.timer) clearTimeout(handle.timer);
+      unregister(handle);
+    };
+    register(key, handle);
+    handle.timer = setTimeout(function () {
+      if (handle.cancelled) return;
+      unregister(handle);
+      fn();
+    }, dur(ms));
+    return handle;
+  }
 
   /** 动画化临时 fx 节点：结束即移除。 */
   function animNode(node, frames, opts, key) {
@@ -253,21 +290,11 @@
       try { el.classList.remove(handle.cls); } catch (e) {}
       unregister(handle);
     }
-    handle.cancel = function () {
-      if (handle.cancelled) return;
-      handle.cancelled = true;
-      try { if (handle.anim) handle.anim.cancel(); } catch (e) {}
-      if (handle.timer) clearTimeout(handle.timer);
-      try { el.classList.remove(handle.cls); } catch (e) {}
-      unregister(handle);
-    };
     register(key, handle);
     handle.timer = setTimeout(cleanup, ms + 80);
     try {
       if (el.animate) {
-        handle.anim = el.animate(frames, {
-          duration: ms, easing: opts.easing || EASE_OUT, fill: 'none'
-        });
+        handle.anim = el.animate(frames, { duration: ms, easing: opts.easing || EASE_OUT, fill: 'none' });
         if (handle.anim) handle.anim.onfinish = cleanup;
       } else {
         el.classList.add(handle.cls);
@@ -275,9 +302,8 @@
     } catch (e) { /* 定时器已保证清理 */ }
   }
 
-  function baseTransform(el) {
-    return el && el.classList && el.classList.contains('is-self') ? 'translateX(-50%) ' : '';
-  }
+  // 横屏座位用 left/top 定位，无基础 transform；FX 不再叠加 translateX(-50%)。
+  function baseTransform() { return ''; }
   function floatText(rect, text, cls, color, key) {
     if (!rect || !text) return;
     var node = makeNode('fx-float ' + cls, text, { x: rect.cx - 28, y: rect.cy - 18, w: 56, h: 36 });
@@ -301,19 +327,120 @@
   function flyCard(from, to, opts) {
     if (!from || !to) return;
     var node = makeNode('fx-fly-card ' + (opts.cls || ''), opts.name || '', {
-      x: from.cx - 22, y: from.cy - 30, w: 44, h: 60
+      x: from.cx - 26, y: from.cy - 36, w: 52, h: 72
     });
     if (!node) return;
     var dx = to.cx - from.cx;
     var dy = to.cy - from.cy;
     animNode(node, [
-      { transform: 'translate3d(0,0,0) rotate(-8deg) scale(1)', opacity: 1 },
-      { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) rotate(0deg) scale(.82)', opacity: .92 }
-    ], { duration: opts.duration || 340, easing: EASE_MOVE, fill: 'forwards' }, opts.key);
+      { transform: 'translate3d(0,0,0) rotate(-6deg)', opacity: 1, offset: 0 },
+      { transform: 'translate3d(' + (dx * .5).toFixed(1) + 'px,' + (dy * .5 - 18).toFixed(1) + 'px,0) rotate(0deg)', opacity: 1, offset: .5 },
+      { transform: 'translate3d(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0) rotate(0deg) scale(.9)', opacity: .92, offset: 1 }
+    ], { duration: opts.duration || 380, easing: EASE_MOVE, fill: 'forwards' }, opts.key);
     lastFlightEnd = { cx: to.cx, cy: to.cy, x: to.x, y: to.y, w: to.w, h: to.h };
   }
 
-  // ------------------------- 13 个事件处理器 -------------------------
+  /* ---------------- 关键命中 800ms 重演（镜头固定 / 零震屏） ---------------- */
+  function hitGlow(rect, sx) {
+    if (!rect) return;
+    var r = 40 * (sx || 1);
+    var node = makeNode('fx-hit-glow', '', { x: rect.cx - r, y: rect.cy - r, w: r * 2, h: r * 2 });
+    if (!node) return;
+    animNode(node, [
+      { transform: 'scale(.45)', opacity: .65, filter: 'brightness(1.2)' },
+      { transform: 'scale(2.0)', opacity: 0, filter: 'brightness(1)' }
+    ], { duration: 280, easing: EASE_OUT }, 'damage');
+  }
+  function hitParticles(rect, sx) {
+    if (!rect) return;
+    var unit = sx || 1;
+    // 14 枚：铜金 8 + 朱红 6；90–140px 扩散 + 重力下沉 12px
+    for (var i = 0; i < 14; i++) {
+      (function (idx) {
+        var angle = (Math.PI * 2 * idx / 14) + (idx % 2 ? .12 : 0);
+        var dist = (90 + (idx % 5) * 12) * unit;
+        var dx = Math.cos(angle) * dist;
+        var dy = Math.sin(angle) * dist + 12 * unit;
+        var size = (3 + (idx % 4)) * Math.max(.75, unit);
+        var node = makeNode('fx-particle' + (idx < 8 ? ' is-gold' : ''), '', {
+          x: rect.cx - size / 2, y: rect.cy - size / 2, w: size, h: size
+        });
+        if (!node) return;
+        animNode(node, [
+          { transform: 'translate3d(0,0,0) scale(1)', opacity: 1 },
+          { transform: 'translate3d(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0) scale(.35)', opacity: 0 }
+        ], { duration: 280, easing: EASE_OUT }, 'damage');
+      })(i);
+    }
+  }
+  function landingTrace(rect, sx) {
+    if (!rect) return;
+    var w = 104 * (sx || 1), h = 146 * (sx || 1);
+    var node = makeNode('fx-landing-trace', '', { x: rect.cx - w / 2, y: rect.cy - h / 2, w: w, h: h });
+    if (!node) return;
+    animNode(node, [
+      { transform: 'scale(1)', opacity: 1 },
+      { transform: 'scale(1.04)', opacity: 0 }
+    ], { duration: 300, easing: EASE_OUT }, 'damage');
+  }
+  function damageNumber(rect, amount, sx) {
+    if (!rect) return;
+    var n = Math.max(1, Number(amount) || 1);
+    var unit = sx || 1;
+    var node = makeNode('fx-float fx-damage-num', '-' + n, {
+      x: rect.cx - 24 * unit, y: rect.cy - 18 * unit, w: 72 * unit, h: 44 * unit
+    });
+    if (!node) return;
+    animNode(node, [
+      { transform: 'translate3d(0,0,0) scale(.86)', opacity: 0 },
+      { transform: 'translate3d(0,-8px,0) scale(1)', opacity: 1, offset: .25 },
+      { transform: 'translate3d(0,-36px,0) scale(1)', opacity: 0 }
+    ], { duration: 260, easing: EASE_OUT }, 'damage');
+  }
+  function avatarPulse(seat) {
+    var avatar = seat && seat.querySelector ? seat.querySelector('.seat-avatar') : null;
+    if (!avatar) return;
+    // 局部缩放 + 亮度脉冲，无位移、无震屏
+    animExisting(avatar, [
+      { transform: 'scale(1)', filter: 'brightness(1)' },
+      { transform: 'scale(1.06)', filter: 'brightness(1.25)', offset: .5 },
+      { transform: 'scale(1)', filter: 'brightness(1)' }
+    ], { duration: 240, easing: EASE_OUT }, 'damage');
+  }
+  function criticalHit(s) {
+    var from = s.from || viewport();
+    var land = s.landing || s.to || viewport();
+    var dx = land.cx - from.cx;
+    var dy = land.cy - from.cy;
+    var stage = rectOf(tableEl());
+    var sx = stage ? stage.w / 1600 : 1;
+    var liftEnd = 100 / HIT_MS;   // 0–100ms 抬起
+    var moveEnd = 500 / HIT_MS;   // 100–500ms 加速前推，500ms 硬停
+    var flipEnd = 680 / HIT_MS;   // 500–680ms 翻面，末段位移恒为 0
+    var card = makeNode('fx-fly-card fx-hit-card ' + (s.type ? 'type-' + s.type : ''), s.name || '', {
+      x: from.cx - 52, y: from.cy - 73, w: 104, h: 146
+    });
+    if (card) {
+      animNode(card, [
+        { transform: 'translate3d(0,12px,0) scale(1) perspective(600px) rotateY(0deg)', opacity: 1, offset: 0, easing: EASE_OUT },
+        { transform: 'translate3d(0,-20px,0) scale(1) perspective(600px) rotateY(0deg)', opacity: 1, offset: liftEnd, easing: EASE_HIT },
+        { transform: 'translate3d(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0) scale(1.6) perspective(600px) rotateY(0deg)', opacity: 1, offset: moveEnd, easing: 'linear' },
+        { transform: 'translate3d(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0) scale(1.6) rotateY(180deg) perspective(600px)', opacity: 1, offset: flipEnd, easing: 'linear' },
+        { transform: 'translate3d(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0) scale(1.55) perspective(600px) rotateY(180deg)', opacity: .92, offset: 1 }
+      ], { duration: HIT_MS, easing: EASE_HIT, fill: 'forwards' }, 'damage');
+    }
+    lastFlightEnd = { cx: land.cx, cy: land.cy, x: land.x, y: land.y, w: land.w, h: land.h };
+    // 500ms 落桌急停：朱红光晕 + 残影；520ms 粒子；540ms 头像脉冲 + 伤害数字。
+    laterFx(500, function () { landingTrace(land, sx); hitGlow(land, sx); }, 'damage');
+    laterFx(520, function () { hitParticles(land, sx); }, 'damage');
+    var seat = seatEl(s.pid);
+    laterFx(540, function () {
+      avatarPulse(seat);
+      damageNumber(s.to || (seat && rectOf(seat)) || land, s.amount, sx);
+    }, 'damage');
+  }
+
+  // ------------------------- 14 个事件处理器 -------------------------
 
   function onSkill(s) {
     var seat = seatEl(s.pid);
@@ -321,7 +448,7 @@
       var b = baseTransform(seat);
       animExisting(seat, [
         { transform: b + 'scale(1)', filter: 'brightness(1)' },
-        { transform: b + 'scale(1.1)', filter: 'brightness(1.25)', offset: .45 },
+        { transform: b + 'scale(1.08)', filter: 'brightness(1.22)', offset: .45 },
         { transform: b + 'scale(1)', filter: 'brightness(1)' }
       ], { duration: 480, easing: EASE_OUT }, 'skill');
     }
@@ -332,21 +459,17 @@
         { transform: 'scale(1.16)', opacity: 0 }
       ], { duration: 480, easing: EASE_OUT }, 'skill');
     }
-    if (s.name && s.from) floatText(s.from, s.name, 'fx-skill-name', 'var(--gold-light)', 'skill');
-    var table = tableEl();
-    if (table) animExisting(table, [
-      { transform: 'translateX(0)' }, { transform: 'translateX(-5px)', offset: .25 },
-      { transform: 'translateX(5px)', offset: .6 }, { transform: 'translateX(0)' }
-    ], { duration: 240, easing: EASE_OUT }, 'skill-shake');
+    if (s.name && s.from) floatText(s.from, s.name, 'fx-skill-name', 'var(--copper-light)', 'skill');
+    // 镜头固定：不再移动 .table，技能只做座位局部缩放。
   }
 
   function onPlayCard(s) {
-    flyCard(s.from, s.to, { name: s.name, duration: 340, key: 'playCard', cls: 'type-' + (s.type || 'basic') });
+    flyCard(s.from, s.to, { name: s.name, duration: 380, key: 'playCard', cls: 'type-' + (s.type || 'basic') });
     ripple(s.to, 'fx-land-gold', 'playCard');
   }
 
   function onTrick(s) {
-    flyCard(s.from, s.to, { name: s.name, duration: 340, key: 'trick', cls: 'is-trick' });
+    flyCard(s.from, s.to, { name: s.name, duration: 380, key: 'trick', cls: 'is-trick' });
     ripple(s.to, 'fx-land-cyan', 'trick');
     if (s.name && s.to) floatText(s.to, s.name, 'fx-trick-name', 'var(--type-trick)', 'trick');
   }
@@ -357,7 +480,7 @@
     var slot = seat && seat.querySelector('.equip-row');
     if (slot) animExisting(slot, [
       { transform: 'scale(1)', filter: 'brightness(1)' },
-      { transform: 'scale(1.1)', filter: 'brightness(1.4)', offset: .5 },
+      { transform: 'scale(1.08)', filter: 'brightness(1.25)', offset: .5 },
       { transform: 'scale(1)', filter: 'brightness(1)' }
     ], { duration: 240, easing: EASE_OUT }, 'equip');
   }
@@ -365,10 +488,15 @@
   function onDamage(s) {
     var to = s.to;
     var from = s.from;
+    // 关键命中节点：取消这张牌的普通飞牌，改为 800ms 分层重演。
+    cancelKind('playCard');
+    cancelKind('trick');
+    if (s.landing && s.amount) { criticalHit(s); return; }
+
     if (from && to && (Math.abs(from.cx - to.cx) > 4 || Math.abs(from.cy - to.cy) > 4)) {
       var dx = to.cx - from.cx;
       var dy = to.cy - from.cy;
-      var len = Math.max(8, Math.sqrt(dx * dx + dy * dy));
+      var len = Math.min(240, Math.max(8, Math.sqrt(dx * dx + dy * dy)));
       var ang = Math.atan2(dy, dx) * 180 / Math.PI;
       var line = makeNode('fx-impact', '', { x: from.cx, y: from.cy - 2, w: len, h: 4 });
       if (line) animNode(line, [
@@ -377,21 +505,9 @@
       ], { duration: 260, easing: EASE_IN }, 'damage');
     }
     var seat = seatEl(s.pid);
-    if (seat) {
-      var b = baseTransform(seat);
-      animExisting(seat, [
-        { transform: b + 'translateX(0) scale(1)', filter: 'brightness(1)' },
-        { transform: b + 'translateX(-3px) scale(1.02)', filter: 'brightness(1.7) saturate(1.4)', offset: .4 },
-        { transform: b + 'translateX(3px) scale(1)', filter: 'brightness(1.2)', offset: .7 },
-        { transform: b + 'translateX(0) scale(1)', filter: 'brightness(1)' }
-      ], { duration: 420, easing: EASE_OUT }, 'damage');
-    }
-    var table = tableEl();
-    if (table) animExisting(table, [
-      { transform: 'translateX(0)' }, { transform: 'translateX(-3px)', offset: .5 }, { transform: 'translateX(0)' }
-    ], { duration: 160, easing: EASE_IN }, 'damage-shake');
+    avatarPulse(seat);
     if (to) ripple(to, 'fx-land-red', 'damage');
-    if (to && s.amount) floatText(to, '-' + s.amount, 'fx-damage-num', 'var(--hp-red)', 'damage');
+    if (to && s.amount) floatText(to, '-' + s.amount, 'fx-damage-num', 'var(--vermilion)', 'damage');
   }
 
   function onDodge(s) {
@@ -399,13 +515,13 @@
     var ghost = makeNode('fx-dodge', '闪', { x: s.from.cx - 18, y: s.from.cy - 20, w: 36, h: 40 });
     if (ghost) animNode(ghost, [
       { transform: 'translate3d(0,0,0) scale(.9)', opacity: 0 },
-      { transform: 'translate3d(-12px,-6px,0) scale(1.05)', opacity: .9, offset: .4 },
-      { transform: 'translate3d(-40px,-14px,0) scale(1)', opacity: 0 }
+      { transform: 'translate3d(-16px,-8px,0) scale(1.05)', opacity: .9, offset: .4 },
+      { transform: 'translate3d(-56px,-20px,0) scale(1)', opacity: 0 }
     ], { duration: 240, easing: EASE_OUT }, 'dodge');
     var seat = seatEl(s.pid);
     if (seat) animExisting(seat, [
       { filter: 'brightness(1)', opacity: 1 },
-      { filter: 'brightness(1.4)', opacity: .55, offset: .4 },
+      { filter: 'brightness(1.25)', opacity: .6, offset: .4 },
       { filter: 'brightness(1)', opacity: 1 }
     ], { duration: 240, easing: EASE_OUT }, 'dodge');
   }
@@ -419,29 +535,29 @@
         { transform: b + 'translateY(6px)', filter: 'grayscale(1)', opacity: .42 }
       ], { duration: 480, easing: EASE_IN }, 'kill');
     }
-    if (s.from) floatText(s.from, '阵亡', 'fx-death-label', 'var(--hp-red)', 'kill');
+    if (s.from) floatText(s.from, '阵亡', 'fx-death-label', 'var(--vermilion)', 'kill');
     var vp = viewport();
     var glow = makeNode('fx-death-vignette', '', vp);
     if (glow) animNode(glow, [
       { transform: 'scale(1.06)', opacity: 0 },
-      { transform: 'scale(1)', opacity: .45, offset: .45 },
+      { transform: 'scale(1)', opacity: .38, offset: .45 },
       { transform: 'scale(.98)', opacity: 0 }
     ], { duration: 480, easing: EASE_IN }, 'kill');
   }
 
   function onTurnStart(s) {
     var label = (s.name || '') + (s.identity ? ' · ' + s.identity : '');
-    var vp = viewport();
-    var banner = makeNode('fx-turn-banner', label, { x: 0, y: 0, w: vp.w, h: 56 });
+    // T15 §8.1：回合横幅固定设计位 (0,64,1600,72)，随舞台等比缩放。
+    var banner = makeNode('fx-turn-banner', label, designRect(rectOf(tableEl()), 0, 64, 1600, 72));
     if (banner) animNode(banner, [
       { transform: 'translate3d(-100%,0,0)', opacity: 0 },
       { transform: 'translate3d(0,0,0)', opacity: 1, offset: .45 },
-      { transform: 'translate3d(0,-14px,0)', opacity: 0 }
-    ], { duration: 380, easing: EASE_OUT }, 'turnStart');
+      { transform: 'translate3d(0,-12px,0)', opacity: 0 }
+    ], { duration: 420, easing: EASE_OUT }, 'turnStart');
     var seat = seatEl(s.pid);
     if (seat) animExisting(seat, [
       { filter: 'brightness(1)', transform: baseTransform(seat) + 'scale(1)' },
-      { filter: 'brightness(1.3)', transform: baseTransform(seat) + 'scale(1.04)', offset: .5 },
+      { filter: 'brightness(1.24)', transform: baseTransform(seat) + 'scale(1.04)', offset: .5 },
       { filter: 'brightness(1)', transform: baseTransform(seat) + 'scale(1)' }
     ], { duration: 380, easing: EASE_OUT }, 'turnStart');
   }
@@ -450,21 +566,21 @@
     var el = deckEl();
     if (el) animExisting(el, [
       { transform: 'scale(1) translateY(0)', filter: 'brightness(1)' },
-      { transform: 'scale(1.15) translateY(-5px)', filter: 'brightness(1.25)', offset: .45 },
+      { transform: 'scale(1.12) translateY(-4px)', filter: 'brightness(1.22)', offset: .45 },
       { transform: 'scale(1) translateY(0)', filter: 'brightness(1)' }
     ], { duration: 220, easing: EASE_OUT }, 'draw');
     if (s.from) {
-      var card = makeNode('fx-draw-card', '', { x: s.from.cx - 16, y: s.from.cy - 22, w: 32, h: 44 });
+      var card = makeNode('fx-draw-card', '', { x: s.from.cx - 20, y: s.from.cy - 28, w: 40, h: 56 });
       if (card) animNode(card, [
         { transform: 'translate3d(0,0,0)', opacity: .9 },
-        { transform: 'translate3d(0,-16px,0)', opacity: 0 }
+        { transform: 'translate3d(0,-20px,0)', opacity: 0 }
       ], { duration: 220, easing: EASE_OUT }, 'draw');
     }
   }
 
   function onJudge(s) {
     if (!s.from) return;
-    var node = makeNode('fx-judge-card', s.name || '', { x: s.from.cx - 26, y: s.from.cy - 36, w: 52, h: 72 });
+    var node = makeNode('fx-judge-card', s.name || '', { x: s.from.cx - 34, y: s.from.cy - 48, w: 68, h: 96 });
     if (node) animNode(node, [
       { transform: 'perspective(300px) rotateY(0deg) scale(.9)', opacity: 0 },
       { transform: 'perspective(300px) rotateY(90deg) scale(1)', opacity: 1, offset: .5 },
@@ -474,10 +590,10 @@
   }
 
   function onPeach(s) {
-    if (s.from && s.amount) floatText(s.from, '+' + s.amount, 'fx-heal-num', 'var(--qi-green)', 'peach');
+    if (s.from && s.amount) floatText(s.from, '+' + s.amount, 'fx-heal-num', 'var(--identity-loyal)', 'peach');
     var seat = seatEl(s.pid);
     if (seat) animExisting(seat, [
-      { filter: 'brightness(1)' }, { filter: 'brightness(1.35) saturate(1.3)', offset: .5 }, { filter: 'brightness(1)' }
+      { filter: 'brightness(1)' }, { filter: 'brightness(1.28) saturate(1.2)', offset: .5 }, { filter: 'brightness(1)' }
     ], { duration: 280, easing: EASE_OUT }, 'peach');
   }
 
@@ -486,7 +602,7 @@
     var glow = makeNode('fx-result-glow ' + (kind === 'lose' ? 'is-lose' : 'is-win'), '', vp);
     if (glow) animNode(glow, [
       { transform: 'scale(.86)', opacity: 0 },
-      { transform: 'scale(1.04)', opacity: kind === 'lose' ? .55 : .38, offset: .45 },
+      { transform: 'scale(1.04)', opacity: kind === 'lose' ? .50 : .34, offset: .45 },
       { transform: 'scale(1)', opacity: 0 }
     ], { duration: 500, easing: EASE_OUT }, kind);
     var bar = query('.action-bar.result-bar');
@@ -502,8 +618,8 @@
     var b = baseTransform(seat);
     animExisting(seat, [
       { transform: b + 'translateX(0)', filter: 'brightness(1)' },
-      { transform: b + 'translateX(-2px)', filter: 'brightness(1.6) saturate(1.6)', offset: .25 },
-      { transform: b + 'translateX(2px)', filter: 'brightness(1.6) saturate(1.6)', offset: .55 },
+      { transform: b + 'translateX(-3px)', filter: 'brightness(1.25)', offset: .25 },
+      { transform: b + 'translateX(3px)', filter: 'brightness(1.25)', offset: .55 },
       { transform: b + 'translateX(0)', filter: 'brightness(1)' }
     ], { duration: 240, easing: EASE_IN }, 'invalidTarget');
   }
@@ -531,8 +647,8 @@
     // 晕动敏感：关闭位移/旋转/震屏，只保留带符号的信息文本。
     if (reduced) {
       try {
-        if (snap.kind === 'damage' && snap.to && snap.amount) floatText(snap.to, '-' + snap.amount, 'fx-damage-num', 'var(--hp-red)', 'damage');
-        if (snap.kind === 'peach' && snap.from && snap.amount) floatText(snap.from, '+' + snap.amount, 'fx-heal-num', 'var(--qi-green)', 'peach');
+        if (snap.kind === 'damage' && snap.to && snap.amount) floatText(snap.to, '-' + snap.amount, 'fx-damage-num', 'var(--vermilion)', 'damage');
+        if (snap.kind === 'peach' && snap.from && snap.amount) floatText(snap.from, '+' + snap.amount, 'fx-heal-num', 'var(--identity-loyal)', 'peach');
       } catch (e) {}
       return;
     }
