@@ -170,6 +170,12 @@ jobs:
           print('Manifest patched: sensorLandscape + no cleartext.')
           PY
 
+      # ---------- 原生沉浸全屏 ----------
+      # 仅靠 Web CSS 无法移除 Android 状态栏/导航栏；这里补丁 Capacitor 生成的
+      # MainActivity，覆盖刘海屏、API 30+ WindowInsets 与旧版 systemUiVisibility。
+      - name: 启用 Android 原生沉浸全屏
+        run: python3 tools/patch_android_immersive.py android/app/src/main/java/com/qibusha/game/MainActivity.java
+
       # ---------- 构建 ----------
       - name: 赋予 gradlew 可执行权限
         run: chmod +x android/gradlew

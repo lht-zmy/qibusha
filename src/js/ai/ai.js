@@ -137,8 +137,12 @@
     }
     if (!best) return legal[0];
     var chosen = bestTargetFrom(state, pid, best.targets, level);
+    var chosenCard = handOf(state, pid).filter(function (c) {
+      return (c.card_id || c.uid) === best.cardUid;
+    })[0];
+    var allTargets = chosenCard && (chosenCard.targeting === 'all' || chosenCard.targeting === 'all_other');
     return { type: 'play', pid: pid, cardUid: best.cardUid,
-             targets: chosen >= 0 ? [chosen] : best.targets };
+             targets: allTargets ? best.targets : (chosen >= 0 ? [chosen] : best.targets) };
   }
   function aiDecide(state, pid, level) {
     level = Math.max(1, Math.min(3, Number(level) || 2));

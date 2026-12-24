@@ -1,5 +1,5 @@
 /*
- * Qibusha v2 - Acceptance Tests T01..T16 (spec section 7)
+ * Qibusha v2 - Acceptance Tests T01..T17 (spec section 7)
  * Run: node tools/test_v2_rules.js
  * Every case emits assertable log lines in the required format:
  *   [turn=3][phase=play][event=DAMAGE][src=P1][dst=P2][type=fire][value=2][by=card:D_A_FIRE_01]
@@ -403,6 +403,26 @@ run('T16', 'ultimate skill remains exhausted after save/load', function (lines) 
   assert(g2.raw._skills.stats.executed === count2, 'ultimate must not re-execute after load');
 });
 
+// ---------------------------------------------------------------------------
+// T17: AI must preserve every legal target for all / all_other cards
+// ---------------------------------------------------------------------------
+run('T17', 'AI keeps full target lists for group cards', function (lines) {
+  const s = newGame(), g = s.g;
+  enterPlay(g, 0);
+  ['barrage', 'bloom'].forEach(function (key) {
+    setHand(g, 0, [key]);
+    const state = g.getState(0);
+    state.pending = { type: 'play', pid: 0 };
+    state.legal = g.legalActions(0);
+    const action = AI.aiDecide(state, 0, 3);
+    const expected = Cards.targetsFor(g, s.api, 0, g.players[0].hand[0]);
+    assert(action.cardUid === g.players[0].hand[0].card_id, key + ' must be selected');
+    assert(action.targets.join(',') === expected.join(','),
+      key + ' targets must stay complete: ' + action.targets.join(',') + ' vs ' + expected.join(','));
+    assert(expected.length === (key === 'bloom' ? 5 : 4), key + ' fixture target count changed');
+  });
+});
+
 // ===========================================================================
 // T27 · Mode & SG40 acceptance cases (M01–M07)
 // ===========================================================================
@@ -544,7 +564,7 @@ runMode('M07', 'SG40 catalogue 82 heroes / 66 skills + 20 mixed AI games', funct
   if (ok !== 10) { failed++; failures.push('AI_SMOKE only ' + ok + '/10 terminated'); }
 })();
 
-console.log('\n=== RESULT: T01-T16 + M01-M07 ' + passed + '/23 passed, ' + failed + ' failed ===');
+console.log('\n=== RESULT: T01-T17 + M01-M07 ' + passed + '/24 passed, ' + failed + ' failed ===');
 if (failures.length) {
   failures.forEach(function (f) { console.log('  FAIL ' + f); });
   process.exit(1);

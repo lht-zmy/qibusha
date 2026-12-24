@@ -71,6 +71,24 @@
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
     });
   }
+  var UI_ICONS = {
+    codex: '<circle cx="12" cy="8" r="3"/><path d="M5 20c.7-4 3-6 7-6s6.3 2 7 6M4 4h16v16H4z"/>',
+    shop: '<path d="M7 8V6a5 5 0 0 1 10 0v2M4 9h16l-1 11H5L4 9z"/><path d="M9 13h6"/>',
+    cards: '<rect x="7" y="3" width="12" height="17" rx="1"/><path d="M5 6v14M3 8v12M10 7h6M10 11h6"/>',
+    history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2M4 4v5h5"/>',
+    coin: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M9 12h6M12 9v6"/>',
+    gem: '<path d="M12 2 21 9l-9 13L3 9l9-7zM3 9h18M8 9l4 11 4-11M8 5l4 4 4-4"/>',
+    lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
+    weapon: '<path d="m4 20 5-5M14 4l6 6M6 14l4 4L20 8l-4-4L6 14zM3 17l4 4"/>',
+    armor: '<path d="M12 3 20 6v6c0 5-3 8-8 10-5-2-8-5-8-10V6l8-3z"/><path d="M12 7v10M8 11h8"/>',
+    mount: '<path d="M4 16c2-5 5-8 9-8l3-4 4 3-2 4 2 5-3 4H7l-3-4zM8 20v-4M16 20v-4"/>',
+    scroll: '<path d="M6 3h12v18H6zM9 7h6M9 11h6M9 15h4"/>',
+    play: '<path d="m8 5 11 7-11 7V5z"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'
+  };
+  function iconSvg(name, cls) {
+    return '<svg class="ui-icon ' + esc(cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (UI_ICONS[name] || UI_ICONS.cards) + '</svg>';
+  }
   function suitIcon(s) { return SUIT_ICON[s] || '◆'; }
   function suitClass(s) { return s === 'heart' || s === 'diamond' ? ' red' : ' black'; }
   function rankLabel(c) { return c && (c.rank_label || RANK_LABEL[c.rank] || String(c.rank || '')); }
@@ -199,16 +217,20 @@
       '<div class="hero-placeholder" style="display:none">' + name.slice(0, 2) + '</div>' +
       '</div>';
   }
-  function tinyCardHtml(c, label) {
-    var name = c ? displayName(c) : '';
-    if (!name) return '<span class="equip-slot">' + label + '—</span>';
-    return '<span class="equip-slot" title="' + esc(name) + '">' + label + esc(name) + '</span>';
+  function tinyCardHtml(c, label, icon, pid, slot) {
+    if (!c) return '';
+    var name = displayName(c);
+    var effect = c.effect || tEffect(c.name_key) || '';
+    return '<button class="equip-slot equip-' + esc(slot) + '" data-act="equip-detail" data-pid="' + esc(pid) +
+      '" data-slot="' + esc(slot) + '" type="button" title="' + esc(label + ' · ' + name + '：' + effect) + '">' +
+      iconSvg(icon) + '<b>' + esc(label) + '</b><em>' + esc(name) + '</em></button>';
   }
   function equipHtml(p) {
     var e = p.equip || {};
-    return tinyCardHtml(e.weapon, '武') + tinyCardHtml(e.armor, '防') +
-      (e.horsePlus ? '<span class="equip-slot">+马</span>' : '') +
-      (e.horseMinus ? '<span class="equip-slot">-马</span>' : '');
+    return tinyCardHtml(e.weapon, '武器', 'weapon', p.id, 'weapon') +
+      tinyCardHtml(e.armor, '防具', 'armor', p.id, 'armor') +
+      tinyCardHtml(e.horsePlus, '+1 马', 'mount', p.id, 'horsePlus') +
+      tinyCardHtml(e.horseMinus, '-1 马', 'mount', p.id, 'horseMinus');
   }
   function cardKeyOf(c) { return c && (c.displayName || c.name_key || c.name || ''); }
   function markHtml(p) {
@@ -221,7 +243,7 @@
   function equipKey(p) {
     var e = p.equip || {};
     function k(c) { return !c ? '-' : (typeof c === 'object' ? cardKeyOf(c) : 'y'); }
-    return k(e.weapon) + '|' + k(e.armor) + '|' + (e.horsePlus ? 1 : 0) + '|' + (e.horseMinus ? 1 : 0);
+    return k(e.weapon) + '|' + k(e.armor) + '|' + k(e.horsePlus) + '|' + k(e.horseMinus);
   }
   function markKey(p) {
     return (p.chained ? 'c' : '') + (p.flipped ? 'f' : '') + '|' +
@@ -366,7 +388,7 @@
       '<span class="card-suit' + suitClass(c && c.suit) + '">' + suitIcon(c && c.suit) + '</span>' +
       '<span class="card-name">' + esc(displayName(c)) + '</span>' +
       '<span class="card-rank' + suitClass(c && c.suit) + '">' + esc(rankLabel(c)) + '</span>' +
-      (artFailed[key] || !key ? '<span class="card-effect-slot">' + esc((c && c.effect) || tEffect(c && c.name_key) || '') + '</span>' : '') +
+      '<span class="card-effect-slot">' + esc((c && c.effect) || tEffect(c && c.name_key) || '') + '</span>' +
       badge + alias +
       (exhausted && c && c.sub_type === 'strike' ? '<span class="card-strike-lock">禁</span>' : '');
   }
@@ -427,14 +449,11 @@
     var canUse = !!(state.pending && state.pending.pid === state.self && state.pending.type === 'play');
     (state.legal || []).forEach(function (a) { if (a.type === 'skill') allowed[a.skillId] = 1; });
     var out = '';
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < Math.min(4, skills.length); i++) {
       var sk = skills[i];
-      if (!sk) out += '<button class="skill-btn disabled" type="button" tabindex="-1">—</button>';
-      else {
-        var usable = canUse && !!allowed[sk.id];
-        out += '<button class="skill-btn' + (usable ? ' available' : ' disabled') + '" data-act="skill" data-skill-id="' + esc(sk.id) +
-          '" title="' + esc(sk.name + ' · ' + (sk.text || '')) + '" type="button"><span>' + esc((sk.name || '').slice(0, 3)) + '</span></button>';
-      }
+      var usable = canUse && !!allowed[sk.id];
+      out += '<button class="skill-btn' + (usable ? ' available' : ' disabled') + '" data-act="skill" data-skill-id="' + esc(sk.id) +
+        '" title="' + esc(sk.name + ' · ' + (sk.text || '')) + '" type="button"><span>' + esc((sk.name || '').slice(0, 3)) + '</span></button>';
     }
     return out;
   }
@@ -473,13 +492,24 @@
           return '<button class="btn choose-opt" data-act="choose" data-index="' + i + '">' + esc(o.label || o.name || ('选项' + (i + 1))) + '</button>';
         }).join('') + '</div>';
     }
-    var canConfirm = !!ui.selectedUid && (ui.targetPid != null || ui.singleTarget);
+    if (!ui.selectedUid) return '<div class="action-bar"><span class="hint">点选手牌，或拖到目标出牌</span></div>';
+    var selectedAction = (state.legal || []).filter(function (a) { return a.type === 'play' && a.cardUid === ui.selectedUid; })[0];
+    var selectedCard = null;
+    var myHand = state.players[state.self] && state.players[state.self].hand;
+    if (Array.isArray(myHand)) myHand.forEach(function (c) { if (c.uid === ui.selectedUid) selectedCard = c; });
+    var autoTarget = !!(selectedCard && (selectedCard.targeting === 'all' || selectedCard.targeting === 'all_other'));
+    var needsTarget = !!(selectedAction && (selectedAction.targets || []).length && !autoTarget);
+    var canConfirm = !!ui.selectedUid && (!needsTarget || ui.targetPid != null || ui.singleTarget);
     return '<div class="action-bar"><button class="btn primary' + (canConfirm ? '' : ' disabled') +
       '" data-act="confirm">确认出牌</button><button class="btn" data-act="cancel">取消</button></div>';
   }
   function detailHtml(detail, state) {
     if (detail && detail.__hero) {
       return '<div class="detail-stack">' + tallHeroHtml(detail, 'detail') +
+        '<div class="detail-actions"><button class="btn" data-act="close-detail">关闭</button></div></div>';
+    }
+    if (detail && detail.__equipped) {
+      return '<div class="detail-stack">' + tallGameHtml(detail, 'detail') +
         '<div class="detail-actions"><button class="btn" data-act="close-detail">关闭</button></div></div>';
     }
     return '<div class="detail-stack">' + tallGameHtml(detail, 'detail') +
@@ -531,8 +561,8 @@
           '<span class="zone-label">判定区</span>' +
         '</section>' +
         '<div class="table-center" data-role="table-center">' +
-          '<div class="pile-stack deck" data-role="deck"><i class="pile-diamond"></i><b>' + state.deckCount + '</b></div>' +
-          '<div class="pile-stack discard" data-role="discard"><i class="pile-diamond"></i><b>' + state.discardCount + '</b></div>' +
+          '<div class="pile-stack deck" data-role="deck"><i class="pile-diamond"></i><b>' + state.deckCount + '</b><span class="pile-label">牌堆</span></div>' +
+          '<div class="pile-stack discard" data-role="discard"><i class="pile-diamond"></i><b>' + state.discardCount + '</b><span class="pile-label">弃牌堆</span></div>' +
         '</div>' +
         '<section class="play-zone" data-role="play-zone">' +
           '<div class="play-slots" data-role="play-slots">' + playHtml(state) + '</div>' +
@@ -743,11 +773,11 @@
     var ordered = [];
     var nTotal = hand.length;
     var n = Math.min(nTotal, 10);
-    var dx = n <= 1 ? 0 : Math.min(104, 608 / (n - 1));
+    var dx = n <= 1 ? 0 : Math.min(126, 900 / (n - 1));
     var dTheta = n <= 1 ? 0 : ANGLE[n] / (n - 1);
     var uMax = (n - 1) / 2;
     var K = uMax ? DROP[n] / (uMax * uMax) : 0;
-    var fanScale = nTotal > 10 ? 10 / nTotal : 1;
+    var fanScale = 1;
     if (refs.fanExtra) {
       refs.fanExtra.style.display = nTotal > 10 ? 'flex' : 'none';
       if (nTotal > 10) setText(refs.fanExtra, '+' + (nTotal - 10));
@@ -773,8 +803,8 @@
       if (entry.key !== key) { node.innerHTML = cardInnerHtml(c, exhausted); entry.key = key; }
       if (i < n) {
         var u = i - uMax;
-        var cx = 800 + u * dx;
-        var cy = 724 + K * u * u;
+        var cx = u * dx;
+        var cy = K * u * u;
         var rot = u * dTheta;
         node.style.setProperty('--cx', cx.toFixed(2) + 'px');
         node.style.setProperty('--cy', cy.toFixed(2) + 'px');
@@ -853,7 +883,8 @@
     var sk = (state.self + '|' + (state.pending && state.pending.type + state.pending.pid) + '|' +
       (state.legal || []).filter(function (a) { return a.type === 'skill'; }).map(function (a) { return a.skillId; }).join(','));
     if (refs.skillBar.__qbsKey !== sk) { setHtml(refs.skillBar, skillBarHtml(state, ui)); refs.skillBar.__qbsKey = sk; }
-    var ak = state.round + '|' + state.current + '|' + (state.gameOver ? 'over' : (state.pending && state.pending.type + state.pending.pid)) + '|' + ui.selectedUid;
+    var ak = state.round + '|' + state.current + '|' + (state.gameOver ? 'over' : (state.pending && state.pending.type + state.pending.pid)) + '|' + ui.selectedUid +
+      '|' + ui.targetPid + '|' + (ui.selectedDiscard || []).join(',');
     if (refs.actionSlot.__qbsKey !== ak) { setHtml(refs.actionSlot, actionBarHtml(state, ui)); refs.actionSlot.__qbsKey = ak; }
     if (refs.turnControl.__qbsKey !== ak) {
       var tmpT = document.createElement('div');
@@ -931,6 +962,7 @@
     var idx = uiCache.bannerIndex % Math.max(1, items.length);
     var item = items[idx] || { title: '', text: '' };
     var entries = (cfg.center_right && cfg.center_right.entries) || [];
+    var entryIcons = { hero_codex: 'codex', hero_shop: 'shop', card_cosmetics: 'cards', replay: 'history' };
     var top = cfg.top_bar || [];
     function topById(id) { return top.filter(function (x) { return x.id === id; })[0] || {}; }
     var root = QBS.UIState || {};
@@ -938,17 +970,18 @@
       '<div class="menu-topbar"></div>' +
       '<img class="menu-avatar" src="assets/heroes/s1_cowboy.jpg" alt="">' +
       '<div class="menu-nameplate paper-panel cut8">' + esc(root.playerName || '七步之内') + '</div>' +
-      '<div class="menu-stat coins"><i class="stat-icon"></i><span>' + esc(topById('coins').label || '金币') + ' ' + (root.coins || 1200) + '</span></div>' +
-      '<div class="menu-stat gems"><i class="stat-icon diamond"></i><span>' + esc(topById('gem_points').label || '宝石积分') + ' ' + (root.gems || 0) + '</span></div>' +
-      '<button class="menu-settings" data-act="settings" aria-label="设置">⚙</button>' +
-      '<button class="menu-primary" data-act="menu-start">' + esc((cfg.center_left && cfg.center_left.label) || '开始对局') + '</button>' +
+      '<div class="menu-stat coins">' + iconSvg('coin') + '<span>' + esc(topById('coins').label || '金币') + ' <b>' + (root.coins || 1200) + '</b></span></div>' +
+      '<div class="menu-stat gems">' + iconSvg('gem') + '<span>' + esc(topById('gem_points').label || '宝石积分') + ' <b>' + (root.gems || 0) + '</b></span></div>' +
+      '<button class="menu-settings" data-act="settings" aria-label="设置">' + iconSvg('settings') + '</button>' +
+      '<div class="menu-brand"><strong>七步杀</strong><span>六赛季群雄 · 三国名将同场</span></div>' +
+      '<button class="menu-primary" data-act="menu-start"><span>' + esc((cfg.center_left && cfg.center_left.label) || '开始对局') + '</span><small>选择模式 · 组建你的牌局</small></button>' +
       '<div class="menu-primary-sub">' + esc((cfg.center_left && cfg.center_left.sublabel) || '') + '</div>' +
       '<div class="menu-entries">' + entries.map(function (e) {
         return '<div class="menu-entry' + (e.enabled ? '' : ' disabled') + '" data-act="menu-entry" data-entry-id="' + esc(e.id) + '" data-enabled="' + (e.enabled ? '1' : '0') + '">' +
-          '<div class="menu-entry-icon"><i></i></div>' +
+          '<div class="menu-entry-icon">' + iconSvg(e.enabled ? (entryIcons[e.id] || 'cards') : 'lock') + '</div>' +
           '<div class="menu-entry-text"><span class="menu-entry-title">' + esc(e.label) + '</span>' +
           '<span class="menu-entry-sub">' + esc(e.sublabel || '') + '</span></div>' +
-          (e.enabled ? '' : '<span class="menu-entry-tag">待开放</span>') +
+          (e.enabled ? '' : '<span class="menu-entry-tag">敬请期待</span>') +
           '<span class="menu-entry-arrow">›</span></div>';
       }).join('') + '</div>' +
       '<div class="menu-banner" data-act="menu-banner">' +
@@ -958,6 +991,7 @@
         '<button class="menu-banner-next" data-act="menu-banner-next">›</button>' +
       '</div>' +
       '<div class="menu-banner-dots">' + items.map(function (_, i) { return '<i class="' + (i === idx ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+      '<div class="menu-version">七步杀 · 最终试玩版 v1.0.5</div>' +
     '</div>';
     rootEl.innerHTML = html;
     refs = null; firstPaint = true; clearTimers();

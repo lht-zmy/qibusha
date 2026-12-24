@@ -332,7 +332,7 @@
     for (var i = 0; i < g.players.length; i++) {
       var p = g.players[i];
       if (p.dead) continue;
-      var h = Data.heroById ? Data.heroById[p.heroId] : null;
+      var h = Core && Core.Data && Core.Data.heroById ? Core.Data.heroById[p.heroId] : null;
       if (!h || !h.skills) continue;
       for (var j = 0; j < h.skills.length; j++) {
         var sid = h.skills[j];

@@ -48,9 +48,20 @@
   function el(id) { return document.getElementById(id); }
   function fitStage() {
     var stage = el('stage');
-    if (!stage || !root || !root.innerWidth) return;
-    var s = Math.min(root.innerWidth / 1600, root.innerHeight / 900);
+    if (!stage || !root) return;
+    var vv = root.visualViewport;
+    var w = Math.max(1, Math.round((vv && vv.width) || root.innerWidth || document.documentElement.clientWidth || 1600));
+    var h = Math.max(1, Math.round((vv && vv.height) || root.innerHeight || document.documentElement.clientHeight || 900));
+    // 保持 16:9 画面不变形；多出的空间由同一场景底图延展，不再出现灰黑底边。
+    var s = Math.min(w / 1600, h / 900);
+    var bleedX = Math.max(0, (w - 1600 * s) / (2 * s));
+    var bleedY = Math.max(0, (h - 900 * s) / (2 * s));
     stage.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+    stage.style.setProperty('--bleed-x', bleedX.toFixed(2) + 'px');
+    stage.style.setProperty('--bleed-y', bleedY.toFixed(2) + 'px');
+    stage.classList.toggle('is-wide', w / h > 16 / 9 + .02);
+    document.documentElement.style.setProperty('--qbs-viewport-w', w + 'px');
+    document.documentElement.style.setProperty('--qbs-viewport-h', h + 'px');
   }
   function updateRing() {
     var c = typeof document !== 'undefined' && document.querySelector && document.querySelector('[data-role="turn-ring"]');
@@ -420,6 +431,14 @@
       fitStage();
       try { var f = FX(); if (f && typeof f.clear === 'function') f.clear(); } catch (e) {}
     }, { passive: true });
+    if (root.visualViewport) {
+      root.visualViewport.addEventListener('resize', fitStage, { passive: true });
+      root.visualViewport.addEventListener('scroll', fitStage, { passive: true });
+    }
+    root.addEventListener('orientationchange', function () {
+      fitStage();
+      setTimeout(fitStage, 160);
+    }, { passive: true });
     fitStage();
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) unlockAudio();
@@ -441,7 +460,7 @@
       if (QBS.Render.ui) QBS.Render.ui.guideMode = false;
     } else if (q === 'demo') {
       start({ seed: 1 });
-      var demoKeys = ['strike', 'strike_fire', 'strike_thunder', 'dodge', 'heal', 'pendant', 'gatling', 'vine_armor'];
+      var demoKeys = ['strike', 'strike_fire', 'strike_thunder', 'dodge', 'pendant', 'gatling', 'revolver', 'vine_armor', 'barrage', 'flame_moto'];
       game.raw.players[0].hand = demoKeys.map(function (k) {
         var d = QBS.Core.Data.cardByKey[k];
         return d ? Object.assign({}, d, { markers: {} }) : null;
