@@ -192,12 +192,24 @@ def main():
         check('应用图标已写入 Manifest', bool(applications) and
               applications[0].get('icon', (0, 0, None))[1] != 0)
 
-        dex = zf.read('classes.dex')
-        method_names, code_units, dex_methods, dex_fields = dex_activity_code(
-            dex, 'Lcom/qibusha/game/MainActivity;')
+        dex_names = sorted(
+            name for name in names
+            if name == 'classes.dex' or
+            (name.startswith('classes') and name.endswith('.dex') and
+             name[len('classes'):-len('.dex')].isdigit())
+        )
+        dex_name = 'not found'
+        method_names, code_units, dex_methods, dex_fields = [], [], [], []
+        for candidate in dex_names:
+            result = dex_activity_code(
+                zf.read(candidate), 'Lcom/qibusha/game/MainActivity;')
+            if result[0]:
+                dex_name = candidate
+                method_names, code_units, dex_methods, dex_fields = result
+                break
         check('MainActivity 已编译且含 onCreate/onWindowFocusChanged',
               'onCreate' in method_names and 'onWindowFocusChanged' in method_names,
-              ','.join(method_names))
+              dex_name + ': ' + ','.join(method_names))
 
         def method_called(owner, name):
             indices = {i for i, item in enumerate(dex_methods) if item == (owner, name)}
