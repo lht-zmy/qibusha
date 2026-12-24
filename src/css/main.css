@@ -146,9 +146,13 @@ body { height: 100dvh; overflow: hidden; }
   width: 1600px; height: 900px;
   transform: translate(-50%, -50%) scale(1);
   transform-origin: center center;
-  background: url("../assets/table/table-bg.jpg") center / 100% 100% no-repeat;
   overflow: hidden;
   box-shadow: 0 24px 80px rgba(0,0,0,.8);
+}
+#stage::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background: url("../assets/table/table-bg.jpg") center / 100% 100% no-repeat;
+  filter: saturate(.85);
 }
 #stage::after {
   content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
@@ -321,6 +325,74 @@ body { height: 100dvh; overflow: hidden; }
 .seat.is-error .seat-avatar { animation: fx-target-error 240ms var(--fx-ease-in) 2; }
 .seat.is-dead { opacity: .42; filter: grayscale(1); }
 
+/* ---------- T28 · 2 人 / 8 人座位布局（5 人布局完全保留） ---------- */
+.mode-hint { left: 50%; top: 56px; transform: translateX(-50%); z-index: 3; padding: 6px 18px;
+  background: rgba(43,29,18,.86); border: 1px solid var(--copper); color: var(--copper-rim);
+  font-size: 13px; letter-spacing: .06em; white-space: nowrap; pointer-events: none; }
+.table.mode-duel .seat-1 { left: 148px; top: 300px; }
+.table.mode-duel .seat-1 .seat-info { left: -18px; top: 104px; width: 152px; height: 88px; }
+
+.table.mode-identity8 .seat-1 { left: 412px; top: 44px; }
+.table.mode-identity8 .seat-2 { left: 752px; top: 44px; }
+.table.mode-identity8 .seat-3 { left: 1092px; top: 44px; }
+.table.mode-identity8 .seat-4 { left: 60px;  top: 296px; }
+.table.mode-identity8 .seat-5 { left: 60px;  top: 456px; }
+.table.mode-identity8 .seat-6 { left: 1444px; top: 296px; }
+.table.mode-identity8 .seat-7 { left: 1444px; top: 456px; }
+.table.mode-identity8 .seat-avatar { transform: scale(.8); transform-origin: center center; }
+.table.mode-identity8 .seat-info { font-size: 10px; }
+.table.mode-identity8 .seat-1 .seat-info,
+.table.mode-identity8 .seat-2 .seat-info,
+.table.mode-identity8 .seat-3 .seat-info { left: -12px; top: 76px; width: 120px; height: 56px; overflow: hidden; }
+.table.mode-identity8 .seat-1 .mark-row,
+.table.mode-identity8 .seat-2 .mark-row,
+.table.mode-identity8 .seat-3 .mark-row { display: none; }
+.table.mode-identity8 .seat-4 .seat-info,
+.table.mode-identity8 .seat-5 .seat-info { left: 82px; top: 12px; width: 128px; height: 68px; }
+.table.mode-identity8 .seat-6 .seat-info,
+.table.mode-identity8 .seat-7 .seat-info { left: -154px; top: 12px; width: 128px; height: 68px; }
+.table.mode-identity8 .battle-log { left: 22px; top: 610px; width: 200px; height: 84px; }
+
+/* ---------- 模式选择 / 选将页 ---------- */
+.screen-modes { background: url("../assets/ui/menu-bg.jpg") center / 100% 100% no-repeat; }
+.screen-select { background: url("../assets/ui/menu-bg.jpg") center / 100% 100% no-repeat; }
+.screen-modes::after, .screen-select::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(28,18,11,.40); }
+.mode-cards { left: 130px; top: 148px; width: 1340px; height: 560px; display: flex; gap: 36px; align-items: stretch; z-index: 1; }
+.mode-card { width: 420px; height: 548px; padding: 28px 26px; display: flex; flex-direction: column; gap: 14px; cursor: pointer;
+  background: var(--paper-glass); border: 3px solid var(--copper);
+  clip-path: polygon(18px 0,calc(100% - 18px) 0,100% 18px,100% calc(100% - 18px),calc(100% - 18px) 100%,18px 100%,0 calc(100% - 18px),0 18px);
+  color: var(--paper-ink); }
+.mode-card:hover { transform: translateY(-4px); border-color: var(--copper-light); }
+.mode-card h2 { margin: 0; font: 700 36px/1.2 "Noto Serif CJK SC",serif; }
+.mode-card .mode-seats { font-size: 18px; font-weight: 700; color: var(--vermilion); }
+.mode-card .mode-roles { font-size: 15px; line-height: 1.6; color: var(--master-brown); }
+.mode-card .mode-note { font-size: 13px; line-height: 1.5; color: var(--master-brown); border-top: 1px solid var(--paper-line); padding-top: 10px; }
+.mode-card .mode-go { margin-top: auto; min-height: 60px; font-size: 20px; }
+.mode-balance { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--paper-ink); }
+.mode-balance input { width: 22px; height: 22px; accent-color: var(--copper); }
+.mode-back { left: 40px; top: 24px; width: 140px; height: 56px; z-index: 2; }
+
+.select-head { left: 0; top: 0; width: 1600px; height: 84px; background: rgba(43,29,18,.92); border-bottom: 1px solid var(--copper);
+  display: flex; align-items: center; gap: 24px; padding: 0 40px; z-index: 2; color: var(--text-light); }
+.select-head h2 { margin: 0; font: 700 30px/1 "Noto Serif CJK SC",serif; border-bottom: 2px solid var(--copper); padding-bottom: 8px; }
+.select-head .select-sub { flex: 1; font-size: 15px; color: var(--copper-rim); }
+.select-candidates { left: 80px; top: 116px; width: 1440px; height: 560px; display: flex; gap: 28px; justify-content: center; align-items: stretch; z-index: 1; }
+.select-card { width: 260px; height: 548px; padding: 14px; display: flex; flex-direction: column; gap: 8px; cursor: pointer;
+  background: var(--paper-glass); border: 3px solid var(--copper); color: var(--paper-ink);
+  clip-path: polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px),0 14px); }
+.select-card:hover { transform: translateY(-5px); border-color: var(--copper-light); }
+.select-card img { width: 100%; height: 300px; object-fit: cover; object-position: center 18%; border: 2px solid var(--copper-deep); background: var(--wood-deep); }
+.select-card .sel-name { font: 700 26px/1.1 "Noto Serif CJK SC",serif; }
+.select-card .sel-meta { font-size: 14px; color: var(--master-brown); }
+.select-card .sel-skills { flex: 1; overflow: hidden; font-size: 13px; line-height: 1.45; color: var(--master-brown); }
+.select-card .sel-skills .lord-off { opacity: .45; text-decoration: line-through; }
+.select-banned { left: 80px; top: 690px; width: 1440px; height: 150px; padding: 12px 18px; z-index: 1; overflow-y: auto;
+  background: var(--paper-glass); border: 1px solid var(--copper); color: var(--paper-ink); }
+.select-banned h3 { margin: 0 0 8px; font-size: 16px; color: var(--vermilion); }
+.select-banned-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.ban-chip { padding: 4px 10px; background: rgba(58,46,28,.20); border: 1px solid var(--copper-deep); font-size: 12px; color: var(--master-brown); }
+.ban-chip b { color: var(--vermilion); }
+
 /* 自己座位条 552,596,496,44 */
 .seat.is-self {
   left: 552px; top: 596px; width: 496px; height: 44px;
@@ -349,18 +421,20 @@ body { height: 100dvh; overflow: hidden; }
 .hand-fan { position: absolute; left: 444px; top: -38px; width: 712px; height: 231px; pointer-events: auto; }
 .hand-label { position: absolute; left: 50%; transform: translateX(-50%); top: 4px; color: var(--copper-light); font-size: 11px; letter-spacing: .24em; opacity: .7; }
 .hand-card {
-  --cx: 800px; --cy: 724px; --rot: 0deg; --lift: 0px; --drag-y: 0px; --fan-scale: 1;
+  --cx: 800px; --cy: 724px; --rot: 0deg; --lift: 0px; --drag-x: 0px; --drag-y: 0px; --fan-scale: 1; --zoom-scale: 1; --drag-scale: 1;
   position: absolute; left: 0; top: 0;
   width: 104px; height: 146px;
   transform-origin: 50% 50%;
   transform: translate3d(
-      calc(var(--cx) - 52px - 444px),
+      calc(var(--cx) - 52px - 444px + var(--drag-x)),
       calc(var(--cy) - 73px - 637px + var(--lift) + var(--drag-y)),
       0
-    ) rotate(var(--rot)) scale(var(--fan-scale));
+    ) rotate(var(--rot)) scale(calc(var(--fan-scale) * var(--zoom-scale) * var(--drag-scale)));
   transition: transform 240ms var(--fx-ease-out), box-shadow 160ms var(--fx-ease-soft), filter 160ms var(--fx-ease-soft), opacity 180ms var(--fx-ease-soft);
   touch-action: none; cursor: pointer;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
+.hand-fan.is-dragging .hand-card:not(.is-dragging) { transition: transform 120ms var(--fx-ease-out); }
 .hand-card.selected {
   --lift: -20px;
   box-shadow: 0 0 0 2px var(--copper-light), 0 0 22px 6px var(--glow-copper);
@@ -524,4 +598,215 @@ body { height: 100dvh; overflow: hidden; }
   .fx-node, .fx-fallback-pulse, .fx-fallback-playCard, .fx-fallback-skill,
   .fx-fb-damage, .fx-fb-turnStart, .fx-fb-invalidTarget { animation: none !important; }
   .fx-fly-card, .fx-impact, .fx-dodge { display: none !important; }
+}
+
+/* =============================================================
+   T21 · 外围界面专用令牌（只增不改，暖棕木质 + 宣纸 + 做旧铜）
+   ============================================================= */
+:root {
+  --wood-base:    #4A341F;
+  --wood-deep:    #2B1D12;
+  --wood-light:   #6B4C29;
+  --wood-grain:   rgba(36,22,12,.14);
+  --paper-ink:    #3A2E1C;
+  --paper-glass:  rgba(232,220,192,.90);
+  --paper-line:   rgba(74,59,42,.22);
+  --copper-press: #8A6631;
+  --copper-rim:   #E2C184;
+  --scrim-wood:   rgba(28,18,11,.72);
+  --lock-veil:    rgba(58,46,28,.30);
+  --radar-grid:   rgba(74,59,42,.28);
+  --radar-fill:   rgba(169,128,63,.28);
+  --fx-t-codex:   300ms;
+  --fx-t-page:    260ms;
+  --fx-t-guide:   1100ms;
+}
+
+/* ---------- 外围页面公共壳（主界面 / 图鉴 / 引导） ---------- */
+.screen { position: absolute; inset: 0; width: 1600px; height: 900px; overflow: hidden; animation: fx-page-in var(--fx-t-page) var(--fx-ease-out); }
+@keyframes fx-page-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: translateX(0); } }
+.screen-menu { background: url("../assets/ui/menu-bg.jpg") center / 100% 100% no-repeat; }
+.screen-codex { background: url("../assets/ui/menu-bg.jpg") center / 100% 100% no-repeat; }
+.screen-guide { background: url("../assets/ui/menu-bg.jpg") center / 100% 100% no-repeat; }
+.screen-guide::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: var(--scrim-wood); }
+.screen-codex::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(28,18,11,.42); z-index: 0; }
+.screen-codex > .codex-bar, .screen-codex > .codex-left, .screen-codex > .codex-right { z-index: 1; }
+.screen-codex > .codex-bar { z-index: 2; }
+.screen > * { position: absolute; }
+.paper-panel { background: var(--paper-glass); border: 2px solid var(--copper); color: var(--paper-ink); }
+.wood-panel { background: linear-gradient(165deg, var(--wood-light), var(--wood-base) 46%, var(--wood-deep)); border: 2px solid var(--copper); color: var(--text-light); }
+.cut8 { clip-path: polygon(16px 0,calc(100% - 16px) 0,100% 16px,100% calc(100% - 16px),calc(100% - 16px) 100%,16px 100%,0 calc(100% - 16px),0 16px); }
+.copper-btn { background: linear-gradient(165deg, var(--wood-light), var(--wood-base) 50%, var(--wood-deep)); border: 2px solid var(--copper); color: var(--text-light); font: 700 20px/1.2 "Noto Serif CJK SC",serif; cursor: pointer; }
+.copper-btn:active { background: var(--wood-deep); border-color: var(--copper-press); transform: translateY(2px); }
+.paper-btn { background: var(--paper-glass); border: 1px solid var(--copper); color: var(--paper-ink); font: 600 16px/1.2 "PingFang SC","Microsoft YaHei",sans-serif; cursor: pointer; }
+.paper-btn:disabled, .copper-btn:disabled { opacity: .55; cursor: default; }
+
+/* ---------- 主界面 1600×900 ---------- */
+.menu-topbar { left: 0; top: 0; width: 1600px; height: 72px; background: rgba(43,29,18,.88); border-bottom: 1px solid var(--copper); }
+.menu-avatar { left: 36px; top: 6px; width: 72px; height: 72px; border-radius: 50%; border: 4px solid var(--copper); object-fit: cover; background: var(--wood-deep); }
+.menu-nameplate { left: 116px; top: 16px; width: 180px; height: 48px; padding: 0 12px; display: flex; align-items: center; font: 600 18px/1 "Noto Serif CJK SC",serif; color: var(--paper-ink); }
+.menu-stat { top: 8px; width: 196px; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 14px; background: rgba(232,220,192,.90); border: 1px solid var(--copper); color: var(--paper-ink); font-size: 18px; font-weight: 700; }
+.menu-stat.coins { left: 320px; }
+.menu-stat.gems { left: 532px; }
+.menu-stat .stat-icon { width: 30px; height: 30px; flex: 0 0 auto; background: linear-gradient(145deg,var(--copper-rim),var(--copper)); border: 1px solid var(--copper-deep); }
+.menu-stat .stat-icon.diamond { transform: rotate(45deg) scale(.78); background: linear-gradient(145deg,var(--copper-rim),var(--copper-deep)); }
+.menu-settings { left: 1500px; top: 8px; width: 56px; height: 56px; clip-path: polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%); border: 0; background: linear-gradient(160deg,var(--copper-rim),var(--copper),var(--copper-deep)); color: var(--text-on-copper); font-size: 24px; cursor: pointer; }
+.menu-primary { left: 150px; top: 316px; width: 420px; height: 216px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  clip-path: polygon(24px 0,calc(100% - 24px) 0,100% 24px,100% calc(100% - 24px),calc(100% - 24px) 100%,24px 100%,0 calc(100% - 24px),0 24px);
+  background: linear-gradient(165deg,var(--wood-light) 0%,var(--wood-base) 46%,var(--wood-deep) 100%);
+  box-shadow: inset 0 0 0 4px var(--copper), inset 0 0 0 6px var(--copper-deep), inset 0 6px 12px var(--gloss-warm), 0 10px 24px var(--shadow-deep);
+  color: var(--text-light); font: 700 48px/1.2 "Noto Serif CJK SC",serif; letter-spacing: .12em; cursor: pointer; }
+.menu-primary:active { transform: translateY(3px) scale(.985); background: linear-gradient(165deg,var(--wood-base),var(--wood-deep)); border-color: var(--copper-press); }
+.menu-primary-sub { left: 150px; top: 542px; width: 420px; height: 40px; text-align: center; color: var(--master-brown); font-size: 14px; }
+.menu-entries { left: 980px; top: 196px; width: 460px; height: 456px; }
+.menu-entry { position: absolute; left: 0; width: 460px; height: 96px; display: flex; align-items: center; padding: 0 20px; gap: 18px;
+  background: var(--paper-glass); border: 2px solid var(--copper); color: var(--paper-ink); cursor: pointer;
+  clip-path: polygon(12px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,0 calc(100% - 12px),0 12px); }
+.menu-entry:nth-child(1) { top: 0; }
+.menu-entry:nth-child(2) { top: 120px; }
+.menu-entry:nth-child(3) { top: 240px; }
+.menu-entry:nth-child(4) { top: 360px; }
+.menu-entry:hover { transform: translateX(4px); border-color: var(--copper-light); }
+.menu-entry.disabled { filter: grayscale(.55) brightness(.86); }
+.menu-entry-icon { width: 68px; height: 68px; flex: 0 0 auto; border: 2px solid var(--copper); display: flex; align-items: center; justify-content: center; }
+.menu-entry-icon i { width: 40px; height: 40px; border: 1px solid var(--copper-deep); background: rgba(169,128,63,.14); }
+.menu-entry-text { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.menu-entry-title { font: 600 26px/1 "Noto Serif CJK SC",serif; color: var(--paper-ink); }
+.menu-entry-sub { font-size: 13px; color: var(--master-brown); }
+.menu-entry-arrow { width: 44px; text-align: center; font-size: 32px; color: var(--copper); }
+.menu-entry-tag { position: absolute; right: 52px; top: 10px; font-size: 11px; padding: 2px 6px; background: var(--copper); color: var(--text-on-copper); }
+.menu-banner { left: 120px; top: 760px; width: 1360px; height: 96px; display: flex; align-items: stretch; }
+.menu-banner-tab { width: 148px; background: linear-gradient(160deg,var(--wood-light),var(--wood-deep)); border: 2px solid var(--copper); color: var(--copper-rim); display: flex; align-items: center; justify-content: center; font: 700 20px/1 "Noto Serif CJK SC",serif; }
+.menu-banner-body { width: 1088px; padding: 16px 24px; background: var(--paper-glass); border: 2px solid var(--copper); border-left: 0; color: var(--paper-ink); display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.menu-banner-title { font: 700 20px/1 "Noto Serif CJK SC",serif; }
+.menu-banner-text { font-size: 15px; color: var(--master-brown); }
+.menu-banner-next { width: 124px; border: 2px solid var(--copper); border-left: 0; background: var(--wood-base); color: var(--copper-rim); font-size: 28px; cursor: pointer; }
+.menu-banner-dots { position: absolute; left: 780px; top: 868px; display: flex; gap: 10px; }
+.menu-banner-dots i { width: 12px; height: 12px; transform: rotate(45deg); border: 1px solid var(--copper); }
+.menu-banner-dots i.on { background: var(--copper); }
+
+/* ---------- 英雄图鉴 1600×900 ---------- */
+.codex-bar { left: 0; top: 0; width: 1600px; height: 72px; background: rgba(43,29,18,.90); border-bottom: 1px solid var(--copper); display: flex; align-items: center; gap: 16px; padding: 0 24px; z-index: 2; }
+.codex-back { width: 64px; height: 56px; font-size: 26px; }
+.codex-title { width: 260px; color: var(--text-light); font: 700 28px/1 "Noto Serif CJK SC",serif; border-bottom: 2px solid var(--copper); padding-bottom: 10px; }
+.codex-select, .codex-search { height: 56px; background: var(--paper-glass); border: 1px solid var(--copper); color: var(--paper-ink); font-size: 16px; padding: 0 10px; }
+.codex-bar .codex-select { width: 168px; }
+.codex-search { width: 260px; }
+.codex-left { left: 0; top: 72px; width: 640px; height: 828px; background: linear-gradient(160deg,var(--wood-base),var(--wood-deep)); border-right: 2px solid var(--copper); }
+.codex-right { left: 640px; top: 72px; width: 960px; height: 828px; background: var(--paper-glass); border-left: 2px solid var(--copper); overflow-y: auto; }
+.codex-left > *, .codex-right > *, .guide-panel > *, .menu-entries > *, .menu-banner > * { position: absolute; }
+.codex-art-frame { left: 56px; top: 32px; width: 528px; height: 700px; border: 3px solid var(--copper); box-shadow: inset 0 0 0 1px var(--copper-deep); overflow: hidden; background: var(--wood-deep); }
+.codex-art-frame img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; display: block; }
+.codex-art-frame.locked img { filter: grayscale(.65) brightness(.88); }
+.codex-art-frame.locked::after { content: ''; position: absolute; inset: 0; background: var(--lock-veil); pointer-events: none; }
+.codex-art-frame.switching img { animation: fx-codex-in var(--fx-t-codex) var(--fx-ease-out); }
+@keyframes fx-codex-in { from { opacity: 0; transform: translateX(18px) scale(.98); } to { opacity: 1; transform: translateX(0) scale(1); } }
+.codex-arrow { top: 356px; width: 56px; height: 72px; background: rgba(43,29,18,.78); border: 1px solid var(--copper); color: var(--copper-rim); font-size: 28px; cursor: pointer; }
+.codex-arrow.prev { left: 8px; } .codex-arrow.next { left: 576px; }
+.codex-page { left: 56px; top: 748px; width: 528px; height: 56px; display: flex; align-items: center; justify-content: center; background: var(--paper-glass); border: 1px solid var(--copper); color: var(--paper-ink); font-size: 18px; }
+.codex-name { left: 40px; top: 32px; width: 420px; height: 60px; font: 700 40px/1.3 "Noto Serif CJK SC",serif; color: var(--paper-ink); }
+.codex-hp { left: 476px; top: 38px; width: 180px; height: 48px; display: flex; align-items: center; gap: 4px; color: var(--paper-ink); font-size: 14px; }
+.codex-hp i { width: 20px; height: 24px; border-radius: 46% 46% 42% 42%; background: var(--hp-full); border: 1px solid var(--copper-light); }
+.codex-hp i.empty { background: var(--hp-empty); }
+.codex-faction { left: 676px; top: 28px; width: 120px; height: 60px; border: 2px solid var(--copper); clip-path: polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: var(--paper-ink); }
+.codex-quote { left: 40px; top: 104px; width: 800px; height: 40px; font-size: 18px; color: var(--master-brown); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.codex-divider { left: 40px; width: 880px; height: 2px; background: var(--paper-line); }
+.codex-divider.d1 { top: 156px; } .codex-divider.d2 { top: 522px; }
+.codex-skills { left: 40px; top: 174px; width: 880px; height: 336px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.codex-skill { min-height: 96px; padding: 10px 14px 10px 18px; background: rgba(255,250,236,.55); border-left: 3px solid var(--season-accent,var(--copper)); border-top: 1px solid var(--paper-line); border-bottom: 1px solid var(--paper-line); }
+.codex-skill-name { font: 700 22px/1.2 "Noto Serif CJK SC",serif; color: var(--paper-ink); }
+.codex-skill-text { margin-top: 6px; font-size: 16px; line-height: 1.4; color: var(--master-brown); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.codex-lock-note { left: 40px; top: 424px; width: 880px; height: 44px; font-size: 16px; color: var(--master-brown); }
+.codex-radar { left: 36px; top: 536px; width: 168px; height: 168px; }
+.codex-no-stats { width: 168px; height: 168px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12px; color: var(--master-brown); border: 1px dashed var(--paper-line); }
+.lord-tag { display: inline-block; padding: 1px 6px; margin-left: 6px; font: 600 11px/1.5 "PingFang SC","Microsoft YaHei",sans-serif; color: var(--copper-rim); background: var(--wood-base); border: 1px solid var(--copper); vertical-align: middle; }
+.codex-rating { left: 260px; top: 544px; width: 200px; height: 88px; }
+.codex-rating-label { font-size: 12px; color: var(--master-brown); }
+.codex-rating-val { font: 700 48px/1.1 "Noto Serif CJK SC",serif; color: var(--vermilion); -webkit-text-stroke: 1px var(--copper-light); }
+.codex-mastery { left: 260px; top: 644px; width: 660px; height: 72px; }
+.codex-mastery-label { font-size: 14px; color: var(--master-brown); }
+.codex-mastery-bar { display: flex; gap: 2px; margin-top: 8px; }
+.codex-mastery-bar i { width: 20px; height: 18px; border: 1px solid var(--copper-deep); background: var(--paper-deep); }
+.codex-mastery-bar i.on { background: linear-gradient(180deg,var(--copper-rim),var(--copper)); }
+.codex-buy-price { left: 360px; top: 720px; width: 224px; height: 72px; display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--paper-ink); }
+.codex-buy-btn { left: 600px; top: 720px; width: 280px; height: 72px; }
+.codex-empty { left: 240px; top: 308px; width: 400px; height: 140px; display: flex; align-items: center; justify-content: center; font-size: 16px; color: var(--master-brown); }
+.codex-lightbox { left: 0; top: 0; width: 1600px; height: 900px; background: var(--scrim-wood); display: none; z-index: 10; }
+.codex-lightbox.show { display: block; }
+.codex-lightbox img { left: 160px; top: 40px; width: 1280px; height: 820px; object-fit: contain; border: 2px solid var(--copper); }
+.codex-lightbox-close { left: 1504px; top: 16px; width: 64px; height: 64px; font-size: 28px; }
+.codex-lightbox-name { left: 600px; top: 862px; width: 400px; text-align: center; color: var(--text-light); font-size: 20px; }
+
+/* ---------- 引导三层 ---------- */
+.guide-bar { left: 0; top: 0; width: 1600px; height: 72px; background: rgba(43,29,18,.94); border-bottom: 1px solid var(--copper); display: flex; align-items: center; gap: 20px; padding: 0 40px; z-index: 5; }
+.guide-stage { width: 320px; color: var(--text-light); font-size: 24px; }
+.guide-objective { width: 760px; height: 52px; padding: 0 14px; display: flex; align-items: center; background: var(--paper-glass); border: 1px solid var(--copper); color: var(--paper-ink); font-size: 18px; }
+.guide-skip { margin-left: auto; width: 140px; height: 56px; }
+.guide-tip { left: 40px; top: 88px; width: 360px; height: 200px; padding: 16px; background: var(--paper-glass); border: 2px solid var(--copper); color: var(--paper-ink); z-index: 5; }
+.guide-tip h3 { margin: 0 0 8px; font: 700 18px/1.2 "Noto Serif CJK SC",serif; }
+.guide-tip p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; color: var(--master-brown); }
+.guide-tip .btn { min-height: 44px; }
+.guide-complete { left: 520px; top: 290px; width: 560px; height: 300px; padding: 32px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; z-index: 12; }
+.guide-complete h2 { margin: 0; font: 700 34px/1.2 "Noto Serif CJK SC",serif; color: var(--paper-ink); }
+.guide-complete p { margin: 0; font-size: 18px; color: var(--master-brown); }
+.guide-panel { left: 140px; top: 90px; width: 1320px; height: 720px; padding: 0; z-index: 6; animation: fx-guide-in 320ms var(--fx-ease-out); }
+@keyframes fx-guide-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: scale(1); } }
+.guide-art { left: 40px; top: 40px; width: 440px; height: 580px; border: 3px solid var(--copper); overflow: hidden; background: var(--wood-deep); }
+.guide-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
+.guide-hp { left: 60px; top: 636px; width: 180px; height: 44px; display: flex; align-items: center; gap: 3px; color: var(--paper-ink); }
+.guide-hp i { width: 22px; height: 26px; border-radius: 46% 46% 42% 42%; background: var(--hp-full); border: 1px solid var(--copper-light); }
+.guide-faction { left: 300px; top: 636px; width: 160px; height: 44px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--copper); clip-path: polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%); font-size: 14px; font-weight: 700; color: var(--paper-ink); }
+.guide-vline { left: 516px; top: 40px; width: 2px; height: 640px; background: var(--copper); }
+.guide-skill-row { left: 556px; width: 720px; height: 148px; padding: 14px 18px; border-bottom: 1px solid var(--paper-line); }
+.guide-skill-row:nth-of-type(1) { top: 60px; }
+.guide-skill-row:nth-of-type(2) { top: 220px; }
+.guide-skill-row:nth-of-type(3) { top: 380px; }
+.guide-skill-row h4 { margin: 0 0 10px; font: 700 22px/1.2 "Noto Serif CJK SC",serif; color: var(--paper-ink); }
+.guide-skill-row p { margin: 0; font-size: 18px; line-height: 1.4; color: var(--master-brown); }
+.guide-reminder { left: 556px; top: 580px; width: 720px; height: 80px; padding: 10px 16px; border-left: 4px solid var(--vermilion); background: rgba(140,43,34,.06); }
+.guide-reminder b { display: block; font-size: 14px; color: var(--vermilion); }
+.guide-reminder span { font-size: 18px; color: var(--paper-ink); }
+.guide-skip-btn { left: 796px; top: 640px; width: 128px; height: 56px; }
+.guide-start-btn { left: 940px; top: 640px; width: 240px; height: 60px; }
+.guide-close-btn { left: 1260px; top: 6px; width: 56px; height: 56px; }
+.guide-top-note { left: 556px; top: 14px; font-size: 14px; color: var(--master-brown); }
+.guide-stages { left: 240px; top: 140px; width: 1120px; height: 620px; padding: 24px; overflow-y: auto; z-index: 6; }
+.guide-stages h2 { margin: 0 0 16px; font: 700 30px/1.2 "Noto Serif CJK SC",serif; }
+.guide-stage-item { display: flex; align-items: center; gap: 16px; min-height: 64px; border-bottom: 1px solid var(--paper-line); cursor: pointer; }
+.guide-stage-item:hover { background: rgba(169,128,63,.12); }
+.guide-stage-item b { width: 48px; color: var(--vermilion); font-size: 20px; }
+.guide-stage-item span { flex: 1; font-size: 17px; color: var(--paper-ink); }
+.guide-stage-item small { color: var(--master-brown); font-size: 13px; }
+
+/* ---------- 手势：放大 / 拖拽 / 提示 ---------- */
+.zoom-backdrop { position: absolute; inset: 0; z-index: 55; background: rgba(8,10,18,.40); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); opacity: 0; pointer-events: none; transition: opacity 300ms var(--fx-ease-out); }
+.zoom-backdrop.show { opacity: 1; }
+.zoom-panel { position: absolute; left: 460px; top: 210px; width: 680px; min-height: 470px; z-index: 57; padding: 24px 30px; display: none; flex-direction: column; gap: 12px;
+  background: linear-gradient(160deg,#141A2E,#0B0E1A); border: 3px solid var(--zoom-accent,var(--copper-light)); border-radius: 10px; color: var(--text-light);
+  box-shadow: 0 24px 60px rgba(0,0,0,.75); transform: scale(.94); }
+.zoom-panel.show { display: flex; transform: scale(1); transition: transform 300ms cubic-bezier(.22,.8,.30,1); }
+.zoom-title { font: 700 32px/1.2 "PingFang SC","Microsoft YaHei",sans-serif; color: #F2EDE4; }
+.zoom-alias { font-size: 14px; color: #A9AEC0; }
+.zoom-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 14px; color: var(--zoom-accent,var(--copper-light)); }
+.zoom-effect { flex: 1; font-size: 19px; line-height: 1.6; color: #E2E5EF; overflow-y: auto; padding: 12px; background: rgba(15,20,36,.90); border: 1px solid rgba(201,206,218,.18); }
+.zoom-status { font-size: 14px; color: #9BD4A8; }
+.zoom-status.bad { color: #FF8B7B; }
+.zoom-hint { text-align: right; font-size: 13px; color: var(--copper-light); }
+.hand-fan.locked { pointer-events: none; }
+.hand-card.is-dragging { --drag-scale: 1.1; --rot: 0deg; transition: none; z-index: 80 !important; pointer-events: none; box-shadow: 0 22px 40px rgba(0,0,0,.78); }
+.hand-card.is-dragging .card-art { box-shadow: 0 18px 34px rgba(0,0,0,.75); }
+.hand-card.is-zoomed { --zoom-scale: 1.6; --rot: 0deg; transition: transform 300ms cubic-bezier(.22,.8,.30,1); z-index: 56 !important; }
+.hand-card.is-shaking { animation: fx-drag-shake 180ms linear 2; }
+@keyframes fx-drag-shake { 0%,100% { translate: 0 0; } 25% { translate: -5px 0; } 75% { translate: 5px 0; } }
+.drop-target { left: 360px; top: 180px; width: 880px; height: 360px; border: 2px dashed transparent; pointer-events: none; z-index: 2; transition: border-color 140ms; }
+.drop-target.active { border-color: var(--copper-light); animation: fx-drop-breathe 1200ms ease-in-out infinite; }
+@keyframes fx-drop-breathe { 0%,100% { box-shadow: inset 0 0 0 0 rgba(212,174,110,.10); } 50% { box-shadow: inset 0 0 0 2px rgba(212,174,110,.42); } }
+.gesture-toast { left: 50%; bottom: 270px; transform: translateX(-50%); z-index: 58; padding: 10px 22px; background: rgba(43,29,18,.94); border: 1px solid var(--copper); color: var(--text-light); font-size: 15px; opacity: 0; pointer-events: none; transition: opacity 160ms; }
+.gesture-toast.show { opacity: 1; }
+.card-slot-ghost { border: 2px dashed var(--copper-light); background: rgba(11,14,26,.35); box-shadow: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen, .codex-art-frame.switching img, .guide-panel, .zoom-panel, .zoom-backdrop,
+  .drop-target.active { animation: none !important; transition: opacity 150ms !important; }
+  .zoom-backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; }
 }

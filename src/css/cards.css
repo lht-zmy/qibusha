@@ -142,75 +142,210 @@
 .seat-avatar .hero-img { width: 84px; height: 84px; margin: 6px; }
 .seat.is-self .seat-avatar .hero-img { width: 38px; height: 38px; margin: 1px; }
 
-/* ---------- 扇形手牌卡面 104×146 ---------- */
-/* 630×945 母版按 104×146 等比映射：牌名区 70%×12%，插画区高 55% */
+/* =============================================================
+   深墨蓝宝石牌面（T21 牌面美术与出牌交互提示词 §1/§2）
+   第一层底版 CSS 程序画 + 插画区 assets/cards/art/<name_key>.jpg（缺图自动降级）
+   第二层数据层由程序渲染：牌名 / 原名对照 / 花色 / 点数 / 类别色带 / 徽标 / 效果
+   ============================================================= */
+:root {
+  --gem-base:      #0B0E1A;
+  --gem-panel:     #141A2E;
+  --gem-effect-bg: rgba(15,20,36,.90);
+  --gem-text:      #F2EDE4;
+  --gem-muted:     #8C93A8;
+  --gem-basic:     #8C93A8;
+  --gem-trick:     #3A5BD9;
+  --gem-weapon:    #C0612F;
+  --gem-armor:     #2E7D5B;
+  --gem-mount:     #6B8E4E;
+  --gem-strike:    #C9CEDA;
+  --gem-fire:      #FF6B2C;
+  --gem-thunder:   #7B61FF;
+  --gem-rarity-normal:  #6B7280;
+  --gem-rarity-fine:    #B8935A;
+  --gem-rarity-rare:    #3A7BD5;
+  --gem-rarity-epic:    #8E5BE8;
+  --gem-rarity-legend:  #E8B44A;
+}
+
+/* 类别主色（按 sub_type 精确区分武器/防具/坐骑） */
+.card, .game-card {
+  --gem-color: var(--gem-basic);
+  --band: var(--gem-basic);
+  --gem-rarity: var(--gem-rarity-fine);
+}
+.card.cat-trick, .game-card.cat-trick { --gem-color: var(--gem-trick); --band: var(--gem-trick); }
+.card.cat-weapon, .game-card.cat-weapon { --gem-color: var(--gem-weapon); --band: var(--gem-weapon); }
+.card.cat-armor, .game-card.cat-armor { --gem-color: var(--gem-armor); --band: var(--gem-armor); }
+.card.cat-mount, .game-card.cat-mount { --gem-color: var(--gem-mount); --band: var(--gem-mount); }
+/* 三类开火配色死守：普通冷银 / 强力橙金 / 电击青紫 */
+.card.attr-strike, .game-card.attr-strike { --gem-color: var(--gem-strike); --band: var(--gem-strike); }
+.card.attr-strike_fire, .game-card.attr-strike_fire { --gem-color: var(--gem-fire); --band: var(--gem-fire); }
+.card.attr-strike_thunder, .game-card.attr-strike_thunder { --gem-color: var(--gem-thunder); --band: var(--gem-thunder); }
+.card.rarity-legend, .game-card.rarity-legend { --gem-rarity: var(--gem-rarity-legend); }
+
+/* ---------- 扇形手牌卡面 104×146（宽 96px 时仍可辨） ---------- */
+/* 第一层：完整卡面底版图 assets/cards/art/cardbase-<key>.jpg|.png（含描边/牌名条/色带），
+   只在缺图时启用 CSS 兜底（.no-art），严禁双重边框 */
 .card {
   width: 104px; height: 146px; padding: 0;
-  border: 3px solid var(--master-brown-deep); border-radius: 5px;
-  background:
-    repeating-linear-gradient(92deg, rgba(74,52,24,.035) 0 1px, transparent 1px 4px),
-    repeating-linear-gradient(4deg, rgba(74,52,24,.028) 0 1px, transparent 1px 5px),
-    linear-gradient(155deg, var(--master-paper) 0%, var(--master-paper-deep) 78%, var(--master-paper-edge) 100%);
-  color: var(--master-brown-deep);
-  --band: var(--master-red);
-  box-shadow: inset 0 0 0 1px var(--master-brown), inset 0 0 0 3px var(--master-paper), 0 6px 16px var(--shadow-deep);
+  border: 0; border-radius: 6px; background: transparent;
+  color: var(--gem-text);
+  box-shadow: 0 6px 16px var(--shadow-deep);
   cursor: pointer; overflow: hidden;
+  font-family: "PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
-.card::before {
-  content: ''; position: absolute; inset: 4px; pointer-events: none; z-index: 4;
-  border: 1px solid var(--master-brown); border-radius: 2px;
+.card-base-img {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  object-fit: fill; z-index: 0; pointer-events: none;
 }
-.card::after {
-  content: ''; position: absolute; left: 15%; top: 22.4%; width: 70%; height: 2px;
-  background: var(--band); opacity: .85; pointer-events: none; z-index: 4;
+.card-base-fallback { display: none; }
+.card:not(.no-art)::before, .card:not(.no-art)::after,
+.card:not(.no-art) .card-art, .card:not(.no-art) .card-effect-slot,
+.card:not(.no-art) .card-badge { display: none; }
+.card.no-art {
+  border: 2px solid var(--gem-color);
+  background: radial-gradient(circle at 50% 42%, rgba(255,255,255,.05), transparent 58%),
+              linear-gradient(160deg, var(--gem-panel) 0%, var(--gem-base) 72%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), 0 6px 16px var(--shadow-deep);
 }
-.card.type-basic { --band: var(--master-red); }
-.card.type-trick { --band: var(--master-brown); }
-.card.type-equip { --band: var(--master-gold); }
+.card.no-art::before {
+  content: ''; position: absolute; inset: 3px; pointer-events: none; z-index: 4;
+  border: 1px solid color-mix(in srgb, var(--gem-color) 52%, transparent);
+  background:
+    linear-gradient(135deg, var(--gem-color) 0 6px, transparent 6px) top left / 8px 8px no-repeat,
+    linear-gradient(225deg, var(--gem-color) 0 6px, transparent 6px) top right / 8px 8px no-repeat,
+    linear-gradient(45deg, var(--gem-color) 0 6px, transparent 6px) bottom left / 8px 8px no-repeat,
+    linear-gradient(315deg, var(--gem-color) 0 6px, transparent 6px) bottom right / 8px 8px no-repeat;
+  border-radius: 3px; opacity: .85;
+}
+.card.no-art::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 61%; height: 4px;
+  background: var(--band); box-shadow: 0 0 8px color-mix(in srgb, var(--band) 55%, transparent);
+  pointer-events: none; z-index: 4;
+}
 .card-art {
-  position: absolute; left: 16.7%; top: 26%; width: 66.7%; height: 65%; z-index: 1;
-  border: 1px solid var(--master-gold); overflow: hidden;
-  background: linear-gradient(155deg, var(--master-paper), var(--master-paper-deep));
+  position: absolute; left: 14%; top: 22%; width: 72%; height: 36%; z-index: 1;
+  border: 1px solid color-mix(in srgb, var(--gem-color) 45%, transparent); border-radius: 2px;
+  overflow: hidden; background: var(--gem-panel);
 }
-.card-art img {
-  width: 100%; height: 100%; display: block; object-fit: cover;
-  filter: saturate(.72) contrast(1.05) sepia(.10);
+.card-art img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.card-art img.art-potion { object-fit: contain; }
+.card-art-fallback {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--gem-color) 26%, #141A2E), #0B0E1A 78%);
+  color: var(--gem-color); font-size: 22px; font-weight: 800; letter-spacing: .06em;
+  text-shadow: 0 0 12px color-mix(in srgb, var(--gem-color) 60%, transparent);
 }
-.card-art img.art-fire { object-position: 65% 50%; }
-.card-art img.art-dodge { object-position: 35% 50%; }
-.card-art img.art-potion { object-fit: contain; object-position: 50% 50%; }
-.card-art img.art-wine { object-position: 50% 55%; }
-.card-art-fallback::after {
-  content: ''; position: absolute; inset: 8px;
-  border: 1px solid var(--master-gold-light);
+.card.cat-armor .card-art { clip-path: polygon(50% 0, 94% 14%, 100% 58%, 72% 100%, 28% 100%, 0 58%, 6% 14%); }
+.card-effect-slot {
+  position: absolute; left: 6%; right: 6%; top: 65%; bottom: 12%; z-index: 2;
+  padding: 2px 3px; background: var(--gem-effect-bg); border-radius: 2px;
+  font-size: 7px; line-height: 1.25; color: #B7BECE; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
 }
-.card-badge {
-  position: absolute; left: 5px; top: 5px; width: 8px; height: 8px; z-index: 5;
-  border: 1px solid var(--band); background: transparent;
-}
-.card.type-basic .card-badge { border-radius: 0; }
-.card.type-basic .card-badge::after {
-  content: ''; position: absolute; left: 2px; top: 0; width: 2px; height: 6px;
-  background: var(--band); box-shadow: 2px 2px 0 var(--band);
-}
-.card.type-trick .card-badge { transform: rotate(45deg); }
-.card.type-equip .card-badge { border-radius: 50%; }
-.card .card-suit, .card .card-name, .card .card-rank, .card .card-range { position: absolute; z-index: 3; }
-.card .card-suit { left: 8px; top: 3px; font-size: 13px; line-height: 1; color: var(--master-brown); }
+.card .card-suit, .card .card-name, .card .card-rank, .card .card-range, .card .card-badge, .card .card-alias { position: absolute; z-index: 3; }
+.card .card-suit { left: 4px; top: 17%; font-size: 11px; line-height: 1; font-weight: 800; color: var(--gem-text); }
+.card.no-art .card-suit { top: 2px; font-size: 12px; }
+.card .card-suit.red, .card .card-rank.red { color: #FF7A78; }
+.card .card-suit.black, .card .card-rank.black { color: #E8E9F0; }
 .card .card-name {
-  left: 15%; top: 10.5%; width: 70%; height: 12%;
+  left: 6%; top: 3%; width: 88%; height: 11%;
   display: flex; align-items: center; justify-content: center;
-  writing-mode: horizontal-tb; text-orientation: mixed;
-  font-size: 17px; font-weight: 800; letter-spacing: .02em; white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis;
-  border: 1px solid var(--master-brown); border-radius: 2px;
-  background: rgba(232,220,192,.72);
-  color: var(--master-brown-deep); text-shadow: 0 1px 0 var(--master-gold-light);
+  font-size: 12px; font-weight: 800; letter-spacing: .01em; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; color: var(--gem-text);
+  text-shadow: 0 1px 3px rgba(0,0,0,.85);
 }
-.card .card-rank { right: 8px; bottom: 6px; font-size: 13px; font-weight: 700; color: var(--master-brown-deep); }
-.card .card-suit.red, .card .card-rank.red { color: var(--master-red); }
-.card .card-range { left: 8px; bottom: 7px; font-size: 10px; color: var(--master-brown); }
+.card.no-art .card-name { top: 11%; height: 10%; font-size: 13px; }
+.card .card-rank { right: 5px; bottom: 3px; font-size: 12px; font-weight: 800; line-height: 1; }
+.card .card-range {
+  right: 4px; top: 17%; width: 17px; height: 17px; border-radius: 50%;
+  background: var(--gem-weapon); border: 1px solid var(--copper-light);
+  color: #FFF3E0; font-size: 10px; font-weight: 800; text-align: center; line-height: 15px;
+}
+.card.no-art .card-range { top: 2px; }
+.card .card-armor-badge {
+  left: 4px; bottom: 3px; padding: 0 3px; font-size: 9px; font-weight: 800;
+  color: #D8F5E6; background: rgba(46,125,91,.45); border: 1px solid var(--gem-armor); border-radius: 2px;
+}
+.card .card-mount-badge {
+  left: 4px; bottom: 3px; padding: 0 3px; font-size: 9px; font-weight: 800;
+  color: #E7F4D8; background: rgba(107,142,78,.35); border: 1px solid var(--gem-mount); border-radius: 2px;
+}
+.card .card-element {
+  left: 4px; bottom: 3px; padding: 0 3px; font-size: 9px; font-weight: 800;
+  color: var(--gem-color); border: 1px solid var(--gem-color); border-radius: 2px;
+}
+.card .card-badge {
+  left: 50%; top: 2px; width: 6px; height: 6px; transform: translateX(-50%) rotate(45deg);
+  border: 1px solid var(--gem-color); background: transparent;
+}
+.card.strike-exhausted { filter: saturate(.4) brightness(.72); }
+.card.strike-exhausted::before { border-color: var(--gem-rarity-normal); }
+.card-strike-lock {
+  position: absolute; right: 3px; bottom: 16px; z-index: 5; font-size: 9px; color: #FF8B7B;
+  background: rgba(11,14,26,.90); border: 1px solid #FF8B7B; border-radius: 2px; padding: 0 2px;
+}
+/* 牌名对照条：卡底外 4px，不遮牌名/插画/效果文本（外围规格 §3.1） */
+.card-alias {
+  position: absolute; left: -6px; top: 150px; width: 116px; height: 22px; z-index: 6;
+  pointer-events: none; background: rgba(232,220,192,.92);
+  border: 1px solid var(--paper-line); border-radius: 2px; padding: 2px 4px;
+  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font: 400 12px/18px "PingFang SC","Microsoft YaHei",sans-serif; color: #6B5A44;
+}
+.game-card .card-alias { left: -2px; top: 154px; width: 116px; }
+.detail-card .card-alias { left: 0; top: 376px; width: 264px; height: 26px; font-size: 14px; line-height: 22px; }
 
-.detail-card.type-basic { --hero-accent: var(--type-basic); }
-.detail-card.type-trick { --hero-accent: var(--identity-loyal); }
-.detail-card.type-equip { --hero-accent: var(--copper-light); }
+/* 判定 / 出牌 / 详情大卡：完整底版图 + DOM 数据层 */
+.tall-card.game-card {
+  border: 0; background: transparent; color: var(--gem-text);
+  box-shadow: 0 8px 20px var(--shadow-deep);
+  font-family: "PingFang SC","Microsoft YaHei",sans-serif;
+}
+.tall-card.game-card .base-fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; }
+.tall-card.game-card:not(.no-art)::before, .tall-card.game-card:not(.no-art)::after,
+.tall-card.game-card:not(.no-art) .hero-faction,
+.tall-card.game-card:not(.no-art) .jade-top,
+.tall-card.game-card:not(.no-art) .title-ribbon,
+.tall-card.game-card:not(.no-art) .hero-art,
+.tall-card.game-card:not(.no-art) .skill-panel { display: none; }
+.tall-card.game-card.no-art {
+  border: 3px solid var(--gem-color);
+  background: radial-gradient(circle at 50% 42%, rgba(255,255,255,.05), transparent 58%), linear-gradient(160deg, var(--gem-panel), var(--gem-base) 72%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 8px 20px var(--shadow-deep);
+}
+.tall-card.game-card.no-art::before { border-color: color-mix(in srgb, var(--gem-color) 52%, transparent); background: none; opacity: .8; }
+.tall-card.game-card.no-art::after { display: none; }
+.tall-card.game-card.no-art .hero-art { background: var(--gem-panel); border-color: color-mix(in srgb, var(--gem-color) 45%, transparent); }
+.tall-card.game-card.no-art .card-glyph {
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--gem-color) 30%, #141A2E), #0B0E1A 78%);
+  color: var(--gem-color); font-family: "PingFang SC","Microsoft YaHei",sans-serif;
+}
+.tall-card.game-card.no-art .hero-faction { background: var(--gem-color); color: #0B0E1A; border-color: rgba(255,255,255,.25); }
+.tall-card.game-card.no-art .skill-panel { background: var(--gem-effect-bg); border-color: color-mix(in srgb, var(--gem-color) 55%, transparent); }
+.tall-card.game-card.no-art .card-meta-line, .tall-card.game-card.no-art .skill-text { color: #D6DBE8; }
+.tall-card.game-card.no-art .title-ribbon { background: color-mix(in srgb, var(--gem-color) 55%, #0B0E1A); color: var(--gem-text); border-color: var(--gem-color); }
+.tall-card.game-card .game-name {
+  position: absolute; left: 6%; top: 3.5%; width: 88%; height: 11%; z-index: 3;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--gem-text); text-shadow: 0 1px 3px rgba(0,0,0,.9);
+}
+.tall-card.game-card .game-suit {
+  position: absolute; left: 5%; top: 18%; z-index: 3; font-size: 16px; font-weight: 800;
+}
+.tall-card.game-card .game-rank {
+  position: absolute; right: 5%; bottom: 3%; z-index: 3; font-size: 16px; font-weight: 800;
+}
+.tall-card.game-card .game-effect {
+  position: absolute; left: 9%; right: 9%; bottom: 6%; height: 22%; z-index: 3;
+  padding: 6px; background: rgba(15,20,36,.55); border-radius: 3px;
+  font-size: 11px; line-height: 1.4; color: #DCE2F0; overflow: hidden;
+}
+.tall-card.game-card.no-art .game-name,
+.tall-card.game-card.no-art .game-suit,
+.tall-card.game-card.no-art .game-rank,
+.tall-card.game-card.no-art .game-effect { display: none; }
+.detail-card.type-basic, .detail-card.type-trick, .detail-card.type-equip { --hero-accent: var(--gem-color); }

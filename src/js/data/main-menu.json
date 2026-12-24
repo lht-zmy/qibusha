@@ -1,0 +1,125 @@
+{
+ "version": "1.0.0",
+ "source": "docs/七步杀-图鉴商城与运营落地提示词.md (2.1 节)",
+ "theme": {
+  "style": "warm_wood_parchment_bronze",
+  "surface": "parchment",
+  "frame": "warm_wood",
+  "accent": "aged_bronze",
+  "ink": "dark_ink",
+  "faction_colors": "accent_only",
+  "deprecated": "dark_bg_and_seven_gem_colors"
+ },
+ "layout": {
+  "orientation": "landscape",
+  "aspect_ratio": "16:9",
+  "min_resolution": "2340x1080"
+ },
+ "top_bar": [
+  {
+   "id": "avatar",
+   "label": "头像",
+   "action": "open_profile",
+   "align": "left"
+  },
+  {
+   "id": "coins",
+   "label": "金币",
+   "action": "open_wallet",
+   "align": "right",
+   "data_source": "account.coins",
+   "enabled": false
+  },
+  {
+   "id": "gem_points",
+   "label": "宝石积分",
+   "action": "open_points",
+   "align": "right",
+   "data_source": "account.gem_points",
+   "enabled": false
+  },
+  {
+   "id": "settings",
+   "label": "设置",
+   "action": "open_settings",
+   "align": "right",
+   "contains": [
+    "始终显示原名",
+    "引导跳过记录"
+   ]
+  }
+ ],
+ "center_left": {
+  "id": "start_match",
+  "label": "开始对局",
+  "priority": "primary_largest",
+  "action": "open_match_setup",
+  "on_first_match": "ensure_free_slot_selection_or_tutorial"
+ },
+ "center_right": {
+  "arrangement": "vertical",
+  "entries": [
+   {
+    "id": "hero_codex",
+    "label": "英雄图鉴",
+    "sublabel": "82 位英雄 · 六赛季 + 三国",
+    "action": "open_hero_codex",
+    "enabled": true,
+    "data_source": "hero-meta.json + glossary.json"
+   },
+   {
+    "id": "hero_shop",
+    "label": "英雄商城",
+    "sublabel": "选贤与金币定价",
+    "action": "open_hero_shop",
+    "enabled": false,
+    "phase": "next_version"
+   },
+   {
+    "id": "card_cosmetics",
+    "label": "卡背卡面",
+    "sublabel": "静态与活动限定",
+    "action": "open_card_cosmetics",
+    "enabled": false,
+    "phase": "next_version"
+   },
+   {
+    "id": "replay",
+    "label": "战绩回放",
+    "sublabel": "对局日志复现",
+    "action": "open_replay",
+    "enabled": false,
+    "phase": "next_version"
+   }
+  ]
+ },
+ "bottom_banner": {
+  "type": "carousel",
+  "auto_rotate": true,
+  "data_driven": true,
+  "items": [
+   {
+    "id": "banner_tutorial",
+    "title": "新手引导",
+    "text": "三层引导：牌名对照 · 八关阶梯教学战 · 英雄技能速读",
+    "action": "open_tutorial",
+    "enabled": true
+   },
+   {
+    "id": "banner_codex",
+    "title": "英雄图鉴",
+    "text": "按赛季、势力、体力、评级浏览全部 82 位英雄",
+    "action": "open_hero_codex",
+    "enabled": true
+   },
+   {
+    "id": "banner_alias",
+    "title": "牌名对照",
+    "text": "首次见到新牌名时同时显示原名，可在设置中始终显示",
+    "action": "open_settings",
+    "enabled": true
+   }
+  ]
+ },
+ "scope_note": "本轮范围仅「引导 + 图鉴 + 主界面」；英雄商城经济、卡背卡面、战绩回放、积分创作工坊相关入口保留信息架构但置 enabled=false，不实现交易与生成逻辑。"
+}

@@ -512,7 +512,8 @@
 
   function onDodge(s) {
     if (!s.from) return;
-    var ghost = makeNode('fx-dodge', '闪', { x: s.from.cx - 18, y: s.from.cy - 20, w: 36, h: 40 });
+    var dodgeLabel = (QBS.Core && QBS.Core.Data && QBS.Core.Data.t('card.dodge')) || 'DODGE';
+    var ghost = makeNode('fx-dodge', dodgeLabel, { x: s.from.cx - 18, y: s.from.cy - 20, w: 36, h: 40 });
     if (ghost) animNode(ghost, [
       { transform: 'translate3d(0,0,0) scale(.9)', opacity: 0 },
       { transform: 'translate3d(-16px,-8px,0) scale(1.05)', opacity: .9, offset: .4 },

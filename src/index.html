@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#1E2A24">
+  <meta name="theme-color" content="#2B1D12">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%232B1D12'/><text x='16' y='23' font-size='20' text-anchor='middle' fill='%23C9A45C'>七</text></svg>">
   <title>七步杀 · 横屏牌桌</title>
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/cards.css">
@@ -20,11 +21,34 @@
 
   <!--
     UMD / 全局聚合方案（加载顺序不可调整）：
-    data → fx → engine(cards/skills/core) → ai → ui → main。
-    core 在 require 阶段读取 Cards/Skills，因此这两者必须先于 core。
+    JSON 注入 → data → fx → engine(cards/skills/core) → ai → ui → main。
+    JSON 通过同步 XHR 注入 window.QBS，避免浏览器/Capacitor 下 require 不可用。
   -->
   <script>
     window.QBS = window.QBS || {};
+    window.__qbsLoadJSON = function (key, url) {
+      try {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', url, false);
+        xhr.send(null);
+        if (xhr.status === 200 || xhr.status === 0) {
+          window.QBS[key] = JSON.parse(xhr.responseText);
+        }
+      } catch (e) { /* 引擎侧仍有三级回退 */ }
+    };
+    window.__qbsLoadJSON('CARDS_JSON', 'js/data/cards.json');
+    window.__qbsLoadJSON('LANG_ZH', 'js/data/lang-zh.json');
+    window.__qbsLoadJSON('ALIAS', 'js/data/alias.json');
+    window.__qbsLoadJSON('SKILLS_SPEC', 'js/data/skills-spec.json');
+    window.__qbsLoadJSON('GLOSSARY', 'js/data/glossary.json');
+    window.__qbsLoadJSON('HERO_META', 'js/data/hero-meta.json');
+    window.__qbsLoadJSON('TUTORIAL', 'js/data/tutorial.json');
+    window.__qbsLoadJSON('MAIN_MENU', 'js/data/main-menu.json');
+    window.__qbsLoadJSON('MODES', 'js/data/modes.json');
+    if (!window.__qbsLoadJSON('SG40_SPEC', 'js/data/sg40-spec.json')) {
+      window.__qbsLoadJSON('SG40_SPEC', 'js/data/sg40-spec-fallback.json');
+    }
+    window.__qbsLoadJSON('SG40_DATA', 'js/data/sg40-data.json');
     window.__qbsReset = function () {
       window.module = { exports: {} };
       window.exports = window.module.exports;
@@ -37,6 +61,10 @@
       if (QBS[key] === undefined && window[key] !== undefined) QBS[key] = window[key];
       window.__qbsReset();
     };
+    window.addEventListener('error', function (ev) {
+      var a = document.getElementById('app');
+      if (a && !a.innerHTML) a.innerHTML = '<pre style="color:#ff8b7b;font-size:18px;padding:24px">[QBS] ' + (ev && ev.message) + '</pre>';
+    });
     window.__qbsReset();
   </script>
 

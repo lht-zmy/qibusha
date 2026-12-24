@@ -1,8 +1,13 @@
 /*
- * 七步杀 · 横屏牌桌触控交互 input.js
- * 点选手牌 → 详情大卡读规则 → 选用 → 高亮合法目标 → 确认出牌。
- * 扇形手牌：点击/长按看卡、上滑出牌；左下六边形技能钮；右下结束回合圆钮。
- * 所有点击区由 CSS 保证 ≥44px；上滑跟手只写 CSS 变量，绝不 refresh / 重渲染。
+ * Qibusha v2 - Touch / Pointer Interaction
+ * ---------------------------------------------------------------------------
+ * Strict hand gesture state machine (spec section 4.1):
+ *   IDLE -> PRESSED (250ms timer) -> DRAG (>8dp, cancels timer)
+ *                                 -> ZOOM (250ms, no movement; blocks drag)
+ *                                 -> CLICK (<250ms release)
+ *   DRAG + center in table rect -> PLAY ; else 200ms rebound
+ *   ZOOM + release -> 150ms restore ; system interrupt -> IDLE
+ * ZOOM and DRAG are mutually exclusive for a single press.
  */
 (function (root, factory) {
   var ns = (typeof globalThis !== 'undefined' ? globalThis.QBS : null) || (root && root.QBS) || {};
@@ -17,9 +22,15 @@
   var dispatch = function () {};
   var sfx = function () {};
   var rootEl = null;
-  var longTimer = null;
-  var longStageTimer = null;
-  var touchStart = null;
+  var suppressClickUntil = 0;
+  var G = {
+    mode: 'IDLE', pointerId: null, startX: 0, startY: 0, uid: null,
+    el: null, card: null, timer: null, scale: 1, hit: false, lastToast: 0
+  };
+  var LONG_MS = 250;
+  var DRAG_TP_DP = 8;
+  var REBOUND_MS = 200;
+  var RESTORE_MS = 150;
 
   function safeUid(uid) { return String(uid == null ? '' : uid).replace(/[^0-9a-zA-Z_-]/g, ''); }
   function cardEl(uid) {
@@ -34,28 +45,22 @@
     el.classList.add('is-error');
     setTimeout(function () { el.classList.remove('is-error'); }, 260);
   }
-
   function ui() {
     QBS.UIState = QBS.UIState || { selectedUid: null, targetPid: null, singleTarget: false, selectedDiscard: [], detail: null, pendingSelectUid: null };
     return QBS.UIState;
   }
   function state() { return QBS.Render && QBS.Render.lastState && QBS.Render.lastState(); }
-  function refresh() { if (QBS.Render) QBS.Render.refresh(); }
+  function refresh() { if (QBS.Render && QBS.Render.lastState) QBS.Render.refresh(); }
   function reset() {
     var u = ui();
-    u.selectedUid = null;
-    u.targetPid = null;
-    u.singleTarget = false;
-    u.selectedDiscard = [];
-    u.detail = null;
-    u.pendingSelectUid = null;
+    u.selectedUid = null; u.targetPid = null; u.singleTarget = false;
+    u.selectedDiscard = []; u.detail = null; u.pendingSelectUid = null;
     refresh();
   }
   function findAction(uid) {
     var s = state();
     if (!s) return null;
-    var list = (s.legal || []).filter(function (a) { return a.type === 'play' && a.cardUid === uid; });
-    return list[0] || null;
+    return (s.legal || []).filter(function (a) { return a.type === 'play' && a.cardUid === uid; })[0] || null;
   }
   function selectCard(uid) {
     var u = ui();
@@ -69,37 +74,43 @@
     if (u.singleTarget) u.targetPid = act.targets[0];
     sfx('select');
     refresh();
-    micro(cardEl(uid), [
-      { filter: 'brightness(1)' }, { filter: 'brightness(1.28)' }, { filter: 'brightness(1)' }
-    ], 160);
+    micro(cardEl(uid), [{ filter: 'brightness(1)' }, { filter: 'brightness(1.28)' }, { filter: 'brightness(1)' }], 160);
   }
   function submitPlay() {
     var u = ui();
     var act = findAction(u.selectedUid);
     if (!act) { sfx('error'); return; }
     var targets = u.targetPid != null ? [u.targetPid] : (act.targets || []);
+    lockHand(220);
     dispatch({ type: 'play', pid: state().self, cardUid: u.selectedUid, targets: targets });
     reset();
+  }
+  function lockHand(ms) {
+    var fan = rootEl && rootEl.querySelector('[data-role="hand-scroll"]');
+    if (fan) {
+      fan.classList.add('locked');
+      setTimeout(function () { fan.classList.remove('locked'); }, ms || 220);
+    }
+  }
+  function toast(msg) {
+    var node = rootEl && rootEl.querySelector('[data-role="gesture-toast"]');
+    var now = Date.now();
+    if (!node || now - G.lastToast < 600) return;
+    G.lastToast = now;
+    node.textContent = msg;
+    node.classList.add('show');
+    setTimeout(function () { node.classList.remove('show'); }, 1600);
   }
   function openHeroDetail(pid) {
     var s = state();
     var p = s && s.players && s.players[pid];
     if (!p) return;
     var u = ui();
-    u.detail = {
-      __hero: true,
-      heroId: p.heroId,
-      heroName: p.heroName,
-      name: p.name,
-      title: p.heroName,
-      hp: p.hp,
-      maxHp: p.maxHp,
-      skills: p.skills || [],
-      identityName: p.identityName
-    };
+    u.detail = { __hero: true, heroId: p.heroId, heroName: p.heroName, name: p.name,
+                 title: p.heroTitle || p.heroName, hp: p.hp, maxHp: p.maxHp,
+                 skills: p.skills || [], identityName: p.identityName };
     u.pendingSelectUid = null;
-    sfx('tap');
-    refresh();
+    sfx('tap'); refresh();
   }
   function primaryAction() {
     var s = state();
@@ -116,12 +127,19 @@
       reset(); return;
     }
   }
+  function uDetailClose() {
+    var u = ui(); u.detail = null; u.pendingSelectUid = null; refresh();
+  }
 
   function onClick(e) {
+    if (Date.now() < suppressClickUntil) return;
     var t = e.target;
     var actEl = t.closest && t.closest('[data-act]');
     var act = actEl && actEl.getAttribute('data-act');
     if (QBS.Main && QBS.Main.armAudio) QBS.Main.armAudio();
+
+    // Screen actions (menu / codex / guide) delegated to Main.
+    if (act && QBS.Main && QBS.Main.screenAction && QBS.Main.screenAction(act, actEl, e) === true) return;
 
     if (act === 'settings') { if (QBS.Main) QBS.Main.openSettings(); return; }
     if (act === 'restart') { if (QBS.Main) QBS.Main.restart(); return; }
@@ -157,6 +175,7 @@
         var list = (s.legal || []).filter(function (a) { return a.type === 'respond' && a.cardUid; });
         return list.length ? list[0].cardUid : null;
       })();
+      if (cardUid && QBS.Render) QBS.Render.markLearned(cardUid);
       dispatch({ type: 'respond', pid: s.self, cardUid: cardUid, allow: s.pending.allow });
       reset(); return;
     }
@@ -208,89 +227,196 @@
         var a = findAction(u4.selectedUid);
         if (a && (a.targets || []).indexOf(pid) >= 0) { u4.targetPid = pid; sfx('select'); refresh(); }
         else { sfx('error'); markError(seatEl); }
-      } else {
-        openHeroDetail(pid);
-      }
+      } else openHeroDetail(pid);
       return;
     }
   }
-  function uDetailClose() {
-    var u = ui();
-    u.detail = null;
-    u.pendingSelectUid = null;
-    refresh();
+
+  /* ---------------- Gesture state machine ---------------- */
+  function stageScale() {
+    var stage = typeof document !== 'undefined' && document.getElementById('stage');
+    if (!stage || !stage.getBoundingClientRect) return 1;
+    var r = stage.getBoundingClientRect();
+    return r.width ? r.width / 1600 : 1;
   }
-  function clearTouchVisual(el) {
-    if (!el) return;
-    el.classList.remove('is-pressing', 'is-longpress', 'is-swiping');
-    el.style.removeProperty('--drag-y');
+  function dropRect() {
+    var node = rootEl && rootEl.querySelector('[data-role="drop-target"]');
+    if (!node || !node.getBoundingClientRect) return null;
+    return node.getBoundingClientRect();
   }
-  function onTouchStart(e) {
+  function centerInDrop(el) {
+    var r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+    var d = dropRect();
+    if (!r || !d) return false;
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    return cx >= d.left && cx <= d.right && cy >= d.top && cy <= d.bottom;
+  }
+  function findCard(uid) {
+    var s = state();
+    if (!s || !s.players[s.self] || !Array.isArray(s.players[s.self].hand)) return null;
+    return s.players[s.self].hand.filter(function (c) { return c.uid === uid; })[0] || null;
+  }
+  function clearZoom() {
+    var bd = rootEl && rootEl.querySelector('[data-role="zoom-backdrop"]');
+    var zp = rootEl && rootEl.querySelector('[data-role="zoom-panel"]');
+    if (bd) bd.classList.remove('show');
+    if (zp) zp.classList.remove('show');
+    if (G.el) G.el.classList.remove('is-zoomed');
+  }
+  function clearDragVisual() {
+    if (G.el) {
+      G.el.classList.remove('is-dragging', 'is-shaking', 'is-pressing');
+      G.el.style.removeProperty('--drag-x');
+      G.el.style.removeProperty('--drag-y');
+      G.el.style.removeProperty('--lift');
+      G.el.style.removeProperty('--rot');
+    }
+    var fan = rootEl && rootEl.querySelector('[data-role="hand-scroll"]');
+    if (fan) fan.classList.remove('is-dragging');
+    var dt = rootEl && rootEl.querySelector('[data-role="drop-target"]');
+    if (dt) dt.classList.remove('active');
+    var ghost = rootEl && rootEl.querySelector('[data-role="card-ghost"]');
+    if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+  }
+  function abortGesture() {
+    if (G.timer) { clearTimeout(G.timer); G.timer = null; }
+    clearZoom();
+    clearDragVisual();
+    if (G.pointerId != null && G.el && G.el.releasePointerCapture) {
+      try { G.el.releasePointerCapture(G.pointerId); } catch (e) {}
+    }
+    G.mode = 'IDLE'; G.pointerId = null; G.el = null; G.uid = null; G.card = null; G.hit = false;
+  }
+  Input.abort = abortGesture;
+  Input.mode = function () { return G.mode; };
+
+  function onPointerDown(e) {
     if (QBS.Main && QBS.Main.armAudio) QBS.Main.armAudio();
-    var t = e.target.closest && e.target.closest('.hand-card');
-    if (!t || !e.touches || !e.touches.length) { touchStart = null; return; }
-    touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, uid: t.getAttribute('data-uid'), el: t, swiping: false };
-    clearTimeout(longTimer);
-    clearTimeout(longStageTimer);
-    t.classList.add('is-pressing');
-    longStageTimer = setTimeout(function () {
-      if (touchStart && touchStart.el === t && !touchStart.swiping) t.classList.add('is-longpress');
-    }, 180);
-    longTimer = setTimeout(function () {
+    if (e.isPrimary === false || G.mode !== 'IDLE' || (e.button != null && e.button !== 0)) return;
+    var el = e.target.closest && e.target.closest('.hand-card');
+    if (!el) return;
+    var s = state();
+    if (!s || !s.pending || s.pending.pid !== s.self) return;
+    var uid = el.getAttribute('data-uid');
+    var card = findCard(uid);
+    if (!card) return;
+    e.preventDefault();
+    G.mode = 'PRESSED';
+    G.pointerId = e.pointerId;
+    G.startX = e.clientX; G.startY = e.clientY;
+    G.uid = uid; G.el = el; G.card = card; G.scale = stageScale(); G.hit = false;
+    if (el.setPointerCapture) { try { el.setPointerCapture(e.pointerId); } catch (err) {} }
+    el.classList.add('is-pressing');
+    G.timer = setTimeout(function () {
+      G.timer = null;
+      if (G.mode !== 'PRESSED' || !G.el) return;
+      G.mode = 'ZOOM'; // Once ZOOM, drag is disabled for this press.
+      G.el.classList.remove('is-pressing');
+      G.el.classList.add('is-zoomed');
+      G.el.style.setProperty('--lift', '-120px');
+      G.el.style.setProperty('--rot', '0deg');
+      var bd = rootEl && rootEl.querySelector('[data-role="zoom-backdrop"]');
+      var zp = rootEl && rootEl.querySelector('[data-role="zoom-panel"]');
+      if (bd) bd.classList.add('show');
+      if (zp) {
+        zp.innerHTML = QBS.Render.zoomHtml(G.card, state());
+        zp.style.setProperty('--zoom-accent', 'var(--gem-basic)');
+        zp.classList.add('show');
+      }
+      if (typeof navigator !== 'undefined' && navigator.vibrate) { try { navigator.vibrate(10); } catch (err) {} }
+      sfx('tap');
+    }, LONG_MS);
+  }
+  function onPointerMove(e) {
+    if (G.mode === 'ZOOM') return; // strict mutual exclusion
+    if (G.pointerId != null && e.pointerId !== G.pointerId) return;
+    if (G.mode === 'PRESSED') {
+      var dx0 = e.clientX - G.startX, dy0 = e.clientY - G.startY;
+      if (Math.hypot(dx0, dy0) <= DRAG_TP_DP * G.scale) return;
+      if (G.timer) { clearTimeout(G.timer); G.timer = null; }
+      G.mode = 'DRAG';
+      G.el.classList.remove('is-pressing');
+      G.el.classList.add('is-dragging');
+      var fan = rootEl && rootEl.querySelector('[data-role="hand-scroll"]');
+      if (fan) fan.classList.add('is-dragging');
+      // Dashed empty slot at original fan position
+      var slot = document.createElement('div');
+      slot.className = 'card-slot card-slot-ghost';
+      slot.setAttribute('data-role', 'card-ghost');
+      slot.style.left = G.el.style.getPropertyValue('--cx');
+      slot.style.top = G.el.style.getPropertyValue('--cy');
+      var sc = fan || rootEl;
+      if (sc) { slot.style.position = 'absolute'; sc.appendChild(slot); }
+      var reason = QBS.Render.unavailableReason(G.card, state());
+      if (reason) { G.el.classList.add('is-shaking'); toast('不可出牌：' + reason); }
+      sfx('select');
+    }
+    if (G.mode === 'DRAG' && G.el) {
+      var dx = (e.clientX - G.startX) / G.scale;
+      var dy = (e.clientY - G.startY) / G.scale;
+      G.el.style.setProperty('--drag-x', dx.toFixed(1) + 'px');
+      G.el.style.setProperty('--drag-y', dy.toFixed(1) + 'px');
+      G.hit = centerInDrop(G.el);
+      var dt = rootEl && rootEl.querySelector('[data-role="drop-target"]');
+      if (dt) dt.classList.toggle('active', G.hit);
+    }
+  }
+  function onPointerUp(e) {
+    if (G.pointerId != null && e.pointerId !== G.pointerId) return;
+    var prevMode = G.mode;
+    var el = G.el, uid = G.uid, card = G.card, hit = G.hit;
+    if (prevMode === 'IDLE') return;
+    suppressClickUntil = Date.now() + 120;
+    if (G.timer) { clearTimeout(G.timer); G.timer = null; }
+    if (G.pointerId != null && el && el.releasePointerCapture) {
+      try { el.releasePointerCapture(G.pointerId); } catch (err) {}
+    }
+    clearZoom();
+    var reason = card ? QBS.Render.unavailableReason(card, state()) : '';
+    if (prevMode === 'ZOOM') {
+      if (el) micro(el, [{ filter: 'brightness(1.12)' }, { filter: 'brightness(1)' }], RESTORE_MS);
+      clearDragVisual();
+    } else if (prevMode === 'PRESSED') {
+      clearDragVisual();
+      // CLICK (<250ms, no drag): original tap behavior
       var s = state();
-      if (!s || !t || (touchStart && touchStart.swiping)) return;
-      var me = s.players[s.self];
-      var found = null;
-      if (Array.isArray(me.hand)) me.hand.forEach(function (c) { if (c.uid === touchStart.uid) found = c; });
-      if (found) {
-        ui().detail = found;
-        ui().pendingSelectUid = touchStart.uid;
-        if (typeof navigator !== 'undefined' && navigator && typeof navigator.vibrate === 'function') {
-          try { navigator.vibrate(10); } catch (e) {}
+      if (s && s.pending && s.pending.type === 'discard' && s.pending.pid === s.self) {
+        var arr = ui().selectedDiscard;
+        var pos = arr.indexOf(uid);
+        if (pos >= 0) arr.splice(pos, 1); else arr.push(uid);
+        sfx('select'); refresh();
+      } else {
+        ui().detail = card;
+        ui().pendingSelectUid = uid;
+        sfx('tap'); refresh();
+      }
+    } else if (prevMode === 'DRAG') {
+      if (hit && !reason) {
+        clearDragVisual();
+        lockHand(220);
+        suppressClickUntil = Date.now() + 260;
+        var act = findAction(uid);
+        if (act) {
+          selectCard(uid);
+          var ts = act.targets || [];
+          if (!ts.length) submitPlay();
+          else toast('已命中牌桌，请选择目标');
         }
-        refresh();
-      }
-      t.classList.remove('is-longpress');
-    }, 520);
-  }
-  // 上滑跟手：只写 CSS 变量，绝不 refresh / 重渲染。
-  function onTouchMove(e) {
-    if (!touchStart || !touchStart.el || !e.touches || !e.touches.length) return;
-    var dy = e.touches[0].clientY - touchStart.y;
-    if (dy > -8) return;
-    touchStart.swiping = true;
-    clearTimeout(longTimer);
-    clearTimeout(longStageTimer);
-    touchStart.el.classList.remove('is-longpress');
-    touchStart.el.classList.add('is-swiping');
-    if (ui().selectedUid === touchStart.uid) {
-      touchStart.el.style.setProperty('--drag-y', Math.max(-90, dy) + 'px');
-    }
-  }
-  function onTouchEnd(e) {
-    clearTimeout(longTimer);
-    clearTimeout(longStageTimer);
-    if (!touchStart || !e.changedTouches || !e.changedTouches.length) return;
-    var el = touchStart.el;
-    var dy = e.changedTouches[0].clientY - touchStart.y;
-    var shouldPlay = dy < -60 && touchStart.uid && ui().selectedUid === touchStart.uid;
-    if (el) {
-      clearTouchVisual(el);
-      if (!shouldPlay) {
-        micro(el, [
-          { filter: 'brightness(1.18)' }, { filter: 'brightness(1)' }
-        ], 180);
+      } else {
+        if (hit && reason) { toast('不可出牌：' + reason); sfx('error'); }
+        // 200ms rebound to empty slot
+        if (el) micro(el, [
+          { transform: getComputedStyle(el).transform },
+          { transform: '' }
+        ], REBOUND_MS);
+        setTimeout(clearDragVisual, REBOUND_MS);
       }
     }
-    // 样本由 FX.play 在引擎回调内同步采样（此刻 DOM 尚未重绘），起点与手指位置一致。
-    if (shouldPlay) submitPlay();
-    touchStart = null;
+    G.mode = 'IDLE'; G.pointerId = null; G.el = null; G.uid = null; G.card = null; G.hit = false;
   }
-  function onTouchCancel() {
-    clearTimeout(longTimer);
-    clearTimeout(longStageTimer);
-    if (touchStart) clearTouchVisual(touchStart.el);
-    touchStart = null;
+  function onPointerCancel() { abortGesture(); }
+  function onContextMenu(e) {
+    if (e.target && e.target.closest && e.target.closest('.hand-card')) e.preventDefault();
   }
 
   Input.init = function (el, dispatcher, sound) {
@@ -298,11 +424,19 @@
     dispatch = dispatcher || dispatch;
     sfx = sound || sfx;
     rootEl.addEventListener('click', onClick);
-    rootEl.addEventListener('touchstart', onTouchStart, { passive: true });
-    rootEl.addEventListener('touchmove', onTouchMove, { passive: true });
-    rootEl.addEventListener('touchend', onTouchEnd, { passive: true });
-    rootEl.addEventListener('touchcancel', onTouchCancel, { passive: true });
-    rootEl.addEventListener('pointerdown', function () { if (QBS.Main && QBS.Main.armAudio) QBS.Main.armAudio(); }, { passive: true });
+    rootEl.addEventListener('pointerdown', onPointerDown, { passive: false });
+    rootEl.addEventListener('pointermove', onPointerMove, { passive: true });
+    rootEl.addEventListener('pointerup', onPointerUp, { passive: true });
+    rootEl.addEventListener('pointercancel', onPointerCancel, { passive: true });
+    rootEl.addEventListener('contextmenu', onContextMenu);
+    rootEl.addEventListener('selectstart', function (e) {
+      if (e.target && e.target.closest && e.target.closest('.hand-card')) e.preventDefault();
+    });
+    if (typeof window !== 'undefined') {
+      window.addEventListener('blur', onPointerCancel);
+      window.addEventListener('pointercancel', onPointerCancel);
+      document.addEventListener('visibilitychange', function () { if (document.hidden) onPointerCancel(); });
+    }
   };
   Input.reset = reset;
   return Input;

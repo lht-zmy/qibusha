@@ -1,0 +1,1407 @@
+{
+ "version": "1.0.0",
+ "source": "docs/七步杀-图鉴商城与运营落地提示词.md (0/1 节) + tools/v2-data.json + src/js/data/heroes.js",
+ "theme": {
+  "style": "warm_wood_parchment_bronze",
+  "surface": "parchment",
+  "frame": "warm_wood",
+  "accent": "aged_bronze",
+  "ink": "dark_ink",
+  "faction_colors": "accent_only",
+  "deprecated": "dark_bg_and_seven_gem_colors"
+ },
+ "alias_pairs": {
+  "普通开火": "杀",
+  "强力开火": "火杀",
+  "电击": "雷杀",
+  "闪避": "闪",
+  "药剂": "桃",
+  "酒": "酒",
+  "悖论窃影": "无中生有",
+  "变量清除": "过河拆桥",
+  "信仰征用": "顺手牵羊",
+  "真理交锋": "决斗",
+  "血色夜幕": "南蛮入侵",
+  "焦土弹雨": "万箭齐发",
+  "心辉初绽": "桃园结义",
+  "丛林之心": "五谷丰登",
+  "他手之刃": "借刀杀人",
+  "深蓝吊坠": "无懈可击",
+  "思维圣殿": "铁索连环",
+  "净化之火": "火攻",
+  "终极逆转": "乐不思蜀",
+  "焦土纪元": "兵粮寸断",
+  "星殒之劫": "闪电",
+  "加特林机枪": "",
+  "魔法权杖": "",
+  "十字连弩": "",
+  "定时炸弹": "",
+  "海神三叉戟": "",
+  "左轮手枪": "",
+  "猎鹿狙击枪": "",
+  "古灵精怪枪": "",
+  "双管猎枪": "",
+  "制式火铳": "",
+  "圣十字架": "",
+  "鱼雷": "",
+  "藤蔓护甲": "",
+  "龙鳞甲": "",
+  "圣光胸甲": "",
+  "相位护盾": "",
+  "深潜服": "",
+  "玄铁重铠": "",
+  "铁甲战马（+1）": "",
+  "装甲履带车（+1）": "",
+  "龙魂坐骑（+1）": "",
+  "相位滑板（+1）": "",
+  "赤焰摩托（-1）": "",
+  "荒野摩托（-1）": "",
+  "疾风快艇（-1）": "",
+  "开火": "杀"
+ },
+ "no_original_name_note": "原名空串表示本作新增牌（制式火铳、圣十字架、七匹坐骑），showAlias 不显示原名后缀，引导文案不为其编造原名。",
+ "layer1": {
+  "showAlias": {
+   "enabled": true,
+   "trigger": "FIRST_SEEN_CARD_ID",
+   "format": "{本作名}（原：{原名}）",
+   "font_size_pt": 9,
+   "font_style": "gray_subline",
+   "learned_flag": "learned",
+   "learned_on": [
+    "use",
+    "play"
+   ],
+   "after_learned": "show_only_current_name",
+   "setting_key": "always_show_alias",
+   "setting_label": "始终显示原名",
+   "setting_effect": "all_cards_always_show_both_names",
+   "skip_when_original_empty": true,
+   "note": "以 card_id 为粒度记录 learned；原名空串的本作新增牌不显示原名后缀。"
+  },
+  "forced_cards": [
+   {
+    "name_key": "card.strike",
+    "本作名": "开火",
+    "原名": "杀",
+    "一句话解释": "打人 1 点，对方可用闪避躲"
+   },
+   {
+    "name_key": "card.dodge",
+    "本作名": "闪避",
+    "原名": "闪",
+    "一句话解释": "躲开一次开火"
+   },
+   {
+    "name_key": "card.heal",
+    "本作名": "药剂",
+    "原名": "桃",
+    "一句话解释": "回 1 点血，快死时能救命"
+   },
+   {
+    "name_key": "card.pendant",
+    "本作名": "深蓝吊坠",
+    "原名": "无懈可击",
+    "一句话解释": "让一张锦囊失效"
+   },
+   {
+    "name_key": "card.strike_fire",
+    "本作名": "强力开火",
+    "原名": "火杀",
+    "一句话解释": "打【藤蔓护甲】（原：藤甲）更疼"
+   },
+   {
+    "name_key": "card.strike_thunder",
+    "本作名": "电击",
+    "原名": "雷杀",
+    "一句话解释": "能穿【藤蔓护甲】（原：藤甲），但怕【圣光胸甲】（原：仁王盾）"
+   }
+  ],
+  "alias_lookup": "glossary.json:entries[key=card_id]"
+ },
+ "layer2": {
+  "total_stages": 8,
+  "total_reward_coins": 600,
+  "can_skip_to_normal_match": true,
+  "stages": [
+   {
+    "stage": 1,
+    "title": "出牌与响应",
+    "new_concept": "使用【开火】（原：杀）与打出【闪避】（原：闪）",
+    "objective": "在自己的出牌阶段对 AI 使用一张开火，看 AI 打出闪避或受到 1 点伤害",
+    "starting_hand": [
+     "开火",
+     "开火",
+     "闪避"
+    ],
+    "opponent_setup": {
+     "hp": 4,
+     "equip": [],
+     "hand": [
+      "闪避"
+     ]
+    },
+    "ai_behavior": "只打出闪避，不主动使用开火",
+    "pass_condition": "成功使用至少一张开火并完成一次响应结算",
+    "fail_behavior": "可无限重试，不扣任何资源",
+    "reward_coins": 60,
+    "hint": "打出去—对方躲；每回合限一张开火"
+   },
+   {
+    "stage": 2,
+    "title": "距离与攻击范围",
+    "new_concept": "武器攻击范围与坐骑改变距离",
+    "objective": "装备【左轮手枪】（原：古锭刀，范围 2）后对距离 2 的目标使用开火；再体验坐骑改变距离",
+    "starting_hand": [
+     "左轮手枪",
+     "开火",
+     "铁甲战马（+1）",
+     "赤焰摩托（-1）"
+    ],
+    "opponent_setup": {
+     "hp": 4,
+     "equip": [],
+     "hand": [
+      "闪避"
+     ],
+     "seat_distance": 2
+    },
+    "ai_behavior": "不移动、不装备坐骑，只打出闪避",
+    "pass_condition": "装备范围 2 武器并成功对距离 2 的目标使用开火",
+    "fail_behavior": "可无限重试，提示攻击范围与距离的区别",
+    "reward_coins": 60,
+    "hint": "左轮手枪范围 2；铁甲战马（+1）让别人到你的距离 +1，赤焰摩托（-1）让你到别人距离 -1"
+   },
+   {
+    "stage": 3,
+    "title": "属性伤害",
+    "new_concept": "强力开火（原：火杀）穿甲并加伤",
+    "objective": "对装备【藤蔓护甲】（原：藤甲）的 AI 使用强力开火，打出 2 点火焰伤害",
+    "starting_hand": [
+     "强力开火",
+     "闪避"
+    ],
+    "opponent_setup": {
+     "hp": 4,
+     "equip": [
+      "藤蔓护甲"
+     ],
+     "hand": []
+    },
+    "ai_behavior": "不响应，站桩承受伤害",
+    "pass_condition": "对藤蔓护甲拥有者造成 2 点火焰伤害",
+    "fail_behavior": "可无限重试，提示普通开火被藤蔓护甲挡下、强力开火穿甲且受火伤 +1",
+    "reward_coins": 80,
+    "hint": "穿甲 + 加伤：强力开火对藤蔓护甲造成 2 点伤害"
+   },
+   {
+    "stage": 4,
+    "title": "装备与防具",
+    "new_concept": "圣光胸甲（原：仁王盾）挡黑色开火",
+    "objective": "对装备【圣光胸甲】的 AI 使用电击（原：雷杀）被无效，再换用红色开火或强力开火生效",
+    "starting_hand": [
+     "电击",
+     "强力开火",
+     "闪避"
+    ],
+    "opponent_setup": {
+     "hp": 4,
+     "equip": [
+      "圣光胸甲"
+     ],
+     "hand": []
+    },
+    "ai_behavior": "不响应，仅由防具自动拦截黑色开火",
+    "pass_condition": "观察到电击被圣光胸甲挡下，并成功生效一次非黑色开火",
+    "fail_behavior": "可无限重试，提示黑色开火对其无效",
+    "reward_coins": 80,
+    "hint": "圣光胸甲挡黑色开火（含电击），挡不住红色的强力开火"
+   },
+   {
+    "stage": 5,
+    "title": "锦囊",
+    "new_concept": "深蓝吊坠（原：无懈可击）的反制链（三层）",
+    "objective": "在三层深蓝吊坠反制链中正确选择打出时机，令最后一张锦囊照常生效",
+    "starting_hand": [
+     "深蓝吊坠",
+     "深蓝吊坠",
+     "深蓝吊坠",
+     "悖论窃影"
+    ],
+    "opponent_setup": {
+     "hp": 4,
+     "equip": [],
+     "hand": [
+      "深蓝吊坠",
+      "悖论窃影"
+     ]
+    },
+    "ai_behavior": "按预设顺序逐层打出深蓝吊坠，演练后进先出结算",
+    "pass_condition": "三层反制链结算完成且被抵消的锦囊回到生效状态",
+    "fail_behavior": "可无限重试，提示后进先出",
+    "reward_coins": 90,
+    "hint": "深蓝吊坠可以抵消深蓝吊坠，最后打出的最先结算"
+   },
+   {
+    "stage": 6,
+    "title": "判定与延时锦囊",
+    "new_concept": "星殒之劫（原：闪电）与终极逆转（原：乐不思蜀）",
+    "objective": "经历一次星殒之劫判定与一次终极逆转判定，观察跳过出牌阶段与雷电伤害",
+    "starting_hand": [
+     "星殒之劫",
+     "终极逆转",
+     "闪避"
+    ],
+    "opponent_setup": {
+     "hp": 4,
+     "equip": [],
+     "hand": [
+      "闪避"
+     ]
+    },
+    "ai_behavior": "不改写判定，按牌堆顶顺序揭示",
+    "pass_condition": "完成两轮判定结算并看到延时锦囊移出或移至下家",
+    "fail_behavior": "可无限重试，提示判定牌生效前可以被技能改写",
+    "reward_coins": 90,
+    "hint": "星殒之劫判定黑桃 2～9 受 3 点雷电伤害，否则移至下家；终极逆转非红桃跳过出牌阶段"
+   },
+   {
+    "stage": 7,
+    "title": "濒死与救援",
+    "new_concept": "药剂（原：桃）的使用时机",
+    "objective": "在角色进入濒死时使用药剂自救或救援，把体力回复至 1 点",
+    "starting_hand": [
+     "药剂",
+     "药剂",
+     "闪避"
+    ],
+    "opponent_setup": {
+     "hp": 1,
+     "equip": [],
+     "hand": []
+    },
+    "ai_behavior": "主动对玩家造成足以致濒死的伤害，随后在玩家濒死时不救援",
+    "pass_condition": "在濒死时打出药剂并成功脱离濒死",
+    "fail_behavior": "可无限重试，提示药剂可在濒死时自救",
+    "reward_coins": 70,
+    "hint": "药剂回 1 点体力；濒死时可以自救，不一定要等到自己回合"
+   },
+   {
+    "stage": 8,
+    "title": "完整三人局",
+    "new_concept": "把前面七关合起来打完一局",
+    "objective": "与两名 AI 完成一局完整 3 人对局，允许失败",
+    "starting_hand": [
+     "开火",
+     "闪避",
+     "药剂",
+     "深蓝吊坠"
+    ],
+    "opponent_setup": {
+     "players": 2,
+     "ai_difficulty": "relaxed"
+    },
+    "ai_behavior": "AI 放水：不主动集火、少用锦囊、有闪避才响应",
+    "pass_condition": "对局正常结束（胜负均可）",
+    "fail_behavior": "中途退出不计通关，可重来",
+    "reward_coins": 70,
+    "hint": "这一关允许输，走完一整局流程即可"
+   }
+  ]
+ },
+ "layer3": {
+  "layout": {
+   "left": [
+    "立绘",
+    "体力",
+    "势力"
+   ],
+   "right": "每技能一行：时机 → 做什么；禁止照抄长文本",
+   "bottom": "本局提醒：该英雄最容易忘的限制"
+  },
+  "first_use_trigger": "HERO_FIRST_USE",
+  "skippable": true,
+  "replayable_from": "图鉴",
+  "skip_persist": {
+   "scope": "account",
+   "key": "tutorial.layer3.skipped",
+   "survives_reinstall": true
+  },
+  "skill_briefs": [
+   {
+    "hero_id": "s1_bartender",
+    "name_key": "hero.s1_bartender",
+    "art": "assets/heroes/s1_bartender.jpg",
+    "hp": 3,
+    "faction": "狂野西部",
+    "title": "调酒师",
+    "quote": "问你个问题，这杯……这杯算我的！",
+    "lines": [
+     {
+      "skill_id": "skill_banji_meijiu",
+      "skill_name": "美酒调制",
+      "when": "准备阶段",
+      "line_text": "准备阶段 → 准备阶段：按目标手牌数与体力值的关系，摸牌、使用开火或获得微醺标记"
+     }
+    ],
+    "reminder": "美酒调制：手牌数小于、等于、大于体力值分别走三种效果"
+   },
+   {
+    "hero_id": "s1_cowboy",
+    "name_key": "hero.s1_cowboy",
+    "art": "assets/heroes/s1_cowboy.jpg",
+    "hp": 4,
+    "faction": "狂野西部",
+    "title": "牛仔",
+    "quote": "七步之外，枪快；七步之内，枪又准又快。",
+    "lines": [
+     {
+      "skill_id": "skill_jielun_kuaisu",
+      "skill_name": "快速拔枪",
+      "when": "使用牌前",
+      "line_text": "使用牌前 → 你的回合内距离−1；近距离开火需两张闪避；远距离开火造成伤害后可弃牌降其手牌上限"
+     },
+     {
+      "skill_id": "skill_jielun_juedou",
+      "skill_name": "决斗",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：弃一张手牌，视为使用真理交锋，目标需打出两张开火"
+     }
+    ],
+    "reminder": "决斗：出牌阶段限一次，需弃一张手牌"
+   },
+   {
+    "hero_id": "s1_dancer",
+    "name_key": "hero.s1_dancer",
+    "art": "assets/heroes/s1_dancer.jpg",
+    "hp": 3,
+    "faction": "狂野西部",
+    "title": "舞女",
+    "quote": "你怎能拒绝共舞一曲的邀请呢？",
+    "lines": [
+     {
+      "skill_id": "skill_geruisi_gongwu",
+      "skill_name": "共舞",
+      "when": "准备阶段",
+      "line_text": "准备阶段 → 准备阶段：双方各判定，同花色摸牌、不同花色获得手牌或令其失去体力"
+     },
+     {
+      "skill_id": "skill_geruisi_wuban",
+      "skill_name": "舞伴",
+      "when": "回合开始",
+      "line_text": "回合开始 → 本局限一次：回合开始指定舞伴，任一方死亡时另一方获得其装备牌"
+     }
+    ],
+    "reminder": "舞伴：本局游戏限一次，只能指定一名舞伴"
+   },
+   {
+    "hero_id": "s1_detective",
+    "name_key": "hero.s1_detective",
+    "art": "assets/heroes/s1_detective.jpg",
+    "hp": 3,
+    "faction": "狂野西部",
+    "title": "探长",
+    "quote": "排除所有不可能，最后一个无论多么不可思议，都是真相！",
+    "lines": [
+     {
+      "skill_id": "skill_xilisi_xiansuo",
+      "skill_name": "线索",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：观看一名其他角色手牌，将一张置于武将牌上称为线索"
+     },
+     {
+      "skill_id": "skill_xilisi_zhenxiang",
+      "skill_name": "真相",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段：拥有两张线索时移去全部线索，令其弃牌、造成伤害或你摸三张牌"
+     }
+    ],
+    "reminder": "线索：出牌阶段限一次；真相需两张线索"
+   },
+   {
+    "hero_id": "s1_goldminer",
+    "name_key": "hero.s1_goldminer",
+    "art": "assets/heroes/s1_goldminer.jpg",
+    "hp": 4,
+    "faction": "狂野西部",
+    "title": "淘金者",
+    "quote": "不懂人们为什么喜欢钻石，黄金可是中子星爆炸的产物。",
+    "lines": [
+     {
+      "skill_id": "skill_haer_huangjin",
+      "skill_name": "黄金开掘",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：摸两张并展示，有装备可立即使用，无装备可弃牌再摸一张"
+     },
+     {
+      "skill_id": "skill_haer_heishi",
+      "skill_name": "黑市交易",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：交出一张装备牌，令其交还两张手牌或一张装备牌"
+     }
+    ],
+    "reminder": "黄金开掘与黑市交易：各出牌阶段限一次"
+   },
+   {
+    "hero_id": "s1_mayor",
+    "name_key": "hero.s1_mayor",
+    "art": "assets/heroes/s1_mayor.jpg",
+    "hp": 4,
+    "faction": "狂野西部",
+    "title": "镇长",
+    "quote": "为了乡镇的发展和大家的幸福，我保证做到鞠躬尽瘁。",
+    "lines": [
+     {
+      "skill_id": "skill_gelun_chengzhen",
+      "skill_name": "城镇建设",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：令一名角色摸两张牌，非你自己时令其交给你一张手牌"
+     },
+     {
+      "skill_id": "skill_gelun_eyiqinzhan",
+      "skill_name": "恶意侵占",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：弃两张手牌获得其装备区一张牌，展示手牌，手牌多于体力时全场弃牌"
+     },
+     {
+      "skill_id": "skill_gelun_fankang",
+      "skill_name": "反抗",
+      "when": "失去牌时",
+      "line_text": "失去牌时 → 失去牌后：可拼点，拼赢则伤害你、禁用两技能或弃你两张牌"
+     }
+    ],
+    "reminder": "城镇建设与恶意侵占：各出牌阶段限一次；反抗需拼点获胜"
+   },
+   {
+    "hero_id": "s1_sheriff",
+    "name_key": "hero.s1_sheriff",
+    "art": "assets/heroes/s1_sheriff.jpg",
+    "hp": 4,
+    "faction": "狂野西部",
+    "title": "警长",
+    "quote": "我只会为心中的正义而战。",
+    "lines": [
+     {
+      "skill_id": "skill_keluoge_duanni",
+      "skill_name": "端倪初现",
+      "when": "造成伤害后",
+      "line_text": "造成伤害后 → 造成1点伤害后：可横置目标（每回合限一次）"
+     },
+     {
+      "skill_id": "skill_keluoge_qingqiu",
+      "skill_name": "请求支援",
+      "when": "体力值变化时",
+      "line_text": "体力值变化时 → 累计失去2点体力后：摸两张牌（每局限一次）"
+     },
+     {
+      "skill_id": "skill_keluoge_zhengyi",
+      "skill_name": "最终正义",
+      "when": "濒死时",
+      "line_text": "濒死时 → 濒死时：可弃置全部手牌，令伤害来源失去1点体力"
+     }
+    ],
+    "reminder": "端倪初现每回合限一次；请求支援每局限一次"
+   },
+   {
+    "hero_id": "s2_adventurer",
+    "name_key": "hero.s2_adventurer",
+    "art": "assets/heroes/s2_adventurer.jpg",
+    "hp": 4,
+    "faction": "丛林秘宝",
+    "title": "冒险家",
+    "quote": "冒险的过程就好像在吃未知的糖果",
+    "lines": [
+     {
+      "skill_id": "skill_jiesi_weida",
+      "skill_name": "伟大的冒险",
+      "when": "游戏开始",
+      "line_text": "游戏开始 → 游戏开始亮出冒险牌并获三枚历程；每次使用开火移去一枚，归零按花色摸牌或回复并重来"
+     }
+    ],
+    "reminder": "伟大的冒险：每使用一张开火移去一枚历程，归零才结算"
+   },
+   {
+    "hero_id": "s2_archaeologist",
+    "name_key": "hero.s2_archaeologist",
+    "art": "assets/heroes/s2_archaeologist.jpg",
+    "hp": 4,
+    "faction": "丛林秘宝",
+    "title": "考古学家",
+    "quote": "猜猜我发现了什么了不得的遗迹！",
+    "lines": [
+     {
+      "skill_id": "skill_leiluo_yiji",
+      "skill_name": "遗迹开掘",
+      "when": "游戏开始",
+      "line_text": "游戏开始 → 游戏开始获两枚遗迹；出牌阶段限一次交出一枚遗迹并摸一张牌"
+     },
+     {
+      "skill_id": "skill_leiluo_tansuo",
+      "skill_name": "遗迹探索",
+      "when": "目标确定后",
+      "line_text": "目标确定后 → 锁定技：有遗迹的目标受你开火伤害+1；你有遗迹时受伤−1"
+     }
+    ],
+    "reminder": "遗迹开掘：出牌阶段限一次；遗迹标记可加伤也可减伤"
+   },
+   {
+    "hero_id": "s2_builder",
+    "name_key": "hero.s2_builder",
+    "art": "assets/heroes/s2_builder.jpg",
+    "hp": 4,
+    "faction": "丛林秘宝",
+    "title": "建造师",
+    "quote": "我将用我的心血构筑出最坚固的堡垒",
+    "lines": [
+     {
+      "skill_id": "skill_feile_kaituo",
+      "skill_name": "开拓",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：摸一张牌，将一张手牌置于武将牌上称为木材或石材"
+     },
+     {
+      "skill_id": "skill_feile_jianzao",
+      "skill_name": "建造",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：移去木材回复体力、移去石材摸牌，或移去三木三石获工事标记"
+     }
+    ],
+    "reminder": "建造：移去三木三石才获得工事标记，工事每回合开始摸一张"
+   },
+   {
+    "hero_id": "s2_chieftain",
+    "name_key": "hero.s2_chieftain",
+    "art": "assets/heroes/s2_chieftain.jpg",
+    "hp": 4,
+    "faction": "丛林秘宝",
+    "title": "帝首",
+    "quote": "破坏一切！",
+    "lines": [
+     {
+      "skill_id": "skill_keliaode_jundui",
+      "skill_name": "军队开路",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：弃一张手牌获士兵标记，可移去一枚令开火额外指定一名目标"
+     },
+     {
+      "skill_id": "skill_keliaode_famuzhe",
+      "skill_name": "伐木者",
+      "when": "准备阶段",
+      "line_text": "准备阶段 → 觉醒技：准备阶段有三枚士兵时减1体力上限，失去军队开路，获得装甲"
+     },
+     {
+      "skill_id": "skill_keliaode_zhuangjia",
+      "skill_name": "装甲",
+      "when": "回合开始",
+      "line_text": "回合开始 → 回合开始选探测、攻击或治疗；可移去装甲标记防止伤害，归零失去此技能重获军队开路"
+     }
+    ],
+    "reminder": "伐木者：三枚士兵时觉醒，失去军队开路并获得装甲"
+   },
+   {
+    "hero_id": "s2_savage",
+    "name_key": "hero.s2_savage",
+    "art": "assets/heroes/s2_savage.jpg",
+    "hp": 3,
+    "faction": "丛林秘宝",
+    "title": "野人",
+    "quote": "跟随吉吉作战",
+    "lines": [
+     {
+      "skill_id": "skill_kaikai_xunshou",
+      "skill_name": "驯兽",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：老鹰看手牌摸牌、毒蛇三枚后造成2点伤害、大象两回合后造成伤害"
+     },
+     {
+      "skill_id": "skill_kaikai_yexing",
+      "skill_name": "野性",
+      "when": "准备阶段",
+      "line_text": "准备阶段 → 觉醒技：准备阶段已使用驯兽所有选项后，获得兽威"
+     },
+     {
+      "skill_id": "skill_kaikai_shouwei",
+      "skill_name": "兽威",
+      "when": "使用牌前",
+      "line_text": "使用牌前 → 锁定技：使用开火攻击范围+1，响应你的开火需依次打出两张闪避"
+     }
+    ],
+    "reminder": "驯兽每种选项每局限一次；三项全用后觉醒获得兽威"
+   },
+   {
+    "hero_id": "s2_savageking",
+    "name_key": "hero.s2_savageking",
+    "art": "assets/heroes/s2_savageking.jpg",
+    "hp": 3,
+    "faction": "丛林秘宝",
+    "title": "野人王",
+    "quote": "森林…孕育生命，也带来危险",
+    "lines": [
+     {
+      "skill_id": "skill_jiji_yexingbeneng",
+      "skill_name": "野性本能",
+      "when": "游戏开始",
+      "line_text": "游戏开始 → 锁定技：其他角色不能观看你的手牌"
+     },
+     {
+      "skill_id": "skill_jiji_tengman",
+      "skill_name": "藤蔓",
+      "when": "准备阶段",
+      "line_text": "准备阶段 → 准备阶段：将一张手牌置于武将牌上称为藤蔓牌，每张+1攻击距离，三张时换丛林之心标记"
+     },
+     {
+      "skill_id": "skill_jiji_conglinzhixin",
+      "skill_name": "丛林之心",
+      "when": "受到伤害前",
+      "line_text": "受到伤害前 → 锁定技：开火伤害+1；可移去标记防止伤害或在濒死时回复至1点并跳过下回合"
+     }
+    ],
+    "reminder": "藤蔓牌至多三张；丛林之心标记移去后不再有伤害加成"
+   },
+   {
+    "hero_id": "s2_shaman",
+    "name_key": "hero.s2_shaman",
+    "art": "assets/heroes/s2_shaman.jpg",
+    "hp": 3,
+    "faction": "丛林秘宝",
+    "title": "萨满",
+    "quote": "万能的丛林先知，吾以吾之血祭养您",
+    "lines": [
+     {
+      "skill_id": "skill_gusa_yanggu",
+      "skill_name": "养蛊",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：将一张手牌置于一名角色英雄牌上称为蛊，每人限一枚"
+     },
+     {
+      "skill_id": "skill_gusa_zheyao",
+      "skill_name": "蛰咬",
+      "when": "使用牌后",
+      "line_text": "使用牌后 → 目标使用开火后：可移去蛊并判定，按花色禁开火、禁闪避、弃牌或失去体力，然后摸一张牌"
+     },
+     {
+      "skill_id": "skill_gusa_guyao",
+      "skill_name": "蛊药",
+      "when": "回合开始",
+      "line_text": "回合开始 → 锁定技：回合开始时若场上有你放置的蛊，你回复1点体力"
+     }
+    ],
+    "reminder": "养蛊：每名角色限一枚蛊；蛰咬仅在蛊主于回合内使用开火后触发"
+   },
+   {
+    "hero_id": "s3_archmage",
+    "name_key": "hero.s3_archmage",
+    "art": "assets/heroes/s3_archmage.jpg",
+    "hp": 4,
+    "faction": "宗教与魔法",
+    "title": "魔法协会会长",
+    "quote": "圣光出自信仰，魔法出自本心",
+    "lines": [
+     {
+      "skill_id": "skill_aierdeliqi_yinchang",
+      "skill_name": "吟唱",
+      "when": "使用牌后",
+      "line_text": "使用牌后 → 锁定技：回合内使用一张牌后获一枚吟唱标记，回合结束移去全部"
+     },
+     {
+      "skill_id": "skill_aierdeliqi_aoshu",
+      "skill_name": "奥术魔法",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：移去1至4枚吟唱，摸牌加伤、额外目标、两段伤害或范围伤害"
+     }
+    ],
+    "reminder": "吟唱标记在回合结束时全部移去；奥术魔法出牌阶段限一次"
+   },
+   {
+    "hero_id": "s3_bishop",
+    "name_key": "hero.s3_bishop",
+    "art": "assets/heroes/s3_bishop.jpg",
+    "hp": 4,
+    "faction": "宗教与魔法",
+    "title": "光明主教",
+    "quote": "信仰是唯一不变的真理",
+    "lines": [
+     {
+      "skill_id": "skill_aogusidu_xinyanghongxi",
+      "skill_name": "信仰虹吸",
+      "when": "体力值变化前",
+      "line_text": "体力值变化前 → 其他角色回复体力时：可防止之，你回复等量体力（每回合限一次）"
+     },
+     {
+      "skill_id": "skill_aogusidu_shenfa",
+      "skill_name": "神罚",
+      "when": "目标确定后",
+      "line_text": "目标确定后 → 锁定技：开火指定目标后，若其本回合回复过体力，此开火伤害+1"
+     }
+    ],
+    "reminder": "信仰虹吸每回合限一次；神罚只在目标本回合回复过体力时生效"
+   },
+   {
+    "hero_id": "s3_diviner",
+    "name_key": "hero.s3_diviner",
+    "art": "assets/heroes/s3_diviner.jpg",
+    "hp": 4,
+    "faction": "宗教与魔法",
+    "title": "占卜师",
+    "quote": "旦夕祸福，都能从占卜中得知",
+    "lines": [
+     {
+      "skill_id": "skill_kaerna_renbu",
+      "skill_name": "人卜",
+      "when": "判定牌生效前",
+      "line_text": "判定牌生效前 → 判定牌生效前：可打出一张手牌代替之"
+     },
+     {
+      "skill_id": "skill_kaerna_dibu",
+      "skill_name": "地卜",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：失去全部手牌，看牌堆顶七张取两张，其余任意置于牌堆顶或底"
+     },
+     {
+      "skill_id": "skill_kaerna_tianbu",
+      "skill_name": "天卜",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 限定技：发动过人卜与地卜且体力不小于3时，令一名角色于第三个回合开始时进入濒死"
+     }
+    ],
+    "reminder": "天卜为限定技，需先发动过人卜与地卜且体力不小于3"
+   },
+   {
+    "hero_id": "s3_elementalist",
+    "name_key": "hero.s3_elementalist",
+    "art": "assets/heroes/s3_elementalist.jpg",
+    "hp": 4,
+    "faction": "宗教与魔法",
+    "title": "元素使",
+    "quote": "光明就是最腐朽的黑暗",
+    "lines": [
+     {
+      "skill_id": "skill_boni_elem_wuxing",
+      "skill_name": "五行元素",
+      "when": "游戏开始",
+      "line_text": "游戏开始 → 游戏开始为五类锦囊依次加金木水火土标记，被使用时各自额外生效"
+     }
+    ],
+    "reminder": "五行元素在游戏开始时给牌堆加标记，仅对这五类锦囊生效"
+   },
+   {
+    "hero_id": "s3_monk",
+    "name_key": "hero.s3_monk",
+    "art": "assets/heroes/s3_monk.jpg",
+    "hp": 3,
+    "faction": "宗教与魔法",
+    "title": "僧侣",
+    "quote": "真教难仰，莫能一其旨归",
+    "lines": [
+     {
+      "skill_id": "skill_yuanzhen_chanzuo",
+      "skill_name": "禅坐",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段开始时：可跳过此阶段，直到下回合开始前防止你受到的所有伤害，不能连续发动"
+     },
+     {
+      "skill_id": "skill_yuanzhen_wudao",
+      "skill_name": "悟道",
+      "when": "造成伤害后",
+      "line_text": "造成伤害后 → 锁定技：造成或受到伤害后获道心标记，四枚移去并依次获得福源、慈悲、平等之一"
+     }
+    ],
+    "reminder": "禅坐不能连续发动；悟道四枚道心按福源、慈悲、平等顺序获得"
+   },
+   {
+    "hero_id": "s3_paladin",
+    "name_key": "hero.s3_paladin",
+    "art": "assets/heroes/s3_paladin.jpg",
+    "hp": 4,
+    "faction": "宗教与魔法",
+    "title": "圣骑士",
+    "quote": "我的圣光在战争中腐朽",
+    "lines": [
+     {
+      "skill_id": "skill_yakesi_shengdun",
+      "skill_name": "圣盾",
+      "when": "游戏开始",
+      "line_text": "游戏开始 → 锁定技：不能成为延时锦囊牌目标，不能被横置或翻面"
+     },
+     {
+      "skill_id": "skill_yakesi_fuhuoshizi",
+      "skill_name": "复活十字",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段：可将一张已装备装备牌称为十字牌，十字牌不能成为信仰征用目标"
+     },
+     {
+      "skill_id": "skill_yakesi_shengyou",
+      "skill_name": "圣佑",
+      "when": "濒死时",
+      "line_text": "濒死时 → 濒死且有十字牌时：可移去并判定，红色回复至1点并减1体力上限，黑色视为对全场使用开火"
+     }
+    ],
+    "reminder": "圣盾不能被横置或翻面；圣佑需要场上存在十字牌"
+   },
+   {
+    "hero_id": "s3_priest",
+    "name_key": "hero.s3_priest",
+    "art": "assets/heroes/s3_priest.jpg",
+    "hp": 4,
+    "faction": "宗教与魔法",
+    "title": "牧师",
+    "quote": "圣光的力量到底能否治愈人心",
+    "lines": [
+     {
+      "skill_id": "skill_feiji_shengguang",
+      "skill_name": "圣光",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：令一名角色回复1点体力，实际回复后你获一枚圣辉标记"
+     },
+     {
+      "skill_id": "skill_feiji_duoguang",
+      "skill_name": "堕光",
+      "when": "准备阶段",
+      "line_text": "准备阶段 → 准备阶段：圣辉不少于三枚时减1体力上限，移去全部获魔焰，不少于五枚额外获炽焰"
+     },
+     {
+      "skill_id": "skill_feiji_moyan",
+      "skill_name": "魔焰",
+      "when": "造成伤害后",
+      "line_text": "造成伤害后 → 锁定技：使用开火伤害+1；造成伤害后可对一名其他角色造成1点伤害"
+     },
+     {
+      "skill_id": "skill_feiji_chiyan",
+      "skill_name": "炽焰",
+      "when": "造成伤害后",
+      "line_text": "造成伤害后 → 锁定技：造成伤害后可令其获得灼烧标记，其回合开始时受到1点火焰伤害"
+     }
+    ],
+    "reminder": "圣光需实际回复体力才获圣辉；堕光需至少三枚圣辉"
+   },
+   {
+    "hero_id": "s5_boxer",
+    "name_key": "hero.s5_boxer",
+    "art": "assets/heroes/s5_boxer.jpg",
+    "hp": 4,
+    "faction": "终极逆转",
+    "title": "地下拳手",
+    "quote": "我的双拳从不是用来获得胜利的",
+    "lines": [
+     {
+      "skill_id": "skill_leilong_heiming",
+      "skill_name": "黑暗与正义",
+      "when": "游戏开始",
+      "line_text": "游戏开始 → 锁定技：游戏开始处于正义形态，每次造成或受到伤害后切换正义与黑暗"
+     },
+     {
+      "skill_id": "skill_leilong_zhengyi",
+      "skill_name": "正义之拳",
+      "when": "阶段开始",
+      "line_text": "阶段开始 → 锁定技：正义形态时，使用开火无次数限制"
+     },
+     {
+      "skill_id": "skill_leilong_heian",
+      "skill_name": "黑暗假拳",
+      "when": "受到伤害前",
+      "line_text": "受到伤害前 → 锁定技：黑暗形态时开火造成伤害可防止，改为摸两张牌并切换至正义形态"
+     }
+    ],
+    "reminder": "正义形态开火无次数限制；黑暗假拳可防止伤害并摸两张后切回正义"
+   },
+   {
+    "hero_id": "s5_conjurer",
+    "name_key": "hero.s5_conjurer",
+    "art": "assets/heroes/s5_conjurer.jpg",
+    "hp": 4,
+    "faction": "终极逆转",
+    "title": "魔术师",
+    "quote": "扑克牌一共有 365 个点数",
+    "lines": [
+     {
+      "skill_id": "skill_kahuang_xifa",
+      "skill_name": "戏法",
+      "when": "摸牌阶段",
+      "line_text": "摸牌阶段 → 摸牌阶段：你可以多摸一张牌"
+     },
+     {
+      "skill_id": "skill_kahuang_paisha",
+      "skill_name": "牌杀",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：将一张手牌当开火使用，不计次数且无距离限制，A加伤、JQK不可被闪避响应"
+     },
+     {
+      "skill_id": "skill_kahuang_wangpai",
+      "skill_name": "王牌",
+      "when": "打出牌前",
+      "line_text": "打出牌前 → 锁定技：打出黑桃A时体力回复至上限，打出红桃A时摸五张牌"
+     }
+    ],
+    "reminder": "牌杀不计开火次数且无距离限制；王牌只在打出黑桃A或红桃A时生效"
+   },
+   {
+    "hero_id": "s5_designer",
+    "name_key": "hero.s5_designer",
+    "art": "assets/heroes/s5_designer.jpg",
+    "hp": 3,
+    "faction": "终极逆转",
+    "title": "游戏设计师",
+    "quote": "满足是恩赐，还是另一种更精致的囚禁？",
+    "lines": [
+     {
+      "skill_id": "skill_ni_kongjian",
+      "skill_name": "空间开发",
+      "when": "游戏开始",
+      "line_text": "游戏开始 → 游戏开始获空间标记并置于寒冰；回合开始可变更为寒冰、极乐或虚无，各自改变全场规则"
+     },
+     {
+      "skill_id": "skill_ni_boss",
+      "skill_name": "BOSS设计",
+      "when": "游戏开始",
+      "line_text": "游戏开始 → 游戏开始亮出一张牌称为BOSS，体力10；可被开火指定，黑桃判定造成伤害，归零后全场摸两张"
+     },
+     {
+      "skill_id": "skill_ni_jieju",
+      "skill_name": "结局设定",
+      "when": "回合开始",
+      "line_text": "回合开始 → 限定技：回合开始声明3至6的数字X，第X个回合结束时若体力低于一名其他角色则与其交换"
+     }
+    ],
+    "reminder": "结局设定为限定技；BOSS体力为10，归零后除你外所有角色各摸两张"
+   },
+   {
+    "hero_id": "s5_detective",
+    "name_key": "hero.s5_detective",
+    "art": "assets/heroes/s5_detective.jpg",
+    "hp": 4,
+    "faction": "终极逆转",
+    "title": "名侦探",
+    "quote": "犯罪的本质就是人的欲望",
+    "lines": [
+     {
+      "skill_id": "skill_kebi_yishen",
+      "skill_name": "以身犯险",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 锁定技：出牌阶段开始展示一张手牌，本回合未受伤则回合结束摸一张牌"
+     },
+     {
+      "skill_id": "skill_kebi_tancha",
+      "skill_name": "探查真凶",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：声明一名其他角色身份并观看，猜对获线索并摸牌，猜错失去线索或体力"
+     },
+     {
+      "skill_id": "skill_kebi_zhenxiang",
+      "skill_name": "真相",
+      "when": "回合开始",
+      "line_text": "回合开始 → 锁定技：线索不少于2或体力为1时，其他角色回合开始展示手牌，且可防止特定来源伤害"
+     }
+    ],
+    "reminder": "探查真凶每名角色限一次；真相需线索不少于2或体力为1"
+   },
+   {
+    "hero_id": "s5_gambler",
+    "name_key": "hero.s5_gambler",
+    "art": "assets/heroes/s5_gambler.jpg",
+    "hp": 4,
+    "faction": "终极逆转",
+    "title": "赌徒",
+    "quote": "用命来赌我的赌运就有 50%",
+    "lines": [
+     {
+      "skill_id": "skill_guojia_duyun",
+      "skill_name": "赌运",
+      "when": "回合开始",
+      "line_text": "回合开始 → 回合开始时判定，红色获得判定牌并摸一张后重复，黑色失去1点体力"
+     },
+     {
+      "skill_id": "skill_guojia_duidu",
+      "skill_name": "对赌",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：与一名其他角色拼点，赢则获得其一张牌并摸一张，没赢则交给其一张牌"
+     },
+     {
+      "skill_id": "skill_guojia_fanhui",
+      "skill_name": "反悔",
+      "when": "判定牌生效前",
+      "line_text": "判定牌生效前 → 判定牌生效前：可弃置一张手牌重新判定（每回合限一次）"
+     }
+    ],
+    "reminder": "赌运黑色判定即失去1点体力；反悔每回合限一次"
+   },
+   {
+    "hero_id": "s5_hacker",
+    "name_key": "hero.s5_hacker",
+    "art": "assets/heroes/s5_hacker.jpg",
+    "hp": 4,
+    "faction": "终极逆转",
+    "title": "黑客",
+    "quote": "mission success",
+    "lines": [
+     {
+      "skill_id": "skill_qiqi_shentou",
+      "skill_name": "渗透",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：代码少于3时观看一名其他角色手牌，获得一张置于武将牌上称为代码"
+     },
+     {
+      "skill_id": "skill_qiqi_poyi",
+      "skill_name": "破译",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：代码多于1时移去全部，按类别与牌名造成伤害、回复、摸牌或令技能失效"
+     }
+    ],
+    "reminder": "渗透需代码少于3；破译需代码多于1并移去全部"
+   },
+   {
+    "hero_id": "s5_prodigy",
+    "name_key": "hero.s5_prodigy",
+    "art": "assets/heroes/s5_prodigy.jpg",
+    "hp": 4,
+    "faction": "终极逆转",
+    "title": "纨绔天才",
+    "quote": "只有濒临灭亡才能领悟人生的真谛",
+    "lines": [
+     {
+      "skill_id": "skill_guangli_wanku",
+      "skill_name": "纨绔的天才",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 锁定技：使用开火次数上限与距离各+X，X为已损失的体力值"
+     },
+     {
+      "skill_id": "skill_guangli_bingdu",
+      "skill_name": "病毒入侵",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：弃一张手牌，令一名其他角色下个回合内不能使用开火"
+     }
+    ],
+    "reminder": "纨绔的天才的次数与距离加成随已损失体力值变化；病毒入侵每回合限一次"
+   },
+   {
+    "hero_id": "s6_astronaut",
+    "name_key": "hero.s6_astronaut",
+    "art": "assets/heroes/s6_astronaut.jpg",
+    "hp": 4,
+    "faction": "未来狂想曲",
+    "title": "宇航员",
+    "quote": "如果你也像我一样去过太空，你一定能明白什么是真正的孤独。",
+    "lines": [
+     {
+      "skill_id": "skill_ai_xingji",
+      "skill_name": "星际改造",
+      "when": "游戏开始",
+      "line_text": "游戏开始 → 锁定技：游戏开始判定开启太空、月球或火星，每局限一次可在回合结束判定改换"
+     }
+    ],
+    "reminder": "星际改造每局限一次改换环境；太空、月球、火星效果互斥"
+   },
+   {
+    "hero_id": "s6_hypnotist",
+    "name_key": "hero.s6_hypnotist",
+    "art": "assets/heroes/s6_hypnotist.jpg",
+    "hp": 4,
+    "faction": "未来狂想曲",
+    "title": "催眠师",
+    "quote": "我知道没几个人相信这世上有催眠术，这正好是我可以利用的一点，呵。",
+    "lines": [
+     {
+      "skill_id": "skill_jiesen_mengjing",
+      "skill_name": "梦境植入",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：弃一张手牌，令目标选择美梦或噩梦，下回合结束按是否造成伤害结算"
+     },
+     {
+      "skill_id": "skill_jiesen_mengyan",
+      "skill_name": "终极梦魇",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 限定技：令一名其他角色此后三个回合内使用开火时目标由你指定"
+     },
+     {
+      "skill_id": "skill_jiesen_youli",
+      "skill_name": "游离",
+      "when": "使用牌后",
+      "line_text": "使用牌后 → 锁定技：回合外使用或打出一张牌后，若手牌数大于体力值则弃置一张牌"
+     }
+    ],
+    "reminder": "终极梦魇为限定技，生效三个回合；游离仅在回合外触发"
+   },
+   {
+    "hero_id": "s6_logician",
+    "name_key": "hero.s6_logician",
+    "art": "assets/heroes/s6_logician.jpg",
+    "hp": 4,
+    "faction": "未来狂想曲",
+    "title": "逻辑学者",
+    "quote": "更高等的智慧的进化需要七步，但完成前六步已经具备进化的所有条件——那么第七步的答案是什么？",
+    "lines": [
+     {
+      "skill_id": "skill_aiersi_beilun",
+      "skill_name": "悖论",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 锁定技：拥有时间、科技、生命、空间、重力、真理、心灵七项悖论，每项每局限一次"
+     },
+     {
+      "skill_id": "skill_aiersi_wufalunzheng",
+      "skill_name": "无法论证",
+      "when": "回合结束",
+      "line_text": "回合结束 → 锁定技：发动过所有悖论后，你于此回合结束时死亡"
+     }
+    ],
+    "reminder": "悖论每项每局限一次；七项全发动后回合结束时死亡"
+   },
+   {
+    "hero_id": "s6_mechanic",
+    "name_key": "hero.s6_mechanic",
+    "art": "assets/heroes/s6_mechanic.jpg",
+    "hp": 5,
+    "faction": "未来狂想曲",
+    "title": "机械师",
+    "quote": "我要把这玩意染成绿的。",
+    "lines": [
+     {
+      "skill_id": "skill_weike_xiaofaming",
+      "skill_name": "小发明",
+      "when": "打出牌后",
+      "line_text": "打出牌后 → 可将所有玩家回合外打出的牌置于其武将牌上称为装置，使用牌时可翻开令此牌无效并摸一张"
+     }
+    ],
+    "reminder": "小发明：每名角色至多一张装置；翻开装置后此牌无效并摸一张"
+   },
+   {
+    "hero_id": "s6_quantum",
+    "name_key": "hero.s6_quantum",
+    "art": "assets/heroes/s6_quantum.jpg",
+    "hp": 4,
+    "faction": "未来狂想曲",
+    "title": "量子学者",
+    "quote": "我曾以为科学都可以用数字和公式表示出来，直到我遇见了量子力学。",
+    "lines": [
+     {
+      "skill_id": "skill_buxie_liangzi",
+      "skill_name": "量子纠缠",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：指定一名其他角色，直到下回合开始任一方受伤时另一方摸一张牌"
+     },
+     {
+      "skill_id": "skill_buxie_tansuo",
+      "skill_name": "量子坍缩",
+      "when": "受到伤害前",
+      "line_text": "受到伤害前 → 即将受到伤害时：可判定，红色防止此伤害"
+     }
+    ],
+    "reminder": "量子纠缠直到你下回合开始；量子坍缩红色判定才防止伤害"
+   },
+   {
+    "hero_id": "s6_scientist",
+    "name_key": "hero.s6_scientist",
+    "art": "assets/heroes/s6_scientist.jpg",
+    "hp": 4,
+    "faction": "未来狂想曲",
+    "title": "科学家",
+    "quote": "重力，是一切令人沉醉的物理原理的根基。",
+    "lines": [
+     {
+      "skill_id": "skill_luode_zhongli",
+      "skill_name": "重力研究",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：令一名角色选择加重（距离+1）或减轻（开火无距离限制但受伤+1）"
+     },
+     {
+      "skill_id": "skill_luode_changjing",
+      "skill_name": "场景改造",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 限定技：场上无阵亡角色时，将除主公外所有角色身份牌洗混并随机分配"
+     }
+    ],
+    "reminder": "重力研究每回合限一次；场景改造为限定技且场上不能有阵亡角色"
+   },
+   {
+    "hero_id": "s6_traveler",
+    "name_key": "hero.s6_traveler",
+    "art": "assets/heroes/s6_traveler.jpg",
+    "hp": 4,
+    "faction": "未来狂想曲",
+    "title": "时空旅人",
+    "quote": "过去或者未来，总能找到答案。",
+    "lines": [
+     {
+      "skill_id": "skill_delong_qiandao",
+      "skill_name": "前目的地",
+      "when": "造成伤害后",
+      "line_text": "造成伤害后 → 受伤后可判定，直到再次受伤前获得对应花色的病毒入侵、圣盾、驯兽老鹰或快速拔枪"
+     }
+    ],
+    "reminder": "前目的地每回合限一次，授予的技能直到你再次受伤前有效"
+   },
+   {
+    "hero_id": "s7_pirateking",
+    "name_key": "hero.s7_pirateking",
+    "art": "assets/heroes/s7_pirateking.jpg",
+    "hp": 4,
+    "faction": "海上战争",
+    "title": "海盗之王",
+    "quote": "强大如波塞西，却只引来毁灭？",
+    "lines": [
+     {
+      "skill_id": "skill_lusuozhi_dengdao",
+      "skill_name": "登岛劫掠",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：与一名其他角色拼点，没赢则选择回复1点、摸一张或获得其一张牌"
+     }
+    ],
+    "reminder": "登岛劫掠：拼点没赢才能选择回复、摸牌或获得其一张牌"
+   },
+   {
+    "hero_id": "s7_navigator",
+    "name_key": "hero.s7_navigator",
+    "art": "assets/heroes/s7_navigator.jpg",
+    "hp": 4,
+    "faction": "海上战争",
+    "title": "航海家",
+    "quote": "大海的尽头方才是这个世界的尽头",
+    "lines": [
+     {
+      "skill_id": "skill_zhangzhenhai_hangxing",
+      "skill_name": "航行技巧",
+      "when": "判定牌生效前",
+      "line_text": "判定牌生效前 → 判定牌生效前：可打出一张手牌，令判定结果改为该牌的花色与点数（每轮限一次）"
+     },
+     {
+      "skill_id": "skill_zhangzhenhai_tianhou",
+      "skill_name": "航海天候",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 出牌阶段限一次：弃一张手牌，选海洋漩涡、雷暴天气或强对流天气，每项每局限一次"
+     }
+    ],
+    "reminder": "航行技巧每轮限一次；航海天候每项每局限一次"
+   },
+   {
+    "hero_id": "s7_admiral",
+    "name_key": "hero.s7_admiral",
+    "art": "assets/heroes/s7_admiral.jpg",
+    "hp": 4,
+    "faction": "海上战争",
+    "title": "海军统帅",
+    "quote": "坚守内心真正的正义",
+    "lines": [
+     {
+      "skill_id": "skill_bodisi_zhanjian",
+      "skill_name": "海军战舰",
+      "when": "每轮开始",
+      "line_text": "每轮开始 → 每轮开始时：可弃置一张牌，对一名角色造成1点伤害"
+     },
+     {
+      "skill_id": "skill_bodisi_zhengyi",
+      "skill_name": "海军正义",
+      "when": "造成伤害后",
+      "line_text": "造成伤害后 → 锁定技：一名角色对你造成伤害后，其于此回合结束时弃置一张牌"
+     }
+    ],
+    "reminder": "海军战舰每轮开始时限一次，需弃置一张牌"
+   },
+   {
+    "hero_id": "s7_postman",
+    "name_key": "hero.s7_postman",
+    "art": "assets/heroes/s7_postman.jpg",
+    "hp": 4,
+    "faction": "海上战争",
+    "title": "海上邮差",
+    "quote": "星期三专递，送信必达",
+    "lines": [
+     {
+      "skill_id": "skill_xingqisan_songxin",
+      "skill_name": "送信",
+      "when": "造成伤害后",
+      "line_text": "造成伤害后 → 受伤后可选择赏金、情报或血偿，下回合结束前未再受伤则执行所选"
+     }
+    ],
+    "reminder": "送信在下回合结束前再次受伤会重新选择选项"
+   },
+   {
+    "hero_id": "s7_mermaid",
+    "name_key": "hero.s7_mermaid",
+    "art": "assets/heroes/s7_mermaid.jpg",
+    "hp": 4,
+    "faction": "海上战争",
+    "title": "人鱼族",
+    "quote": "仅一眼，你便陷入沉沦",
+    "lines": [
+     {
+      "skill_id": "skill_ailisi_meihuo",
+      "skill_name": "魅惑",
+      "when": "成为目标时",
+      "line_text": "成为目标时 → 开火指定你为目标时：可与其拼点，赢则此开火无效且本回合不能再使用开火"
+     },
+     {
+      "skill_id": "skill_ailisi_meisha",
+      "skill_name": "媚杀",
+      "when": "成为目标时",
+      "line_text": "成为目标时 → 锁定技：角色于回合内第二次用开火指定你为目标时，此开火无效，你对其造成1点伤害"
+     }
+    ],
+    "reminder": "媚杀只在目标本回合第二次用开火指定你为目标时触发"
+   },
+   {
+    "hero_id": "s7_lighthouse",
+    "name_key": "hero.s7_lighthouse",
+    "art": "assets/heroes/s7_lighthouse.jpg",
+    "hp": 4,
+    "faction": "海上战争",
+    "title": "守塔人",
+    "quote": "海面上泛起的莹莹的光，那是我对远方的向往",
+    "lines": [
+     {
+      "skill_id": "skill_boni_keeper_dengta",
+      "skill_name": "灯塔",
+      "when": "造成伤害后",
+      "line_text": "造成伤害后 → 锁定技：受伤后若本回合未使用过牌，你摸两张牌"
+     },
+     {
+      "skill_id": "skill_boni_keeper_zhiyin",
+      "skill_name": "指引",
+      "when": "成为目标时",
+      "line_text": "成为目标时 → 每轮限一次：其他角色成为开火目标时，可弃一张手牌令此开火对其无效"
+     }
+    ],
+    "reminder": "灯塔要求本回合未使用过牌；指引每轮限一次"
+   },
+   {
+    "hero_id": "s7_islandking",
+    "name_key": "hero.s7_islandking",
+    "art": "assets/heroes/s7_islandking.jpg",
+    "hp": 4,
+    "faction": "海上战争",
+    "title": "岛国王",
+    "quote": "和平？切，那只不过是上位者的冠冕堂皇",
+    "lines": [
+     {
+      "skill_id": "skill_boseixi_yexin",
+      "skill_name": "野心",
+      "when": "游戏开始",
+      "line_text": "游戏开始 → 游戏开始选择称霸（体力变为1并获海王、天王或冥王之一）或藏宝（多摸一张且手牌上限+1）"
+     },
+     {
+      "skill_id": "skill_boseixi_haiwang",
+      "skill_name": "海王",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 每轮限一次：令一名角色于此轮内计算与其他角色的距离+1或−1"
+     },
+     {
+      "skill_id": "skill_boseixi_tianwang",
+      "skill_name": "天王",
+      "when": "出牌阶段",
+      "line_text": "出牌阶段 → 每轮限一次：对一名角色造成1点伤害"
+     },
+     {
+      "skill_id": "skill_boseixi_mingwang",
+      "skill_name": "冥王",
+      "when": "受到伤害前",
+      "line_text": "受到伤害前 → 锁定技：受到伤害时防止之（每局限三次）"
+     },
+     {
+      "skill_id": "skill_boseixi_daozhu",
+      "skill_name": "岛主",
+      "when": "受到伤害前",
+      "line_text": "受到伤害前 → 锁定技：受到伤害时，可弃置一张牌防止此伤害（每轮限一次）"
+     }
+    ],
+    "reminder": "冥王每局限三次防止伤害；岛主每轮限一次弃牌防止伤害；称霸后体力变为1"
+   }
+  ]
+ }
+}

@@ -10,5 +10,5 @@
     "allowMixedContent": false,
     "webContentsDebuggingEnabled": false
   },
-  "orientation": "portrait"
+  "orientation": "landscape"
 }

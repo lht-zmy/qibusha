@@ -1,0 +1,31 @@
+{
+  "modes": {
+    "duel": {
+      "id": "duel",
+      "seats": 2,
+      "roles": ["duelist", "duelist"],
+      "selection": 5,
+      "lordFirst": false,
+      "firstDrawDelta": -1,
+      "maxDistance": 1
+    },
+    "identity5": {
+      "id": "identity5",
+      "seats": 5,
+      "roles": ["lord", "loyalist", "rebel", "rebel", "traitor"],
+      "selection": 3,
+      "lordFirst": true,
+      "firstDrawDelta": 0,
+      "maxDistance": 2
+    },
+    "identity8": {
+      "id": "identity8",
+      "seats": 8,
+      "roles": ["lord", "loyalist", "loyalist", "rebel", "rebel", "rebel", "rebel", "traitor"],
+      "selection": 3,
+      "lordFirst": true,
+      "firstDrawDelta": 0,
+      "maxDistance": 4
+    }
+  }
+}

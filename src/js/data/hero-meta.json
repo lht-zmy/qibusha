@@ -1,0 +1,872 @@
+{
+ "version": "1.0.0",
+ "source": "src/js/data/heroes.js + src/assets/heroes/<hero_id>.jpg + tools/v2-data.json",
+ "theme": {
+  "style": "warm_wood_parchment_bronze",
+  "surface": "parchment",
+  "frame": "warm_wood",
+  "accent": "aged_bronze",
+  "ink": "dark_ink",
+  "faction_colors": "accent_only",
+  "deprecated": "dark_bg_and_seven_gem_colors"
+ },
+ "meta": {
+  "hero_count": 42,
+  "rating_distribution": {
+   "A": 19,
+   "S": 14,
+   "B": 4,
+   "S+": 5
+  },
+  "price_tiers": {
+   "S+": 6800,
+   "S": 3200,
+   "A": 1800,
+   "B": 1800
+  },
+  "free_slot_note": "is_free_slot 全部为 false：6 席免费名额由玩家在「选贤」流程中每赛季各选 1 名，提交后写入账号存档，不预置固定英雄；提交后对应英雄 price 置 0 且不可购买。",
+  "rating_criteria": "rating 与六维 stats 均为配置表手工给定，按技能组合的过牌/爆发/回复/伤害/控制/防御覆盖度与限制条件评定，不由程序推算；S+ 为各赛季 BOSS 级，S 为上游，A 为中游，B 为中下游。"
+ },
+ "heroes": [
+  {
+   "hero_id": "s1_bartender",
+   "season": "S1",
+   "season_key": "s1",
+   "name_key": "hero.s1_bartender",
+   "hp": 3,
+   "faction": "狂野西部",
+   "rating": "A",
+   "stats": {
+    "draw": 7,
+    "burst": 4,
+    "heal": 4,
+    "damage": 4,
+    "control": 5,
+    "defense": 5
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "美酒调制三分支覆盖摸牌/使用开火/减伤，稳定但缺爆发"
+  },
+  {
+   "hero_id": "s1_cowboy",
+   "season": "S1",
+   "season_key": "s1",
+   "name_key": "hero.s1_cowboy",
+   "hp": 4,
+   "faction": "狂野西部",
+   "rating": "S",
+   "stats": {
+    "draw": 3,
+    "burst": 8,
+    "heal": 0,
+    "damage": 8,
+    "control": 6,
+    "defense": 4
+   },
+   "price": 3200,
+   "is_free_slot": false,
+   "rating_basis": "快速拔枪压距离与手牌上限，决斗高伤害但需弃牌"
+  },
+  {
+   "hero_id": "s1_dancer",
+   "season": "S1",
+   "season_key": "s1",
+   "name_key": "hero.s1_dancer",
+   "hp": 3,
+   "faction": "狂野西部",
+   "rating": "A",
+   "stats": {
+    "draw": 6,
+    "burst": 3,
+    "heal": 0,
+    "damage": 3,
+    "control": 7,
+    "defense": 3
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "共舞双向判定兼顾摸牌与夺牌，舞伴一次性保装备"
+  },
+  {
+   "hero_id": "s1_detective",
+   "season": "S1",
+   "season_key": "s1",
+   "name_key": "hero.s1_detective",
+   "hp": 3,
+   "faction": "狂野西部",
+   "rating": "A",
+   "stats": {
+    "draw": 6,
+    "burst": 5,
+    "heal": 0,
+    "damage": 5,
+    "control": 8,
+    "defense": 3
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "线索与真相提供信息压制、弃牌与三点选一"
+  },
+  {
+   "hero_id": "s1_goldminer",
+   "season": "S1",
+   "season_key": "s1",
+   "name_key": "hero.s1_goldminer",
+   "hp": 4,
+   "faction": "狂野西部",
+   "rating": "B",
+   "stats": {
+    "draw": 6,
+    "burst": 3,
+    "heal": 0,
+    "damage": 1,
+    "control": 5,
+    "defense": 4
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "黄金开掘与黑市交易以过牌换装备，缺乏直接输出"
+  },
+  {
+   "hero_id": "s1_mayor",
+   "season": "S1",
+   "season_key": "s1",
+   "name_key": "hero.s1_mayor",
+   "hp": 4,
+   "faction": "狂野西部",
+   "rating": "A",
+   "stats": {
+    "draw": 6,
+    "burst": 3,
+    "heal": 0,
+    "damage": 3,
+    "control": 8,
+    "defense": 5
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "城镇建设与恶意侵占双向资源调度，反抗有拼点反制"
+  },
+  {
+   "hero_id": "s1_sheriff",
+   "season": "S1",
+   "season_key": "s1",
+   "name_key": "hero.s1_sheriff",
+   "hp": 4,
+   "faction": "狂野西部",
+   "rating": "B",
+   "stats": {
+    "draw": 4,
+    "burst": 3,
+    "heal": 0,
+    "damage": 5,
+    "control": 6,
+    "defense": 5
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "端倪初现横置配合，请求支援一局一次，整体偏慢"
+  },
+  {
+   "hero_id": "s2_adventurer",
+   "season": "S2",
+   "season_key": "s2",
+   "name_key": "hero.s2_adventurer",
+   "hp": 4,
+   "faction": "丛林秘宝",
+   "rating": "A",
+   "stats": {
+    "draw": 8,
+    "burst": 3,
+    "heal": 4,
+    "damage": 1,
+    "control": 2,
+    "defense": 3
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "伟大的冒险每三次开火循环一次摸牌或回复，续航好"
+  },
+  {
+   "hero_id": "s2_archaeologist",
+   "season": "S2",
+   "season_key": "s2",
+   "name_key": "hero.s2_archaeologist",
+   "hp": 4,
+   "faction": "丛林秘宝",
+   "rating": "A",
+   "stats": {
+    "draw": 4,
+    "burst": 5,
+    "heal": 0,
+    "damage": 6,
+    "control": 5,
+    "defense": 7
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "遗迹开掘可支援队友，遗迹探索攻防+1/−1"
+  },
+  {
+   "hero_id": "s2_builder",
+   "season": "S2",
+   "season_key": "s2",
+   "name_key": "hero.s2_builder",
+   "hp": 4,
+   "faction": "丛林秘宝",
+   "rating": "A",
+   "stats": {
+    "draw": 7,
+    "burst": 2,
+    "heal": 6,
+    "damage": 0,
+    "control": 3,
+    "defense": 6
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "开拓与建造累积木材石材，回复与摸牌兼具"
+  },
+  {
+   "hero_id": "s2_chieftain",
+   "season": "S2",
+   "season_key": "s2",
+   "name_key": "hero.s2_chieftain",
+   "hp": 4,
+   "faction": "丛林秘宝",
+   "rating": "S+",
+   "stats": {
+    "draw": 4,
+    "burst": 9,
+    "heal": 5,
+    "damage": 8,
+    "control": 5,
+    "defense": 9
+   },
+   "price": 6800,
+   "is_free_slot": false,
+   "rating_basis": "士兵叠额外目标，觉醒后装甲三选一与三次防伤，S2 上游"
+  },
+  {
+   "hero_id": "s2_savage",
+   "season": "S2",
+   "season_key": "s2",
+   "name_key": "hero.s2_savage",
+   "hp": 3,
+   "faction": "丛林秘宝",
+   "rating": "S",
+   "stats": {
+    "draw": 5,
+    "burst": 7,
+    "heal": 0,
+    "damage": 8,
+    "control": 7,
+    "defense": 3
+   },
+   "price": 3200,
+   "is_free_slot": false,
+   "rating_basis": "驯兽三选项覆盖看牌/毒伤/践踏，觉醒兽威双闪避压制"
+  },
+  {
+   "hero_id": "s2_savageking",
+   "season": "S2",
+   "season_key": "s2",
+   "name_key": "hero.s2_savageking",
+   "hp": 3,
+   "faction": "丛林秘宝",
+   "rating": "S",
+   "stats": {
+    "draw": 3,
+    "burst": 8,
+    "heal": 2,
+    "damage": 8,
+    "control": 3,
+    "defense": 9
+   },
+   "price": 3200,
+   "is_free_slot": false,
+   "rating_basis": "藤蔓叠距离、丛林之心加伤且濒死回1并防伤，极难击杀"
+  },
+  {
+   "hero_id": "s2_shaman",
+   "season": "S2",
+   "season_key": "s2",
+   "name_key": "hero.s2_shaman",
+   "hp": 3,
+   "faction": "丛林秘宝",
+   "rating": "A",
+   "stats": {
+    "draw": 3,
+    "burst": 4,
+    "heal": 7,
+    "damage": 4,
+    "control": 9,
+    "defense": 4
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "养蛊与蛰咬四花色强控，蛊药每回合稳定回复"
+  },
+  {
+   "hero_id": "s3_archmage",
+   "season": "S3",
+   "season_key": "s3",
+   "name_key": "hero.s3_archmage",
+   "hp": 4,
+   "faction": "宗教与魔法",
+   "rating": "S",
+   "stats": {
+    "draw": 6,
+    "burst": 9,
+    "heal": 0,
+    "damage": 9,
+    "control": 4,
+    "defense": 3
+   },
+   "price": 3200,
+   "is_free_slot": false,
+   "rating_basis": "吟唱四档奥术魔法，爆发与范围伤害兼备但脆弱"
+  },
+  {
+   "hero_id": "s3_bishop",
+   "season": "S3",
+   "season_key": "s3",
+   "name_key": "hero.s3_bishop",
+   "hp": 4,
+   "faction": "宗教与魔法",
+   "rating": "A",
+   "stats": {
+    "draw": 2,
+    "burst": 5,
+    "heal": 6,
+    "damage": 7,
+    "control": 4,
+    "defense": 6
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "信仰虹吸转移回复，神罚对回复目标加伤"
+  },
+  {
+   "hero_id": "s3_diviner",
+   "season": "S3",
+   "season_key": "s3",
+   "name_key": "hero.s3_diviner",
+   "hp": 4,
+   "faction": "宗教与魔法",
+   "rating": "S",
+   "stats": {
+    "draw": 7,
+    "burst": 3,
+    "heal": 0,
+    "damage": 9,
+    "control": 10,
+    "defense": 4
+   },
+   "price": 3200,
+   "is_free_slot": false,
+   "rating_basis": "人卜/地卜双改写判定，天卜限定技直接致濒死"
+  },
+  {
+   "hero_id": "s3_elementalist",
+   "season": "S3",
+   "season_key": "s3",
+   "name_key": "hero.s3_elementalist",
+   "hp": 4,
+   "faction": "宗教与魔法",
+   "rating": "S+",
+   "stats": {
+    "draw": 8,
+    "burst": 9,
+    "heal": 6,
+    "damage": 7,
+    "control": 8,
+    "defense": 4
+   },
+   "price": 6800,
+   "is_free_slot": false,
+   "rating_basis": "五行元素改写五类锦囊，金木水火土全面增强，S3 BOSS 级"
+  },
+  {
+   "hero_id": "s3_monk",
+   "season": "S3",
+   "season_key": "s3",
+   "name_key": "hero.s3_monk",
+   "hp": 3,
+   "faction": "宗教与魔法",
+   "rating": "S",
+   "stats": {
+    "draw": 5,
+    "burst": 3,
+    "heal": 7,
+    "damage": 2,
+    "control": 8,
+    "defense": 10
+   },
+   "price": 3200,
+   "is_free_slot": false,
+   "rating_basis": "禅坐阶段免疫伤害，悟道四道心三阶段永久增益"
+  },
+  {
+   "hero_id": "s3_paladin",
+   "season": "S3",
+   "season_key": "s3",
+   "name_key": "hero.s3_paladin",
+   "hp": 4,
+   "faction": "宗教与魔法",
+   "rating": "S",
+   "stats": {
+    "draw": 2,
+    "burst": 6,
+    "heal": 4,
+    "damage": 6,
+    "control": 4,
+    "defense": 10
+   },
+   "price": 3200,
+   "is_free_slot": false,
+   "rating_basis": "圣盾三重免疫，复活十字配圣佑濒死翻盘"
+  },
+  {
+   "hero_id": "s3_priest",
+   "season": "S3",
+   "season_key": "s3",
+   "name_key": "hero.s3_priest",
+   "hp": 4,
+   "faction": "宗教与魔法",
+   "rating": "S",
+   "stats": {
+    "draw": 2,
+    "burst": 9,
+    "heal": 8,
+    "damage": 9,
+    "control": 3,
+    "defense": 4
+   },
+   "price": 3200,
+   "is_free_slot": false,
+   "rating_basis": "圣光积圣辉，堕光转魔焰炽焰，回复与双段爆发兼具"
+  },
+  {
+   "hero_id": "s5_boxer",
+   "season": "S5",
+   "season_key": "s5",
+   "name_key": "hero.s5_boxer",
+   "hp": 4,
+   "faction": "终极逆转",
+   "rating": "S",
+   "stats": {
+    "draw": 4,
+    "burst": 9,
+    "heal": 0,
+    "damage": 8,
+    "control": 3,
+    "defense": 7
+   },
+   "price": 3200,
+   "is_free_slot": false,
+   "rating_basis": "正义形态无限开火，黑暗假拳防伤摸二并切回"
+  },
+  {
+   "hero_id": "s5_conjurer",
+   "season": "S5",
+   "season_key": "s5",
+   "name_key": "hero.s5_conjurer",
+   "hp": 4,
+   "faction": "终极逆转",
+   "rating": "S",
+   "stats": {
+    "draw": 8,
+    "burst": 10,
+    "heal": 6,
+    "damage": 9,
+    "control": 3,
+    "defense": 4
+   },
+   "price": 3200,
+   "is_free_slot": false,
+   "rating_basis": "戏法过牌、牌杀无次数无距离且A与JQK强化、王牌高回复"
+  },
+  {
+   "hero_id": "s5_designer",
+   "season": "S5",
+   "season_key": "s5",
+   "name_key": "hero.s5_designer",
+   "hp": 3,
+   "faction": "终极逆转",
+   "rating": "S+",
+   "stats": {
+    "draw": 6,
+    "burst": 7,
+    "heal": 0,
+    "damage": 9,
+    "control": 10,
+    "defense": 6
+   },
+   "price": 6800,
+   "is_free_slot": false,
+   "rating_basis": "空间开发改写全场规则、BOSS设计十血伪目标、结局设定交换体力，S5 BOSS 级"
+  },
+  {
+   "hero_id": "s5_detective",
+   "season": "S5",
+   "season_key": "s5",
+   "name_key": "hero.s5_detective",
+   "hp": 4,
+   "faction": "终极逆转",
+   "rating": "A",
+   "stats": {
+    "draw": 5,
+    "burst": 2,
+    "heal": 0,
+    "damage": 2,
+    "control": 8,
+    "defense": 8
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "探查真凶与真相以线索驱动手牌信息与防伤，输出偏低"
+  },
+  {
+   "hero_id": "s5_gambler",
+   "season": "S5",
+   "season_key": "s5",
+   "name_key": "hero.s5_gambler",
+   "hp": 4,
+   "faction": "终极逆转",
+   "rating": "A",
+   "stats": {
+    "draw": 9,
+    "burst": 3,
+    "heal": 0,
+    "damage": 2,
+    "control": 6,
+    "defense": 4
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "赌运高过牌但黑色自损体力，反悔保判定，对赌拼点"
+  },
+  {
+   "hero_id": "s5_hacker",
+   "season": "S5",
+   "season_key": "s5",
+   "name_key": "hero.s5_hacker",
+   "hp": 4,
+   "faction": "终极逆转",
+   "rating": "A",
+   "stats": {
+    "draw": 6,
+    "burst": 7,
+    "heal": 4,
+    "damage": 6,
+    "control": 8,
+    "defense": 4
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "渗透累积代码，破译按组合给伤害/回复/封技能"
+  },
+  {
+   "hero_id": "s5_prodigy",
+   "season": "S5",
+   "season_key": "s5",
+   "name_key": "hero.s5_prodigy",
+   "hp": 4,
+   "faction": "终极逆转",
+   "rating": "A",
+   "stats": {
+    "draw": 2,
+    "burst": 9,
+    "heal": 0,
+    "damage": 8,
+    "control": 6,
+    "defense": 4
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "纨绔的天才随失血提升次数与距离，病毒入侵封开火"
+  },
+  {
+   "hero_id": "s6_astronaut",
+   "season": "S6",
+   "season_key": "s6",
+   "name_key": "hero.s6_astronaut",
+   "hp": 4,
+   "faction": "未来狂想曲",
+   "rating": "A",
+   "stats": {
+    "draw": 3,
+    "burst": 3,
+    "heal": 0,
+    "damage": 3,
+    "control": 9,
+    "defense": 5
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "星际改造判定三种全场环境，控制强但自身输出低"
+  },
+  {
+   "hero_id": "s6_hypnotist",
+   "season": "S6",
+   "season_key": "s6",
+   "name_key": "hero.s6_hypnotist",
+   "hp": 4,
+   "faction": "未来狂想曲",
+   "rating": "S",
+   "stats": {
+    "draw": 4,
+    "burst": 5,
+    "heal": 0,
+    "damage": 5,
+    "control": 10,
+    "defense": 4
+   },
+   "price": 3200,
+   "is_free_slot": false,
+   "rating_basis": "梦境植入双向条件结算，终极梦魇三回合劫持开火目标"
+  },
+  {
+   "hero_id": "s6_logician",
+   "season": "S6",
+   "season_key": "s6",
+   "name_key": "hero.s6_logician",
+   "hp": 4,
+   "faction": "未来狂想曲",
+   "rating": "S+",
+   "stats": {
+    "draw": 6,
+    "burst": 9,
+    "heal": 3,
+    "damage": 8,
+    "control": 10,
+    "defense": 7
+   },
+   "price": 6800,
+   "is_free_slot": false,
+   "rating_basis": "七项悖论各每局一次覆盖时机/伤害/距离/手牌，全发后自毁，S6 BOSS 级"
+  },
+  {
+   "hero_id": "s6_mechanic",
+   "season": "S6",
+   "season_key": "s6",
+   "name_key": "hero.s6_mechanic",
+   "hp": 5,
+   "faction": "未来狂想曲",
+   "rating": "S",
+   "stats": {
+    "draw": 4,
+    "burst": 1,
+    "heal": 0,
+    "damage": 1,
+    "control": 10,
+    "defense": 7
+   },
+   "price": 3200,
+   "is_free_slot": false,
+   "rating_basis": "五体力与小发明翻开装置无效化任意用牌，全场控制极强"
+  },
+  {
+   "hero_id": "s6_quantum",
+   "season": "S6",
+   "season_key": "s6",
+   "name_key": "hero.s6_quantum",
+   "hp": 4,
+   "faction": "未来狂想曲",
+   "rating": "A",
+   "stats": {
+    "draw": 4,
+    "burst": 1,
+    "heal": 0,
+    "damage": 0,
+    "control": 5,
+    "defense": 10
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "量子坍缩红判防伤，量子纠缠受伤互摸，偏防守辅助"
+  },
+  {
+   "hero_id": "s6_scientist",
+   "season": "S6",
+   "season_key": "s6",
+   "name_key": "hero.s6_scientist",
+   "hp": 4,
+   "faction": "未来狂想曲",
+   "rating": "A",
+   "stats": {
+    "draw": 2,
+    "burst": 4,
+    "heal": 0,
+    "damage": 4,
+    "control": 9,
+    "defense": 5
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "重力研究距离与易伤二选一，场景改造限定洗身份"
+  },
+  {
+   "hero_id": "s6_traveler",
+   "season": "S6",
+   "season_key": "s6",
+   "name_key": "hero.s6_traveler",
+   "hp": 4,
+   "faction": "未来狂想曲",
+   "rating": "A",
+   "stats": {
+    "draw": 5,
+    "burst": 6,
+    "heal": 0,
+    "damage": 6,
+    "control": 7,
+    "defense": 7
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "前目的地按判定花色轮换四项强技能，稳定性受判定限制"
+  },
+  {
+   "hero_id": "s7_pirateking",
+   "season": "S7",
+   "season_key": "s7",
+   "name_key": "hero.s7_pirateking",
+   "hp": 4,
+   "faction": "海上战争",
+   "rating": "B",
+   "stats": {
+    "draw": 4,
+    "burst": 2,
+    "heal": 4,
+    "damage": 1,
+    "control": 5,
+    "defense": 4
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "登岛劫掠需拼点落败才得收益，整体节奏偏慢"
+  },
+  {
+   "hero_id": "s7_navigator",
+   "season": "S7",
+   "season_key": "s7",
+   "name_key": "hero.s7_navigator",
+   "hp": 4,
+   "faction": "海上战争",
+   "rating": "S",
+   "stats": {
+    "draw": 6,
+    "burst": 6,
+    "heal": 0,
+    "damage": 6,
+    "control": 9,
+    "defense": 4
+   },
+   "price": 3200,
+   "is_free_slot": false,
+   "rating_basis": "航行技巧每轮改判定，航海天候三项每局一次性强控与范围伤害"
+  },
+  {
+   "hero_id": "s7_admiral",
+   "season": "S7",
+   "season_key": "s7",
+   "name_key": "hero.s7_admiral",
+   "hp": 4,
+   "faction": "海上战争",
+   "rating": "B",
+   "stats": {
+    "draw": 2,
+    "burst": 3,
+    "heal": 0,
+    "damage": 6,
+    "control": 5,
+    "defense": 5
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "海军战舰每轮稳定一点伤害，海军正义反制伤害来源"
+  },
+  {
+   "hero_id": "s7_postman",
+   "season": "S7",
+   "season_key": "s7",
+   "name_key": "hero.s7_postman",
+   "hp": 4,
+   "faction": "海上战争",
+   "rating": "A",
+   "stats": {
+    "draw": 5,
+    "burst": 4,
+    "heal": 4,
+    "damage": 4,
+    "control": 5,
+    "defense": 5
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "送信延迟结算三选一，兼顾过牌、夺牌、回复与伤害"
+  },
+  {
+   "hero_id": "s7_mermaid",
+   "season": "S7",
+   "season_key": "s7",
+   "name_key": "hero.s7_mermaid",
+   "hp": 4,
+   "faction": "海上战争",
+   "rating": "S",
+   "stats": {
+    "draw": 2,
+    "burst": 3,
+    "heal": 0,
+    "damage": 4,
+    "control": 8,
+    "defense": 9
+   },
+   "price": 3200,
+   "is_free_slot": false,
+   "rating_basis": "魅惑拼点废开火，媚杀第二次开火无效并反伤，防御与控制突出"
+  },
+  {
+   "hero_id": "s7_lighthouse",
+   "season": "S7",
+   "season_key": "s7",
+   "name_key": "hero.s7_lighthouse",
+   "hp": 4,
+   "faction": "海上战争",
+   "rating": "A",
+   "stats": {
+    "draw": 5,
+    "burst": 1,
+    "heal": 0,
+    "damage": 0,
+    "control": 7,
+    "defense": 8
+   },
+   "price": 1800,
+   "is_free_slot": false,
+   "rating_basis": "灯塔受伤摸二，指引每轮弃牌无效化开火，偏辅助防守"
+  },
+  {
+   "hero_id": "s7_islandking",
+   "season": "S7",
+   "season_key": "s7",
+   "name_key": "hero.s7_islandking",
+   "hp": 4,
+   "faction": "海上战争",
+   "rating": "S+",
+   "stats": {
+    "draw": 4,
+    "burst": 6,
+    "heal": 0,
+    "damage": 6,
+    "control": 8,
+    "defense": 10
+   },
+   "price": 6800,
+   "is_free_slot": false,
+   "rating_basis": "野心称霸后三王任选，冥王每局三次与岛主每轮一次防伤，S7 BOSS 级"
+  }
+ ]
+}

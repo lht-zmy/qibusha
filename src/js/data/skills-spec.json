@@ -1,0 +1,2189 @@
+{
+  "skills": [
+    {
+      "hero_index": 1,
+      "hero_name": "班吉",
+      "skill_name": "美酒调制",
+      "skill_id": "skill_banji_meijiu",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==prepare",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_CHOICE:TARGET",
+        "EFF_BRANCH:BLOOD_MARY:hand(tgt)<hp(tgt)",
+        "EFF_DRAW:2:TGT",
+        "EFF_FORCE_USE:strike:TGT:SELF_IF_NO_TARGET",
+        "EFF_BRANCH:MARGARITA:hand(tgt)==hp(tgt)",
+        "EFF_DRAW:1:TGT",
+        "EFF_WHEN:drawn.suit==heart:EFF_USE_AS:heal:1:TGT",
+        "EFF_DRAW:1:TGT",
+        "EFF_BRANCH:LONG_ISLAND:hand(tgt)>hp(tgt)",
+        "EFF_ADD_MARKER:TGT:DRUNK:1:UNTIL_NEXT_TURN_START",
+        "EFF_REGISTER_HOOK:DRUNK_DMG_RED:BEFORE_DAMAGE=>EFF_DAMAGE_MOD:-1:INCOMING",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [
+        "strike",
+        "heal"
+      ],
+      "notes": "Three-way branch by target hand_count vs hp. Downgrade: forced strike auto-targets SELF when no legal target; damage -1 via DRUNK requires discarding 1 hand card per source text and is gated by marker expiry; heart-as-heal is optional in source."
+    },
+    {
+      "hero_index": 2,
+      "hero_name": "杰伦",
+      "skill_name": "快速拔枪",
+      "skill_id": "skill_jielun_kuaisu",
+      "trigger": "BEFORE_USE_CARD",
+      "type": "normal",
+      "condition": "turn_owner==self && phase==play && card.sub_type==strike",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_SET_FLAG:SELF:SELF_DIST_MINUS_1:THIS_TURN",
+        "EFF_FORCE_PLAY:dodge:2:TGT",
+        "EFF_REGISTER_HOOK:QUICK_DRAW_HAND_LIMIT:AFTER_DAMAGE=>EFF_WHEN:distance(self,tgt)>1:EFF_DISCARD:1:SELF:HAND",
+        "EFF_REGISTER_HOOK:QUICK_DRAW_HAND_LIMIT2:AFTER_DAMAGE=>EFF_HAND_LIMIT_MOD:-1:tgt:THIS_TURN"
+      ],
+      "card_refs": [
+        "strike",
+        "dodge"
+      ],
+      "notes": "Multi-trigger composite. LIMIT_NONE is explicit: source has no per-turn cap; gated by strike count and optional hand discard. extra_triggers carries TURN_START (passive distance -1) and AFTER_DAMAGE (hand limit -1).",
+      "extra_triggers": [
+        "TURN_START",
+        "AFTER_DAMAGE"
+      ]
+    },
+    {
+      "hero_index": 2,
+      "hero_name": "杰伦",
+      "skill_name": "决斗",
+      "skill_id": "skill_jielun_juedou",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "discard_hand:1",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_USE_AS:duel:1:TGT",
+        "EFF_CHOICE:RESPOND|DECLINE",
+        "EFF_BRANCH:RESPOND:choice==respond",
+        "EFF_FORCE_PLAY:strike:2:TGT",
+        "EFF_WHEN:played_strike<2:EFF_DAMAGE:1:normal:TGT",
+        "EFF_BRANCH:DECLINE:choice==decline",
+        "EFF_DAMAGE:1:normal:TGT",
+        "EFF_DISCARD:1:TGT:HAND",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [
+        "duel",
+        "strike"
+      ],
+      "notes": "Virtual duel (not a real duel card, so pendant negation is not applicable). \"1 point HP damage\" interpreted as 1 normal damage event."
+    },
+    {
+      "hero_index": 3,
+      "hero_name": "格瑞丝",
+      "skill_name": "共舞",
+      "skill_id": "skill_geruisi_gongwu",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==prepare",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_JUDGE:1:SELF",
+        "EFF_JUDGE:1:TGT",
+        "EFF_BRANCH:SYNC:judge.suits_equal",
+        "EFF_CHOICE:DRAW2|EACH_DRAW1",
+        "EFF_BRANCH:DRAW2:choice==draw2",
+        "EFF_DRAW:2:SELF",
+        "EFF_BRANCH:EACH_DRAW1:choice==each_draw1",
+        "EFF_DRAW:1:SELF",
+        "EFF_DRAW:1:TGT",
+        "EFF_BRANCH:ASYNC:judge.suits_differ",
+        "EFF_CHOICE:TAKE_HAND|DISCARD_LOSE_HP",
+        "EFF_BRANCH:TAKE_HAND:choice==take_hand",
+        "EFF_TAKE_CARD:1:SELF:TGT:HAND",
+        "EFF_BRANCH:DISCARD_LOSE_HP:choice==discard_lose_hp",
+        "EFF_DISCARD:1:SELF:HAND",
+        "EFF_LOSE_HP:1:TGT",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "Two sequential judgments must be stored before suit comparison; both judge results are visible before branch choice."
+    },
+    {
+      "hero_index": 3,
+      "hero_name": "格瑞丝",
+      "skill_name": "舞伴",
+      "skill_id": "skill_geruisi_wuban",
+      "trigger": "TURN_START",
+      "type": "normal",
+      "condition": "turn_owner==self",
+      "cost": "none",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_CHOICE:TARGET",
+        "EFF_SET_FLAG:SELF:PARTNER:PER_GAME:TGT",
+        "EFF_REGISTER_HOOK:PARTNER_DEATH:ON_DEATH=>EFF_TAKE_CARD:ALL:SELF:PARTNER:EQUIP",
+        "EFF_REGISTER_HOOK:SELF_DEATH:ON_DEATH=>EFF_GIVE_CARD:ALL:SELF:PARTNER:EQUIP"
+      ],
+      "card_refs": [],
+      "notes": "Partnership link persists in save; equipment transfer on death fires for either side (self death trigger runs before removal)."
+    },
+    {
+      "hero_index": 4,
+      "hero_name": "西里斯",
+      "skill_name": "线索",
+      "skill_id": "skill_xilisi_xiansuo",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_VIEW_HAND:TGT",
+        "EFF_CHOICE:PLACE_CLUE|TAKE_AND_PLACE",
+        "EFF_BRANCH:PLACE_CLUE:choice==place_clue",
+        "EFF_PLACE_CARD:HAND:HERO:SELF:CLUE",
+        "EFF_BRANCH:TAKE_AND_PLACE:choice==take_and_place",
+        "EFF_TAKE_CARD:1:SELF:TGT:HAND",
+        "EFF_DISCARD:1:SELF:HAND",
+        "EFF_PLACE_CARD:HAND:HERO:SELF:CLUE",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "CLUE is a card-type marker on hero (card_id stored in marker value). Hidden hand view must not leak to other clients."
+    },
+    {
+      "hero_index": 4,
+      "hero_name": "西里斯",
+      "skill_name": "真相",
+      "skill_id": "skill_xilisi_zhenxiang",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play && marker(self,CLUE)==2",
+      "cost": "remove_marker:CLUE:2",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_CHOICE:DISCARD2|DAMAGE1|DRAW3",
+        "EFF_BRANCH:DISCARD2:choice==discard2",
+        "EFF_DISCARD:2:TGT:ANY",
+        "EFF_BRANCH:DAMAGE1:choice==damage1",
+        "EFF_DAMAGE:1:normal:TGT",
+        "EFF_BRANCH:DRAW3:choice==draw3",
+        "EFF_DRAW:3:SELF",
+        "EFF_BRANCH_END",
+        "EFF_WHEN:chosen_sequence==(discard2,damage1):EFF_VIEW_IDENTITY:TGT:OPT_SWAP"
+      ],
+      "card_refs": [],
+      "notes": "Identity view/swap is role-mode only; track ordered choice sequence on self for the bonus. Condition marker==2 already caps activations; PER_TURN added explicitly."
+    },
+    {
+      "hero_index": 5,
+      "hero_name": "哈尔",
+      "skill_name": "黄金开掘",
+      "skill_id": "skill_haer_huangjin",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_DRAW:2:SELF",
+        "EFF_SHOW_HAND:2:SELF",
+        "EFF_WHEN:shown.has_equip:EFF_CHOICE:USE_EQUIP|PASS",
+        "EFF_WHEN:choice==use_equip:EFF_USE_AS:equip:1:SELF",
+        "EFF_WHEN:shown.no_equip:EFF_CHOICE:DISCARD_DRAW|PASS",
+        "EFF_WHEN:choice==discard_draw:EFF_DISCARD:1:SELF:HAND",
+        "EFF_WHEN:choice==discard_draw:EFF_DRAW:1:SELF"
+      ],
+      "card_refs": [],
+      "notes": "Both follow-ups are optional; branching is driven by the shown pair card categories."
+    },
+    {
+      "hero_index": 5,
+      "hero_name": "哈尔",
+      "skill_name": "黑市交易",
+      "skill_id": "skill_haer_heishi",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "give_equip:1",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_GIVE_CARD:1:SELF:TGT:EQUIP",
+        "EFF_CHOICE:GIVE_2_HAND|GIVE_1_EQUIP",
+        "EFF_BRANCH:GIVE_2_HAND:choice==give_2_hand",
+        "EFF_GIVE_CARD:2:TGT:SELF:HAND",
+        "EFF_BRANCH:GIVE_1_EQUIP:choice==give_1_equip",
+        "EFF_GIVE_CARD:1:TGT:SELF:EQUIP",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "Target chooses the return option; validate target has enough cards of the chosen zone before presenting option."
+    },
+    {
+      "hero_index": 6,
+      "hero_name": "格伦",
+      "skill_name": "城镇建设",
+      "skill_id": "skill_gelun_chengzhen",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_DRAW:2:TGT",
+        "EFF_WHEN:tgt!=self:EFF_CHOICE:TAKE_HAND|PASS",
+        "EFF_WHEN:choice==take_hand:EFF_TAKE_CARD:1:SELF:TGT:HAND"
+      ],
+      "card_refs": [],
+      "notes": "Take-hand follow-up is optional and only when target is another player."
+    },
+    {
+      "hero_index": 6,
+      "hero_name": "格伦",
+      "skill_name": "恶意侵占",
+      "skill_id": "skill_gelun_eyiqinzhan",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "discard_hand:2",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_TAKE_CARD:1:SELF:TGT:EQUIP",
+        "EFF_SHOW_HAND:ALL:SELF",
+        "EFF_WHEN:hand(self)>hp(self):EFF_DISCARD:1:ALL:HAND"
+      ],
+      "card_refs": [],
+      "notes": "Group discard fires only if self hand size exceeds current HP after revealing."
+    },
+    {
+      "hero_index": 6,
+      "hero_name": "格伦",
+      "skill_name": "反抗",
+      "skill_id": "skill_gelun_fankang",
+      "trigger": "ON_CARD_LOST",
+      "type": "normal",
+      "condition": "loss.source_skill in (skill_gelun_chengzhen,skill_gelun_eyiqinzhan)",
+      "cost": "opt:pile_duel:1",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_CHOICE:CONTEST|PASS",
+        "EFF_PILE_DUEL:LOSER:SELF",
+        "EFF_WHEN:pile_duel.loser_wins:EFF_CHOICE:DAMAGE1|BAN_SKILLS|DISCARD2",
+        "EFF_WHEN:chosen==damage1:EFF_DAMAGE:1:normal:SELF",
+        "EFF_WHEN:chosen==ban_skills:EFF_LOCK_SKILL:SELF:skill_gelun_chengzhen|skill_gelun_eyiqinzhan:THIS_TURN",
+        "EFF_WHEN:chosen==discard2:EFF_DISCARD:2:SELF:ANY"
+      ],
+      "card_refs": [],
+      "notes": "Reaction is scoped to one loss event (LIMIT_NONE: no extra per-turn cap in source). Equal pips counts as loser not winning per prompt 5.5-1.",
+      "extra_triggers": [
+        "BEFORE_PLAY_CARD"
+      ]
+    },
+    {
+      "hero_index": 7,
+      "hero_name": "克洛格",
+      "skill_name": "端倪初现",
+      "skill_id": "skill_keluoge_duanni",
+      "trigger": "AFTER_DAMAGE",
+      "type": "normal",
+      "condition": "dmg.src==self && dmg.value>=1",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_CHAIN:dmg.target"
+      ],
+      "card_refs": [],
+      "notes": "Source says \"deal 1 damage\"; implemented as dmg.value>=1 (any single damage instance of at least 1)."
+    },
+    {
+      "hero_index": 7,
+      "hero_name": "克洛格",
+      "skill_name": "请求支援",
+      "skill_id": "skill_keluoge_qingqiu",
+      "trigger": "ON_HP_CHANGE",
+      "type": "normal",
+      "condition": "cum_hp_lost(self)>=2",
+      "cost": "none",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_DRAW:2:SELF"
+      ],
+      "card_refs": [],
+      "notes": "Cumulative HP-loss counter persists across turns until threshold reached once."
+    },
+    {
+      "hero_index": 7,
+      "hero_name": "克洛格",
+      "skill_name": "最终正义",
+      "skill_id": "skill_keluoge_zhengyi",
+      "trigger": "ON_DYING",
+      "type": "normal",
+      "condition": "dmg.src!=nil",
+      "cost": "discard_all_hand",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_LOSE_HP:1:SRC"
+      ],
+      "card_refs": [],
+      "notes": "No explicit per-game cap in source; cost of discarding entire hand is the natural limiter."
+    },
+    {
+      "hero_index": 8,
+      "hero_name": "杰斯",
+      "skill_name": "伟大的冒险",
+      "skill_id": "skill_jiesi_weida",
+      "trigger": "GAME_START",
+      "type": "normal",
+      "condition": "always",
+      "cost": "none",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_REVEAL_TOP:1:HERO:SELF:ADVENTURE",
+        "EFF_ADD_MARKER:SELF:JOURNEY:3",
+        "EFF_REGISTER_HOOK:ADV_STRIKE_WATCH:AFTER_USE_CARD=>EFF_WHEN:card.sub_type==strike && turn_owner==actor:EFF_REMOVE_MARKER:SELF:JOURNEY:1",
+        "EFF_BRANCH:ADV_HEART:journey_zero && adventure.suit==heart",
+        "EFF_DRAW:3:SELF",
+        "EFF_BRANCH:ADV_DIAMOND:journey_zero && adventure.suit==diamond",
+        "EFF_DRAW:2:SELF",
+        "EFF_BRANCH:ADV_BLACK:journey_zero && adventure.suit in (spade,club)",
+        "EFF_HEAL:1:SELF",
+        "EFF_BRANCH_END",
+        "EFF_REVEAL_TOP:1:HERO:SELF:ADVENTURE",
+        "EFF_ADD_MARKER:SELF:JOURNEY:3"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Cycle repeats indefinitely; journey_zero is a synthesized zero-crossing event from the JOURNEY counter. Initial setup is PER_GAME, cycle hooks are unbounded."
+    },
+    {
+      "hero_index": 9,
+      "hero_name": "雷洛",
+      "skill_name": "遗迹开掘",
+      "skill_id": "skill_leiluo_yiji",
+      "trigger": "GAME_START",
+      "type": "normal",
+      "condition": "always",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_ADD_MARKER:SELF:RELIC:2",
+        "EFF_REGISTER_HOOK:RELIC_GIVE:PHASE_START=>EFF_TRANSFER_MARKER:SELF:TGT:RELIC:1",
+        "EFF_REGISTER_HOOK:RELIC_GIVE_DRAW:PHASE_START=>EFF_DRAW:1:SELF"
+      ],
+      "card_refs": [],
+      "notes": "Dual trigger: the 2 initial RELIC markers fire once at GAME_START; the give+draw hook is PER_TURN in own play phase. Two distinct counters required.",
+      "extra_triggers": [
+        "PHASE_START"
+      ]
+    },
+    {
+      "hero_index": 9,
+      "hero_name": "雷洛",
+      "skill_name": "遗迹探索",
+      "skill_id": "skill_leiluo_tansuo",
+      "trigger": "TARGET_CONFIRMED",
+      "type": "locked",
+      "condition": "always",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_WHEN:card.sub_type==strike && marker(tgt,RELIC)>0:EFF_DAMAGE_MOD:1:OUTGOING_STRIKE",
+        "EFF_REGISTER_HOOK:RELIC_DEF:BEFORE_DAMAGE=>EFF_WHEN:marker(self,RELIC)>0:EFF_DAMAGE_MOD:-1:INCOMING"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Dual trigger: TARGET_CONFIRMED for outgoing +1, BEFORE_DAMAGE for incoming -1. Both are passive marker checks, LIMIT_NONE explicit.",
+      "extra_triggers": [
+        "BEFORE_DAMAGE"
+      ]
+    },
+    {
+      "hero_index": 10,
+      "hero_name": "斐乐",
+      "skill_name": "开拓",
+      "skill_id": "skill_feile_kaituo",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_DRAW:1:SELF",
+        "EFF_CHOICE:WOOD|STONE",
+        "EFF_BRANCH:WOOD:choice==wood",
+        "EFF_PLACE_CARD:HAND:HERO:SELF:WOOD",
+        "EFF_BRANCH:STONE:choice==stone",
+        "EFF_PLACE_CARD:HAND:HERO:SELF:STONE",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "WOOD/STONE are card-type markers on hero storing the placed card_id."
+    },
+    {
+      "hero_index": 10,
+      "hero_name": "斐乐",
+      "skill_name": "建造",
+      "skill_id": "skill_feile_jianzao",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "remove_marker:WOOD_OR_STONE:ANY",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_CHOICE:HEAL_WOOD2|DRAW_STONE2|FORT_WOOD3_STONE3",
+        "EFF_BRANCH:HEAL_WOOD2:choice==heal_wood2",
+        "EFF_REMOVE_MARKER:SELF:WOOD:2",
+        "EFF_HEAL:1:SELF",
+        "EFF_BRANCH:DRAW_STONE2:choice==draw_stone2",
+        "EFF_REMOVE_MARKER:SELF:STONE:2",
+        "EFF_DRAW:2:SELF",
+        "EFF_BRANCH:FORT_WOOD3_STONE3:choice==fort_wood3_stone3",
+        "EFF_REMOVE_MARKER:SELF:WOOD:3",
+        "EFF_REMOVE_MARKER:SELF:STONE:3",
+        "EFF_ADD_MARKER:SELF:FORT:1",
+        "EFF_REGISTER_HOOK:FORT_DRAW:TURN_START=>EFF_DRAW:1:SELF",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "FORT is a persistent flag/marker; its TURN_START draw hook is checked while FORT exists."
+    },
+    {
+      "hero_index": 11,
+      "hero_name": "克劳德",
+      "skill_name": "军队开路",
+      "skill_id": "skill_keliaode_jundui",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "discard_hand:1",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_ADD_MARKER:SELF:SOLDIER:1:MAX_3",
+        "EFF_REGISTER_HOOK:SOLDIER_EXTRA_TARGET:TARGET_CONFIRMED=>EFF_WHEN:card.sub_type==strike:EFF_REMOVE_MARKER:SELF:SOLDIER:1",
+        "EFF_REGISTER_HOOK:SOLDIER_EXTRA_TARGET2:TARGET_CONFIRMED=>EFF_WHEN:card.sub_type==strike:EFF_EXTRA_TARGET:1"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Marker gain is PER_TURN; extra-target consume hook is gated by SOLDIER count (no per-turn cap).",
+      "extra_triggers": [
+        "TARGET_CONFIRMED"
+      ]
+    },
+    {
+      "hero_index": 11,
+      "hero_name": "克劳德",
+      "skill_name": "伐木者",
+      "skill_id": "skill_keliaode_famuzhe",
+      "trigger": "PHASE_START",
+      "type": "awakening",
+      "condition": "phase==prepare && marker(self,SOLDIER)==3",
+      "cost": "max_hp:-1",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_REMOVE_MARKER:SELF:SOLDIER:ALL",
+        "EFF_LOSE_SKILL:SELF:SKILL_KELIAODE_JUNDUI",
+        "EFF_GRANT_SKILL:SELF:SKILL_KELIAODE_ZHUANGJIA"
+      ],
+      "card_refs": [],
+      "notes": "Must persist awakening in save; check condition immediately on marker change per prompt 5.3."
+    },
+    {
+      "hero_index": 11,
+      "hero_name": "克劳德",
+      "skill_name": "装甲",
+      "skill_id": "skill_keliaode_zhuangjia",
+      "trigger": "TURN_START",
+      "type": "locked",
+      "condition": "marker(self,ARMOR)>0",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_ADD_MARKER:SELF:ARMOR:3",
+        "EFF_CHOICE:SCAN|ATTACK|HEAL",
+        "EFF_BRANCH:SCAN:choice==scan",
+        "EFF_VIEW_HAND:OTHER",
+        "EFF_BRANCH:ATTACK:choice==attack",
+        "EFF_DAMAGE_MOD:1:OUTGOING_STRIKE:THIS_TURN",
+        "EFF_BRANCH:HEAL:choice==heal",
+        "EFF_REGISTER_HOOK:ARMOR_HEAL:AFTER_DAMAGE=>EFF_HEAL:1:SELF",
+        "EFF_BRANCH_END",
+        "EFF_REGISTER_HOOK:ARMOR_PREVENT:BEFORE_DAMAGE=>EFF_REMOVE_MARKER:SELF:ARMOR:1",
+        "EFF_REGISTER_HOOK:ARMOR_PREVENT2:BEFORE_DAMAGE=>EFF_PREVENT_DAMAGE",
+        "EFF_WHEN:marker(self,ARMOR)==0:EFF_LOSE_SKILL:SELF:SKILL_KELIAODE_ZHUANGJIA",
+        "EFF_WHEN:marker(self,ARMOR)==0:EFF_GRANT_SKILL:SELF:SKILL_KELIAODE_JUNDUI"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Locked label but turn-start mode and damage-prevention are optional choices in source; ARMOR count is the natural limiter. Re-granting JUNDUI must not reset its PER_TURN counters.",
+      "extra_triggers": [
+        "BEFORE_DAMAGE",
+        "AFTER_DAMAGE"
+      ]
+    },
+    {
+      "hero_index": 12,
+      "hero_name": "凯凯",
+      "skill_name": "驯兽",
+      "skill_id": "skill_kaikai_xunshou",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_CHOICE:EAGLE|SNAKE|ELEPHANT",
+        "EFF_BRANCH:EAGLE:choice==eagle",
+        "EFF_VIEW_HAND:OTHER",
+        "EFF_DRAW:1:SELF",
+        "EFF_BRANCH:SNAKE:choice==snake",
+        "EFF_ADD_MARKER:TGT:SNAKE_VENOM:3",
+        "EFF_REGISTER_HOOK:SNAKE_TICK:TURN_START=>EFF_REMOVE_MARKER:SELF:SNAKE_VENOM:1",
+        "EFF_WHEN:venom_third_removed:EFF_DAMAGE:2:normal:SELF",
+        "EFF_BRANCH:ELEPHANT:choice==elephant",
+        "EFF_ADD_MARKER:TGT:TRAMPLE:1:TWO_TURNS",
+        "EFF_REGISTER_HOOK:TRAMPLE_TICK:TURN_END=>EFF_DAMAGE:1:normal:SELF",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "Each option has an additional PER_GAME counter keyed as skill_kaikai_xunshou:<OPT>:PER_GAME; parent activation is PER_TURN. Venom/Trample hooks tick on the marked player.",
+      "extra_triggers": [
+        "TURN_START",
+        "TURN_END"
+      ]
+    },
+    {
+      "hero_index": 12,
+      "hero_name": "凯凯",
+      "skill_name": "野性",
+      "skill_id": "skill_kaikai_yexing",
+      "trigger": "PHASE_START",
+      "type": "awakening",
+      "condition": "phase==prepare && used_all_options(skill_kaikai_xunshou)",
+      "cost": "none",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_GRANT_SKILL:SELF:SKILL_KAIKAI_SHOUWEI"
+      ],
+      "card_refs": [],
+      "notes": "Awakening condition checks all three PER_GAME option flags; persist in save."
+    },
+    {
+      "hero_index": 12,
+      "hero_name": "凯凯",
+      "skill_name": "兽威",
+      "skill_id": "skill_kaikai_shouwei",
+      "trigger": "BEFORE_USE_CARD",
+      "type": "locked",
+      "condition": "always",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_RANGE_MOD:1:SELF",
+        "EFF_FORCE_PLAY:dodge:2:RESPONDER"
+      ],
+      "card_refs": [
+        "strike",
+        "dodge"
+      ],
+      "notes": "Both modifiers are persistent character attributes per prompt 5.3; acquired only via awakening.",
+      "extra_triggers": [
+        "TARGET_CONFIRMED"
+      ]
+    },
+    {
+      "hero_index": 13,
+      "hero_name": "吉吉",
+      "skill_name": "野性本能",
+      "skill_id": "skill_jiji_yexingbeneng",
+      "trigger": "GAME_START",
+      "type": "locked",
+      "condition": "always",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_IMMUNE_VIEW_HAND:SELF"
+      ],
+      "card_refs": [],
+      "notes": "Static rule registered once at GAME_START; blocks all EFF_VIEW_HAND targeting self."
+    },
+    {
+      "hero_index": 13,
+      "hero_name": "吉吉",
+      "skill_name": "藤蔓",
+      "skill_id": "skill_jiji_tengman",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==prepare",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_PLACE_CARD:HAND:HERO:SELF:VINE:MAX_3",
+        "EFF_RANGE_MOD:marker_count(self,VINE):SELF",
+        "EFF_WHEN:marker(self,VINE)==3:EFF_REMOVE_MARKER:SELF:VINE:ALL",
+        "EFF_WHEN:marker(self,VINE)==3:EFF_ADD_MARKER:SELF:JUNGLE_HEART:1"
+      ],
+      "card_refs": [],
+      "notes": "Attack distance +1 per VINE card is dynamic on marker count; source says \"attack distance\" (treated as attack range bonus)."
+    },
+    {
+      "hero_index": 13,
+      "hero_name": "吉吉",
+      "skill_name": "丛林之心",
+      "skill_id": "skill_jiji_conglinzhixin",
+      "trigger": "BEFORE_DAMAGE",
+      "type": "locked",
+      "condition": "marker(self,JUNGLE_HEART)>0",
+      "cost": "opt:remove_marker:JUNGLE_HEART:1",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_DAMAGE_MOD:1:OUTGOING_STRIKE",
+        "EFF_PREVENT_DAMAGE",
+        "EFF_REGISTER_HOOK:JUNGLE_DYING:ON_DYING=>EFF_REMOVE_MARKER:SELF:JUNGLE_HEART:1",
+        "EFF_REGISTER_HOOK:JUNGLE_DYING2:ON_DYING=>EFF_HEAL_TO:1:SELF",
+        "EFF_REGISTER_HOOK:JUNGLE_DYING3:ON_DYING=>EFF_SKIP_TURN:SELF:1"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Damage prevention is optional consumption of JUNGLE_HEART; three separate effects all gated by the same marker. Skip applies to self next turn.",
+      "extra_triggers": [
+        "ON_DYING"
+      ]
+    },
+    {
+      "hero_index": 14,
+      "hero_name": "古萨",
+      "skill_name": "养蛊",
+      "skill_id": "skill_gusa_yanggu",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_PLACE_CARD:HAND:HERO:TGT:GU:MAX_1"
+      ],
+      "card_refs": [],
+      "notes": "GU is a card-type marker on target hero, max one per target; source placement is tracked to trigger skill_gusa_guyao."
+    },
+    {
+      "hero_index": 14,
+      "hero_name": "古萨",
+      "skill_name": "蛰咬",
+      "skill_id": "skill_gusa_zheyao",
+      "trigger": "AFTER_USE_CARD",
+      "type": "normal",
+      "condition": "card.sub_type==strike && turn_owner==actor && marker(actor,GU)>0",
+      "cost": "remove_marker:GU:1",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_JUDGE:1:actor",
+        "EFF_BRANCH:HEART:judge.suit==heart",
+        "EFF_BAN_USE:strike:actor:THIS_TURN",
+        "EFF_BRANCH:DIAMOND:judge.suit==diamond",
+        "EFF_BAN_USE:dodge:actor:THIS_TURN",
+        "EFF_BRANCH:SPADE:judge.suit==spade",
+        "EFF_DISCARD:1:actor:HAND",
+        "EFF_BRANCH:CLUB:judge.suit==club",
+        "EFF_LOSE_HP:1:actor",
+        "EFF_BRANCH_END",
+        "EFF_DRAW:1:SELF"
+      ],
+      "card_refs": [
+        "strike",
+        "dodge"
+      ],
+      "notes": "Gated by presence of a GU marker on the strike user; no separate per-turn cap in source."
+    },
+    {
+      "hero_index": 14,
+      "hero_name": "古萨",
+      "skill_name": "蛊药",
+      "skill_id": "skill_gusa_guyao",
+      "trigger": "TURN_START",
+      "type": "locked",
+      "condition": "own_gu_in_play",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_HEAL:1:SELF"
+      ],
+      "card_refs": [],
+      "notes": "Check for any GU marker whose placed_by==self at start of own turn."
+    },
+    {
+      "hero_index": 15,
+      "hero_name": "艾尔德里奇",
+      "skill_name": "吟唱",
+      "skill_id": "skill_aierdeliqi_yinchang",
+      "trigger": "AFTER_USE_CARD",
+      "type": "locked",
+      "condition": "turn_owner==self",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_ADD_MARKER:SELF:CHANT:1",
+        "EFF_REGISTER_HOOK:CHANT_CLEAR:TURN_END=>EFF_REMOVE_MARKER:SELF:CHANT:ALL"
+      ],
+      "card_refs": [],
+      "notes": "Must listen to AFTER_USE_CARD only (never AFTER_PLAY_CARD) per prompt 4.3."
+    },
+    {
+      "hero_index": 15,
+      "hero_name": "艾尔德里奇",
+      "skill_name": "奥术魔法",
+      "skill_id": "skill_aierdeliqi_aoshu",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play && marker(self,CHANT)>=1",
+      "cost": "remove_marker:CHANT:N",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_CHOICE:MISSILE|BLAST|TORRENT|EXPLOSION",
+        "EFF_BRANCH:MISSILE:choice==missile && marker(self,CHANT)>=1",
+        "EFF_REMOVE_MARKER:SELF:CHANT:1",
+        "EFF_DRAW:1:SELF",
+        "EFF_DAMAGE_MOD:1:NEXT_STRIKE",
+        "EFF_BRANCH:BLAST:choice==blast && marker(self,CHANT)>=2",
+        "EFF_REMOVE_MARKER:SELF:CHANT:2",
+        "EFF_EXTRA_TARGET:2:NEXT_STRIKE",
+        "EFF_BRANCH:TORRENT:choice==torrent && marker(self,CHANT)>=3",
+        "EFF_REMOVE_MARKER:SELF:CHANT:3",
+        "EFF_DAMAGE:1:normal:TGT",
+        "EFF_DELAY:1:EFF_DAMAGE:1:normal:TGT",
+        "EFF_BRANCH:EXPLOSION:choice==explosion && marker(self,CHANT)>=4",
+        "EFF_REMOVE_MARKER:SELF:CHANT:4",
+        "EFF_DAMAGE:2:normal:TGT",
+        "EFF_DAMAGE_AREA:1:normal:TGT:1:2",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Four-tier interactive branch; TORRENT deferred 1 damage resolves at target next turn start; EXPLOSION area hits up to 2 others within distance 1 of primary target."
+    },
+    {
+      "hero_index": 16,
+      "hero_name": "奥古斯都",
+      "skill_name": "信仰虹吸",
+      "skill_id": "skill_aogusidu_xinyanghongxi",
+      "trigger": "BEFORE_HP_CHANGE",
+      "type": "normal",
+      "condition": "hp_change>0 && actor!=self",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_STEAL_HEAL:SELF:ACTOR"
+      ],
+      "card_refs": [],
+      "notes": "Listens to positive HP changes on other players; prevents that heal and heals self by the same amount."
+    },
+    {
+      "hero_index": 16,
+      "hero_name": "奥古斯都",
+      "skill_name": "神罚",
+      "skill_id": "skill_aogusidu_shenfa",
+      "trigger": "TARGET_CONFIRMED",
+      "type": "locked",
+      "condition": "card.sub_type==strike && healed_this_turn(tgt)",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_DAMAGE_MOD:1:OUTGOING_STRIKE"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Passive check against target healed_this_turn flag; no per-turn cap in source."
+    },
+    {
+      "hero_index": 17,
+      "hero_name": "卡尔娜",
+      "skill_name": "人卜",
+      "skill_id": "skill_kaerna_renbu",
+      "trigger": "BEFORE_JUDGE_EFFECT",
+      "type": "normal",
+      "condition": "always",
+      "cost": "play_card_from_hand:1",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_JUDGE_MODIFY:REPLACE_WITH_PLAYED_CARD"
+      ],
+      "card_refs": [],
+      "notes": "Play a hand card (AFTER_PLAY semantics, not use) to replace the effective judge result; per prompt 5.5-2 hook must be on BEFORE_JUDGE_EFFECT."
+    },
+    {
+      "hero_index": 17,
+      "hero_name": "卡尔娜",
+      "skill_name": "地卜",
+      "skill_id": "skill_kaerna_dibu",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "lose_all_hand",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_DECK_REORDER:7:2"
+      ],
+      "card_refs": [],
+      "notes": "Losing all hand cards is a mandatory cost before looking at top 7; take 2, reorder remaining 5 onto top/bottom."
+    },
+    {
+      "hero_index": 17,
+      "hero_name": "卡尔娜",
+      "skill_name": "天卜",
+      "skill_id": "skill_kaerna_tianbu",
+      "trigger": "PHASE_START",
+      "type": "ultimate",
+      "condition": "phase==play && used(skill_kaerna_renbu) && used(skill_kaerna_dibu) && hp(self)>=3",
+      "cost": "none",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_DELAY:3:EFF_ENTER_DYING:TGT"
+      ],
+      "card_refs": [],
+      "notes": "Delayed trigger resolves at the target third turn start, not a global third turn; target still enters normal dying resolution."
+    },
+    {
+      "hero_index": 18,
+      "hero_name": "波尼",
+      "skill_name": "五行元素",
+      "skill_id": "skill_boni_elem_wuxing",
+      "trigger": "GAME_START",
+      "type": "normal",
+      "condition": "always",
+      "cost": "none",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_TAG_DECK_CARD:paradox:METAL",
+        "EFF_TAG_DECK_CARD:bloom:WOOD",
+        "EFF_TAG_DECK_CARD:chain:WATER",
+        "EFF_TAG_DECK_CARD:purify_fire:FIRE",
+        "EFF_TAG_DECK_CARD:barrage:EARTH",
+        "EFF_REGISTER_HOOK:ELEM_METAL:AFTER_USE_CARD=>EFF_WHEN:tagged(METAL):EFF_DRAW:2:SELF",
+        "EFF_REGISTER_HOOK:ELEM_WOOD:AFTER_USE_CARD=>EFF_WHEN:tagged(WOOD):EFF_HEAL_DISTRIBUTE:ALIVE_COUNT:2",
+        "EFF_REGISTER_HOOK:ELEM_WATER:AFTER_USE_CARD=>EFF_WHEN:tagged(WATER):EFF_BAN_USE:strike:CHAINED_TARGETS:NEXT_TURN",
+        "EFF_REGISTER_HOOK:ELEM_FIRE_DMG:BEFORE_DAMAGE=>EFF_WHEN:tagged(FIRE):EFF_DAMAGE_TYPE_SET:fire",
+        "EFF_REGISTER_HOOK:ELEM_FIRE_BURN:AFTER_DAMAGE=>EFF_WHEN:tagged(FIRE):EFF_ADD_MARKER:dmg.target:BURN:1",
+        "EFF_REGISTER_HOOK:ELEM_EARTH:AFTER_PLAY_CARD=>EFF_WHEN:tagged(EARTH) && played==dodge:EFF_TAKE_CARD:1:SELF:ACTOR:HAND"
+      ],
+      "card_refs": [
+        "paradox",
+        "bloom",
+        "chain",
+        "purify_fire",
+        "barrage",
+        "strike",
+        "dodge"
+      ],
+      "notes": "Heavy degradation: METAL draw 2 replaces base paradox draw 2 (total 4); WOOD needs interactive HP distribution prompt 5.5-3; WATER applies to characters chained by this chain card; FIRE tag must set damage type before damage and apply BURN (BURN tick modeled by shared TURN_START hook EFF_DAMAGE:1:fire); EARTH captures the dodge played against barrage.",
+      "extra_triggers": [
+        "BEFORE_DAMAGE",
+        "AFTER_DAMAGE",
+        "AFTER_PLAY_CARD"
+      ]
+    },
+    {
+      "hero_index": 19,
+      "hero_name": "缘真",
+      "skill_name": "禅坐",
+      "skill_id": "skill_yuanzhen_chanzuo",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play && !used_last_turn",
+      "cost": "skip_play_phase",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_SKIP_PHASE:SELF:PLAY",
+        "EFF_IMMUNE:ALL_DAMAGE:SELF:UNTIL_NEXT_TURN_START"
+      ],
+      "card_refs": [],
+      "notes": "No consecutive activation: store flag used_last_turn cleared on the following turn. Damage immunity covers all sources until next turn start."
+    },
+    {
+      "hero_index": 19,
+      "hero_name": "缘真",
+      "skill_name": "悟道",
+      "skill_id": "skill_yuanzhen_wudao",
+      "trigger": "AFTER_DAMAGE",
+      "type": "locked",
+      "condition": "dmg.src==self || dmg.target==self",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_ADD_MARKER:SELF:DAOXIN:1",
+        "EFF_WHEN:marker(self,DAOXIN)>=4:EFF_REMOVE_MARKER:SELF:DAOXIN:ALL",
+        "EFF_BRANCH:DAO_FUYUAN:dao_stage==1",
+        "EFF_DRAW:3:SELF",
+        "EFF_BRANCH:DAO_CIBEI:dao_stage==2",
+        "EFF_REGISTER_HOOK:CIBEI_TICK:TURN_END=>EFF_WHEN:!used_strike(OTHER,this_turn):EFF_HEAL:1:SELF",
+        "EFF_BRANCH:DAO_PINGDENG:dao_stage==3",
+        "EFF_SKIP_PHASE:SELF:PLAY",
+        "EFF_SET_HP:MIN_ALIVE_HP:ALL_OTHER",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "DAOXIN counter triggers a non-repeating 3-stage progression (source lists 3 items only); stage 3 sets other players HP to minimum alive HP atomically without HP-change event chains."
+    },
+    {
+      "hero_index": 20,
+      "hero_name": "亚克斯",
+      "skill_name": "圣盾",
+      "skill_id": "skill_yakesi_shengdun",
+      "trigger": "GAME_START",
+      "type": "locked",
+      "condition": "always",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_IMMUNE:DELAYED_TRICK_TARGET:SELF",
+        "EFF_IMMUNE:CHAIN:SELF",
+        "EFF_IMMUNE:FLIP:SELF"
+      ],
+      "card_refs": [],
+      "notes": "Static immunities registered at GAME_START; must be checked at BECOME_TARGET and before chain/flip writes."
+    },
+    {
+      "hero_index": 20,
+      "hero_name": "亚克斯",
+      "skill_name": "复活十字",
+      "skill_id": "skill_yakesi_fuhuoshizi",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play && equipped_count(self)>=1",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_SET_FLAG:SELF:CROSS_CARD:PER_GAME:EQUIP_CARD_ID",
+        "EFF_IMMUNE:REQUISITION_TARGET:CROSS_CARD"
+      ],
+      "card_refs": [
+        "requisition"
+      ],
+      "notes": "Designate one equipped card as CROSS (only one at a time); CROSS card cannot be targeted by requisition."
+    },
+    {
+      "hero_index": 20,
+      "hero_name": "亚克斯",
+      "skill_name": "圣佑",
+      "skill_id": "skill_yakesi_shengyou",
+      "trigger": "ON_DYING",
+      "type": "locked",
+      "condition": "cross_card_exists",
+      "cost": "remove_marker:CROSS:1",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_JUDGE:1:SELF",
+        "EFF_BRANCH:RED:judge.suit in (heart,diamond)",
+        "EFF_HEAL_TO:1:SELF",
+        "EFF_MAX_HP_MOD:-1:SELF",
+        "EFF_BRANCH:BLACK:judge.suit in (spade,club)",
+        "EFF_USE_AS:strike:ALL_OTHER",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Locked label but source says \"you may remove CROSS and judge\"; CROSS marker existence is the natural limiter. Black branch uses virtual strike against all other players (dodge and armor apply)."
+    },
+    {
+      "hero_index": 21,
+      "hero_name": "斐济",
+      "skill_name": "圣光",
+      "skill_id": "skill_feiji_shengguang",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_HEAL:1:TGT",
+        "EFF_WHEN:heal_effective:EFF_ADD_MARKER:SELF:HOLY_GLORY:1"
+      ],
+      "card_refs": [],
+      "notes": "Only grant HOLY_GLORY if HP actually increased (full HP target grants nothing)."
+    },
+    {
+      "hero_index": 21,
+      "hero_name": "斐济",
+      "skill_name": "堕光",
+      "skill_id": "skill_feiji_duoguang",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==prepare && marker(self,HOLY_GLORY)>=3",
+      "cost": "max_hp:-1",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_REMOVE_MARKER:SELF:HOLY_GLORY:ALL",
+        "EFF_GRANT_SKILL:SELF:SKILL_FEIJI_MOYAN",
+        "EFF_WHEN:removed_holy_glory>=5:EFF_GRANT_SKILL:SELF:SKILL_FEIJI_CHIYAN"
+      ],
+      "card_refs": [],
+      "notes": "Capture removed marker count before clearing to decide whether CHIYAN is also granted."
+    },
+    {
+      "hero_index": 21,
+      "hero_name": "斐济",
+      "skill_name": "魔焰",
+      "skill_id": "skill_feiji_moyan",
+      "trigger": "AFTER_DAMAGE",
+      "type": "locked",
+      "condition": "dmg.src==self && card.sub_type==strike",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_DAMAGE_MOD:1:OUTGOING_STRIKE",
+        "EFF_DAMAGE:1:normal:OTHER"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Two-part passive; damage +1 is a persistent outgoing modifier, follow-up 1 damage to another player is optional in source.",
+      "extra_triggers": [
+        "TARGET_CONFIRMED"
+      ]
+    },
+    {
+      "hero_index": 21,
+      "hero_name": "斐济",
+      "skill_name": "炽焰",
+      "skill_id": "skill_feiji_chiyan",
+      "trigger": "AFTER_DAMAGE",
+      "type": "locked",
+      "condition": "dmg.src==self",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_ADD_MARKER:dmg.target:BURN:1",
+        "EFF_REGISTER_HOOK:BURN_TICK:TURN_START=>EFF_DAMAGE:1:fire:SELF"
+      ],
+      "card_refs": [],
+      "notes": "AMBIGUITY: source does not state whether BURN is removed after the tick (unlike skill_boni_elem FIRE branch); engine should confirm before shipping."
+    },
+    {
+      "hero_index": 22,
+      "hero_name": "雷龙",
+      "skill_name": "黑暗与正义",
+      "skill_id": "skill_leilong_heiming",
+      "trigger": "GAME_START",
+      "type": "locked",
+      "condition": "always",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_TOGGLE_FORM:SELF:JUSTICE",
+        "EFF_REGISTER_HOOK:FORM_SWITCH:AFTER_DAMAGE=>EFF_TOGGLE_FORM:SELF:NEXT"
+      ],
+      "card_refs": [],
+      "notes": "Form toggles after every damage event where self deals OR receives damage; flag persists in save.",
+      "extra_triggers": [
+        "AFTER_DAMAGE"
+      ]
+    },
+    {
+      "hero_index": 22,
+      "hero_name": "雷龙",
+      "skill_name": "正义之拳",
+      "skill_id": "skill_leilong_zhengyi",
+      "trigger": "PHASE_START",
+      "type": "locked",
+      "condition": "form(self)==justice",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_IGNORE_STRIKE_LIMIT:SELF"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Active only while form==JUSTICE; strike counter still uses category=strike when form changes to DARK."
+    },
+    {
+      "hero_index": 22,
+      "hero_name": "雷龙",
+      "skill_name": "黑暗假拳",
+      "skill_id": "skill_leilong_heian",
+      "trigger": "BEFORE_DAMAGE",
+      "type": "locked",
+      "condition": "form(self)==dark && dmg.src==self && card.sub_type==strike",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_PREVENT_DAMAGE",
+        "EFF_DRAW:2:SELF",
+        "EFF_TOGGLE_FORM:SELF:JUSTICE"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Prevention returns prevent=True and must skip ON_DAMAGE per prompt 5.5-6."
+    },
+    {
+      "hero_index": 23,
+      "hero_name": "卡黄",
+      "skill_name": "戏法",
+      "skill_id": "skill_kahuang_xifa",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==draw",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_DRAW_MOD:1:SELF:DRAW"
+      ],
+      "card_refs": [],
+      "notes": "Optional extra draw during own draw phase."
+    },
+    {
+      "hero_index": 23,
+      "hero_name": "卡黄",
+      "skill_name": "牌杀",
+      "skill_id": "skill_kahuang_paisha",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "use_card_as:strike:1",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_USE_AS:strike:1:SELF",
+        "EFF_IGNORE_STRIKE_LIMIT",
+        "EFF_IGNORE_DISTANCE",
+        "EFF_BRANCH:RANK_A:used.rank==1",
+        "EFF_DAMAGE_MOD:1:NEXT_STRIKE",
+        "EFF_BRANCH:RANK_FACE:used.rank in (11,12,13)",
+        "EFF_IMMUNE:DODGE_RESPONSE:NEXT_STRIKE",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [
+        "strike",
+        "dodge"
+      ],
+      "notes": "Virtual strike must not increment the normal strike counter and ignores distance; rank branch applies to the card used as cost."
+    },
+    {
+      "hero_index": 23,
+      "hero_name": "卡黄",
+      "skill_name": "王牌",
+      "skill_id": "skill_kahuang_wangpai",
+      "trigger": "BEFORE_PLAY_CARD",
+      "type": "locked",
+      "condition": "played.rank==1",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_BRANCH:SPADE_A:played.suit==spade && played.rank==1",
+        "EFF_HEAL_FULL:SELF",
+        "EFF_BRANCH:HEART_A:played.suit==heart && played.rank==1",
+        "EFF_DRAW:5:SELF",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "Source says \"played cards\", so BEFORE_PLAY_CARD is primary and BEFORE_USE_CARD must also be hooked.",
+      "extra_triggers": [
+        "BEFORE_USE_CARD"
+      ]
+    },
+    {
+      "hero_index": 24,
+      "hero_name": "逆",
+      "skill_name": "空间开发",
+      "skill_id": "skill_ni_kongjian",
+      "trigger": "GAME_START",
+      "type": "normal",
+      "condition": "always",
+      "cost": "none",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_ADD_MARKER:SELF:SPACE:1",
+        "EFF_SET_ENV:FROST",
+        "EFF_REGISTER_HOOK:SPACE_CHANGE:TURN_START=>EFF_CHOICE:FROST|BLISS|VOID",
+        "EFF_REGISTER_HOOK:SPACE_FROST:DRAW_PHASE=>EFF_DRAW_MOD:-1:ALL:DRAW",
+        "EFF_REGISTER_HOOK:SPACE_BLISS:PLAY_PHASE=>EFF_BAN_CATEGORY:trick:ALL:THIS_PHASE",
+        "EFF_REGISTER_HOOK:SPACE_VOID:TURN_END=>EFF_DISCARD:1:ALL:HAND"
+      ],
+      "card_refs": [],
+      "notes": "Initial FROST env is GAME_START; subsequent env switch is PER_TURN at own TURN_START. Only one env active at a time; env hooks must be globally broadcast, not per-card.",
+      "extra_triggers": [
+        "TURN_START"
+      ]
+    },
+    {
+      "hero_index": 24,
+      "hero_name": "逆",
+      "skill_name": "BOSS设计",
+      "skill_id": "skill_ni_boss",
+      "trigger": "GAME_START",
+      "type": "locked",
+      "condition": "always",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_REVEAL_TOP:1:HERO:SELF:BOSS",
+        "EFF_SET_HP:10:BOSS",
+        "EFF_ADD_TARGET:BOSS:STRIKE:IGNORE_DISTANCE",
+        "EFF_REGISTER_HOOK:BOSS_TURN_JUDGE:TURN_START=>EFF_WHEN:turn_owner!=self:EFF_JUDGE:1:turn_owner",
+        "EFF_REGISTER_HOOK:BOSS_TURN_DMG:TURN_START=>EFF_WHEN:turn_owner!=self && judge.suit==spade:EFF_DAMAGE:1:normal:turn_owner",
+        "EFF_REGISTER_HOOK:BOSS_DAMAGE:AFTER_DAMAGE=>EFF_WHEN:dmg.target==BOSS:EFF_LOSE_HP:boss_dmg:BOSS",
+        "EFF_WHEN:hp(BOSS)==0:EFF_MOVE_ZONE:HERO:BOSS:DISPOSE",
+        "EFF_WHEN:hp(BOSS)==0:EFF_DRAW:2:ALL_OTHER"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "BOSS is a pseudo-character with 10 HP attached to hero; damage against BOSS drains BOSS HP by the same amount; death triggers draw 2 for all other players. Needs dedicated target model.",
+      "extra_triggers": [
+        "TURN_START",
+        "AFTER_DAMAGE"
+      ]
+    },
+    {
+      "hero_index": 24,
+      "hero_name": "逆",
+      "skill_name": "结局设定",
+      "skill_id": "skill_ni_jieju",
+      "trigger": "TURN_START",
+      "type": "ultimate",
+      "condition": "turn_owner==self",
+      "cost": "declare_x:3..6",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_DELAY:X:EFF_WHEN:hp(self)<hp(other):EFF_SWAP_HP:SELF:OTHER"
+      ],
+      "card_refs": [],
+      "notes": "X is declared 3..6 at activation; at end of the X-th following turn compare HP and optionally swap via atomic swap_hp."
+    },
+    {
+      "hero_index": 25,
+      "hero_name": "柯毕",
+      "skill_name": "以身犯险",
+      "skill_id": "skill_kebi_yishen",
+      "trigger": "PHASE_START",
+      "type": "locked",
+      "condition": "turn_owner==self && phase==play",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_SHOW_HAND:1:SELF",
+        "EFF_REGISTER_HOOK:RISK_DRAW:TURN_END=>EFF_WHEN:!damaged_this_turn(self):EFF_DRAW:1:SELF"
+      ],
+      "card_refs": [],
+      "notes": "Show one hand card at play phase start; draw 1 at turn end only if self took no damage this turn.",
+      "extra_triggers": [
+        "TURN_END"
+      ]
+    },
+    {
+      "hero_index": 25,
+      "hero_name": "柯毕",
+      "skill_name": "探查真凶",
+      "skill_id": "skill_kebi_tancha",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play && !declared_for(tgt)",
+      "cost": "declare_identity",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_DECLARE_IDENTITY:TGT",
+        "EFF_VIEW_IDENTITY:TGT",
+        "EFF_BRANCH:CORRECT:declaration==actual",
+        "EFF_ADD_MARKER:SELF:CLUE:1",
+        "EFF_DRAW:1:SELF",
+        "EFF_BRANCH:WRONG:declaration!=actual",
+        "EFF_WHEN:marker(self,CLUE)>0:EFF_REMOVE_MARKER:SELF:CLUE:1",
+        "EFF_WHEN:marker(self,CLUE)==0:EFF_LOSE_HP:1:SELF",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "Additional per-target PER_GAME flag (each character may only be declared once); role-mode only. Wrong guess without CLUE loses 1 HP directly."
+    },
+    {
+      "hero_index": 25,
+      "hero_name": "柯毕",
+      "skill_name": "真相",
+      "skill_id": "skill_kebi_zhenxiang",
+      "trigger": "TURN_START",
+      "type": "locked",
+      "condition": "marker(self,CLUE)>=2 || hp(self)==1",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_REGISTER_HOOK:TRUTH_SHOW:TURN_START=>EFF_SHOW_HAND:1:OTHER",
+        "EFF_REGISTER_HOOK:TRUTH_PREVENT:BEFORE_DAMAGE=>EFF_WHEN:dmg.src in damaged_this_turn:EFF_PREVENT_DAMAGE"
+      ],
+      "card_refs": [],
+      "notes": "Two effects: others reveal 1 hand card at their turn start; damage prevention when source already took damage this turn. No explicit per-turn cap in source.",
+      "extra_triggers": [
+        "BEFORE_DAMAGE"
+      ]
+    },
+    {
+      "hero_index": 26,
+      "hero_name": "郭嘉",
+      "skill_name": "赌运",
+      "skill_id": "skill_guojia_duyun",
+      "trigger": "TURN_START",
+      "type": "normal",
+      "condition": "turn_owner==self",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_JUDGE:1:SELF",
+        "EFF_BRANCH:RED:judge.suit in (heart,diamond)",
+        "EFF_TAKE_JUDGE_CARD:SELF",
+        "EFF_DRAW:1:SELF",
+        "EFF_JUDGE:1:SELF",
+        "EFF_BRANCH:BLACK:judge.suit in (spade,club)",
+        "EFF_LOSE_HP:1:SELF",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "Loop: repeat judgment while red, keep judge card and draw 1 each time; stop on first black and lose 1 HP. Single activation PER_TURN with internal loop."
+    },
+    {
+      "hero_index": 26,
+      "hero_name": "郭嘉",
+      "skill_name": "对赌",
+      "skill_id": "skill_guojia_duidu",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_PILE_DUEL:SELF:TGT",
+        "EFF_BRANCH:WIN:pile_duel.initiator_wins",
+        "EFF_TAKE_CARD:1:SELF:TGT:ANY",
+        "EFF_DRAW:1:SELF",
+        "EFF_BRANCH:LOSE:!pile_duel.initiator_wins",
+        "EFF_GIVE_CARD:1:SELF:TGT:HAND",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "Tie counts as initiator not winning per prompt 5.5-1."
+    },
+    {
+      "hero_index": 26,
+      "hero_name": "郭嘉",
+      "skill_name": "反悔",
+      "skill_id": "skill_guojia_fanhui",
+      "trigger": "BEFORE_JUDGE_EFFECT",
+      "type": "normal",
+      "condition": "judge.owner==self",
+      "cost": "discard_hand:1",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_JUDGE_MODIFY:REDRAW"
+      ],
+      "card_refs": [],
+      "notes": "Redraw hook must replace effective judge result, not the revealed card per prompt 5.5-2 / #8."
+    },
+    {
+      "hero_index": 27,
+      "hero_name": "琪琪",
+      "skill_name": "渗透",
+      "skill_id": "skill_qiqi_shentou",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play && marker(self,CODE)<3",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_VIEW_HAND:TGT",
+        "EFF_TAKE_CARD:1:SELF:TGT:HAND",
+        "EFF_PLACE_CARD:HAND:HERO:SELF:CODE"
+      ],
+      "card_refs": [],
+      "notes": "Taken card goes directly onto hero as CODE marker, not into hand."
+    },
+    {
+      "hero_index": 27,
+      "hero_name": "琪琪",
+      "skill_name": "破译",
+      "skill_id": "skill_qiqi_poyi",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play && marker(self,CODE)>1",
+      "cost": "remove_marker:CODE:ALL",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_BRANCH:ALL_BASIC_SAME:code.all(category==basic) && code.all(same_name)",
+        "EFF_CHOICE:DAMAGE2|HEAL2|DRAW3",
+        "EFF_WHEN:chosen==damage2:EFF_DAMAGE:2:normal:TGT",
+        "EFF_WHEN:chosen==heal2:EFF_HEAL:2:TGT",
+        "EFF_WHEN:chosen==draw3:EFF_DRAW:3:SELF",
+        "EFF_BRANCH:ONE_EACH:code.categories==(basic,equip,trick)",
+        "EFF_LOCK_SKILL:TGT:ALL_NON_LOCKED:UNTIL_NEXT_TURN_END",
+        "EFF_DRAW:2:SELF",
+        "EFF_BRANCH:OTHER:otherwise",
+        "EFF_DRAW:1:SELF",
+        "EFF_DISCARD:1:TGT:ANY",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "CODE markers are card-type markers; branch evaluates their stored card categories and names before removal."
+    },
+    {
+      "hero_index": 28,
+      "hero_name": "广利",
+      "skill_name": "纨绔的天才",
+      "skill_id": "skill_guangli_wanku",
+      "trigger": "PHASE_START",
+      "type": "locked",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_STRIKE_LIMIT_MOD:lost_hp(self)",
+        "EFF_RANGE_MOD:lost_hp(self):SELF"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "X equals lost HP (max_hp - hp), recomputed dynamically whenever HP changes."
+    },
+    {
+      "hero_index": 28,
+      "hero_name": "广利",
+      "skill_name": "病毒入侵",
+      "skill_id": "skill_guangli_bingdu",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "discard_hand:1",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_BAN_USE:strike:TGT:NEXT_TURN"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Ban applies during target entire next turn."
+    },
+    {
+      "hero_index": 29,
+      "hero_name": "爱",
+      "skill_name": "星际改造",
+      "skill_id": "skill_ai_xingji",
+      "trigger": "GAME_START",
+      "type": "locked",
+      "condition": "always",
+      "cost": "none",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_JUDGE:1:SELF",
+        "EFF_BRANCH:SPACE:judge.suit in (heart,diamond)",
+        "EFF_SET_ENV:SPACE",
+        "EFF_BRANCH:MOON:judge.suit==spade",
+        "EFF_SET_ENV:MOON",
+        "EFF_BRANCH:MARS:judge.suit==club",
+        "EFF_SET_ENV:MARS",
+        "EFF_BRANCH_END",
+        "EFF_REGISTER_HOOK:ENV_SWITCH:TURN_END=>EFF_JUDGE:1:SELF",
+        "EFF_REGISTER_HOOK:SPACE_DRAW:DRAW_PHASE=>EFF_DRAW_MOD:-1:OTHER:DRAW",
+        "EFF_REGISTER_HOOK:MOON_DIST:PASSIVE=>EFF_DIST_MOD:-1:ALL",
+        "EFF_REGISTER_HOOK:MARS_STRIKE:BEFORE_USE_CARD=>EFF_WHEN:card.sub_type==strike && actor!=self:EFF_DISCARD:1:ACTOR:HAND",
+        "EFF_REGISTER_HOOK:MARS_NEGATE:BEFORE_USE_CARD=>EFF_WHEN:card.sub_type==strike && actor!=self && failed_discard:EFF_NEGATE_CARD"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Opening judgment is PER_GAME setup; one additional environment-switch judgment at own TURN_END is PER_GAME (counter keyed PER_GAME). MARS requires discard or strike becomes invalid.",
+      "extra_triggers": [
+        "TURN_END"
+      ]
+    },
+    {
+      "hero_index": 30,
+      "hero_name": "杰森",
+      "skill_name": "梦境植入",
+      "skill_id": "skill_jiesen_mengjing",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "discard_hand:1",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_CHOICE:SWEET_DREAM|NIGHTMARE",
+        "EFF_BRANCH:SWEET_DREAM:choice==sweet_dream",
+        "EFF_DRAW:2:TGT",
+        "EFF_REGISTER_HOOK:DREAM_SWEET:TURN_END=>EFF_WHEN:!damaged_by(tgt,this_turn) && next_turn_end(tgt):EFF_LOSE_HP:1:TGT",
+        "EFF_REGISTER_HOOK:DREAM_SWEET2:TURN_END=>EFF_WHEN:!damaged_by(tgt,this_turn) && next_turn_end(tgt):EFF_DISCARD:2:TGT:HAND",
+        "EFF_BRANCH:NIGHTMARE:choice==nightmare",
+        "EFF_LOSE_HP:1:TGT",
+        "EFF_REGISTER_HOOK:DREAM_NIGHT:TURN_END=>EFF_WHEN:damaged_by(tgt,this_turn) && next_turn_end(tgt):EFF_DRAW:2:TGT",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "Deferred conditional checks resolve at target next turn end; pending dream state is stored on target and cleared after resolution.",
+      "extra_triggers": [
+        "TURN_END"
+      ]
+    },
+    {
+      "hero_index": 30,
+      "hero_name": "杰森",
+      "skill_name": "终极梦魇",
+      "skill_id": "skill_jiesen_mengyan",
+      "trigger": "PHASE_START",
+      "type": "ultimate",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_SET_FLAG:TGT:STRIKE_TARGET_OVERRIDE:3_TURNS:SELF",
+        "EFF_REGISTER_HOOK:NIGHTMARE_REDIRECT:TARGET_CONFIRMED=>EFF_WHEN:card.sub_type==strike && actor==tgt:EFF_REDIRECT_TARGET:SELF"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "For 3 turns, when target uses a strike, self chooses its target (redirect hook fires during target selection)."
+    },
+    {
+      "hero_index": 30,
+      "hero_name": "杰森",
+      "skill_name": "游离",
+      "skill_id": "skill_jiesen_youli",
+      "trigger": "AFTER_USE_CARD",
+      "type": "locked",
+      "condition": "outside_turn",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_WHEN:hand(self)>hp(self):EFF_DISCARD:1:SELF:HAND"
+      ],
+      "card_refs": [],
+      "notes": "Fires on both out-of-turn use and play; no per-turn cap in source, gated by hand size > HP.",
+      "extra_triggers": [
+        "AFTER_PLAY_CARD"
+      ]
+    },
+    {
+      "hero_index": 31,
+      "hero_name": "埃尔斯",
+      "skill_name": "悖论",
+      "skill_id": "skill_aiersi_beilun",
+      "trigger": "PHASE_START",
+      "type": "locked",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_CHOICE:TIME|TECH|LIFE|SPACE|GRAVITY|TRUTH|MIND",
+        "EFF_BRANCH:TIME:choice==time",
+        "EFF_SKIP_PHASE:TGT:PLAY:NEXT_TURN",
+        "EFF_BRANCH:TECH:choice==tech",
+        "EFF_MOVE_ZONE:ALL_OTHER:EQUIP:DISPOSE",
+        "EFF_BRANCH:LIFE:choice==life",
+        "EFF_REGISTER_HOOK:PARADOX_LIFE:BEFORE_DAMAGE=>EFF_WHEN:dmg.target==self:EFF_PREVENT_DAMAGE",
+        "EFF_REGISTER_HOOK:PARADOX_LIFE2:BEFORE_DAMAGE=>EFF_WHEN:dmg.target==self:EFF_HEAL:1:SELF",
+        "EFF_REGISTER_HOOK:PARADOX_LIFE3:BEFORE_DAMAGE=>EFF_WHEN:dmg.target==self:EFF_HEAL:1:SRC",
+        "EFF_BRANCH:SPACE:choice==space",
+        "EFF_DIST_MOD:1:ALL_OTHER:3_TURNS",
+        "EFF_BRANCH:GRAVITY:choice==gravity",
+        "EFF_HAND_LIMIT_MOD:-2:ALL_OTHER:UNTIL_NEXT_TURN_START",
+        "EFF_HAND_LIMIT_MOD:-1:SELF:UNTIL_NEXT_TURN_START",
+        "EFF_BRANCH:TRUTH:choice==truth",
+        "EFF_REGISTER_HOOK:PARADOX_TRUTH:AFTER_USE_CARD=>EFF_WHEN:card_use_count(actor)==2:EFF_DELAY:THIS_TURN_END:EFF_DISCARD:2:ACTOR",
+        "EFF_BRANCH:MIND:choice==mind",
+        "EFF_CHOICE:GIVE_HAND|TAKE_DAMAGE",
+        "EFF_WHEN:chosen==give_hand:EFF_GIVE_CARD:1:TGT:SELF:HAND",
+        "EFF_WHEN:chosen==take_damage:EFF_DAMAGE:1:normal:TGT",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "Nine distinct trigger points; PER_GAME applies per sub-paradox (7 independent flags skill_aiersi_beilun:<TIME|TECH|LIFE|SPACE|GRAVITY|TRUTH|MIND>:PER_GAME), not to the whole skill. LIFE is a reaction to incoming damage, TRUTH to a second card use; all others are play-phase actions.",
+      "extra_triggers": [
+        "BEFORE_DAMAGE",
+        "AFTER_USE_CARD"
+      ]
+    },
+    {
+      "hero_index": 31,
+      "hero_name": "埃尔斯",
+      "skill_name": "无法论证",
+      "skill_id": "skill_aiersi_wufalunzheng",
+      "trigger": "TURN_END",
+      "type": "locked",
+      "condition": "all_7_paradoxes_used",
+      "cost": "none",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_DEATH:SELF"
+      ],
+      "card_refs": [],
+      "notes": "Death resolves at end of the turn in which the 7th paradox was activated; bypasses dying resolution per source (\"dies\")."
+    },
+    {
+      "hero_index": 32,
+      "hero_name": "威客",
+      "skill_name": "小发明",
+      "skill_id": "skill_weike_xiaofaming",
+      "trigger": "AFTER_PLAY_CARD",
+      "type": "normal",
+      "condition": "outside_turn",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_PLACE_CARD:PLAYED:HERO:ACTOR:DEVICE:MAX_1",
+        "EFF_REGISTER_HOOK:DEVICE_FLIP:BEFORE_USE_CARD=>EFF_REMOVE_MARKER:ACTOR:DEVICE:1",
+        "EFF_REGISTER_HOOK:DEVICE_FLIP2:BEFORE_USE_CARD=>EFF_NEGATE_CARD",
+        "EFF_REGISTER_HOOK:DEVICE_FLIP3:BEFORE_USE_CARD=>EFF_DRAW:1:ACTOR"
+      ],
+      "card_refs": [],
+      "notes": "Cards played outside turn are stored face-down as DEVICE on that player (max 1); flipping on their next card use negates it and draws 1 for them. Both capture and flip are optional in source.",
+      "extra_triggers": [
+        "BEFORE_USE_CARD"
+      ]
+    },
+    {
+      "hero_index": 33,
+      "hero_name": "布歇",
+      "skill_name": "量子纠缠",
+      "skill_id": "skill_buxie_liangzi",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_SET_FLAG:SELF:ENTANGLED:UNTIL_NEXT_TURN_START:TGT",
+        "EFF_REGISTER_HOOK:ENTANGLE_A:AFTER_DAMAGE=>EFF_WHEN:dmg.target==self:EFF_DRAW:1:TGT",
+        "EFF_REGISTER_HOOK:ENTANGLE_B:AFTER_DAMAGE=>EFF_WHEN:dmg.target==tgt:EFF_DRAW:1:SELF"
+      ],
+      "card_refs": [],
+      "notes": "Pair link lasts until self next turn start; either side taking damage draws a card for the other.",
+      "extra_triggers": [
+        "AFTER_DAMAGE"
+      ]
+    },
+    {
+      "hero_index": 33,
+      "hero_name": "布歇",
+      "skill_name": "量子坍缩",
+      "skill_id": "skill_buxie_tansuo",
+      "trigger": "BEFORE_DAMAGE",
+      "type": "normal",
+      "condition": "dmg.target==self",
+      "cost": "judge",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_JUDGE:1:SELF",
+        "EFF_WHEN:judge.suit in (heart,diamond):EFF_PREVENT_DAMAGE"
+      ],
+      "card_refs": [],
+      "notes": "No explicit per-turn cap in source; one judgment per incoming damage instance. BALANCE RISK: unbounded damage prevention."
+    },
+    {
+      "hero_index": 34,
+      "hero_name": "罗德",
+      "skill_name": "重力研究",
+      "skill_id": "skill_luode_zhongli",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_CHOICE:HEAVY|LIGHT",
+        "EFF_BRANCH:HEAVY:choice==heavy",
+        "EFF_DIST_MOD:1:TGT:UNTIL_NEXT_TURN_START",
+        "EFF_BRANCH:LIGHT:choice==light",
+        "EFF_IGNORE_DISTANCE:TGT:UNTIL_NEXT_TURN_START",
+        "EFF_DAMAGE_MOD:1:INCOMING:TGT:UNTIL_NEXT_TURN_START",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "HEAVY increases distance others compute to TGT by +1; LIGHT removes distance limit for TGT strikes and increases all damage TGT receives by +1."
+    },
+    {
+      "hero_index": 34,
+      "hero_name": "罗德",
+      "skill_name": "场景改造",
+      "skill_id": "skill_luode_changjing",
+      "trigger": "PHASE_START",
+      "type": "ultimate",
+      "condition": "phase==play && dead_count==0",
+      "cost": "none",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_SHUFFLE_IDENTITY"
+      ],
+      "card_refs": [],
+      "notes": "Role-mode only; lord identity is excluded from shuffle and reassignment."
+    },
+    {
+      "hero_index": 35,
+      "hero_name": "德隆",
+      "skill_name": "前目的地",
+      "skill_id": "skill_delong_qiandao",
+      "trigger": "AFTER_DAMAGE",
+      "type": "normal",
+      "condition": "dmg.target==self",
+      "cost": "judge",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_JUDGE:1:SELF",
+        "EFF_BRANCH:HEART:judge.suit==heart",
+        "EFF_GRANT_SKILL:SELF:SKILL_GUANGLI_BINGDU:UNTIL_NEXT_DAMAGE",
+        "EFF_BRANCH:DIAMOND:judge.suit==diamond",
+        "EFF_GRANT_SKILL:SELF:SKILL_YAKESI_SHENGDUN:UNTIL_NEXT_DAMAGE",
+        "EFF_BRANCH:CLUB:judge.suit==club",
+        "EFF_GRANT_SKILL:SELF:SKILL_KAIKAI_XUNSHOU_EAGLE:UNTIL_NEXT_DAMAGE",
+        "EFF_BRANCH:SPADE:judge.suit==spade",
+        "EFF_GRANT_SKILL:SELF:SKILL_JIELUN_KUAISU_BAQIANG:UNTIL_NEXT_DAMAGE",
+        "EFF_BRANCH_END",
+        "EFF_REGISTER_HOOK:PREDESTINE_EXPIRE:AFTER_DAMAGE=>EFF_LOSE_SKILL:SELF:GRANTED_BY_PREDESTINE"
+      ],
+      "card_refs": [
+        "strike",
+        "dodge"
+      ],
+      "notes": "Grants exact sub-skill copies of existing heroes: HEART=SKILL_GUANGLI_BINGDU (Guangli virus), DIAMOND=SKILL_YAKESI_SHENGDUN (Yakesi shield), CLUB=SKILL_KAIKAI_XUNSHOU_EAGLE (Kaikai eagle), SPADE=SKILL_JIELUN_KUAISU_BAQIANG (Jielun quick draw). Granted skills revoked on next damage taken; order is expire-then-grant.",
+      "extra_triggers": [
+        "BEFORE_DAMAGE",
+        "TARGET_CONFIRMED"
+      ]
+    },
+    {
+      "hero_index": 36,
+      "hero_name": "路索治",
+      "skill_name": "登岛劫掠",
+      "skill_id": "skill_lusuozhi_dengdao",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_PILE_DUEL:SELF:TGT",
+        "EFF_WHEN:!pile_duel.initiator_wins:EFF_CHOICE:HEAL1|DRAW1|TAKE1",
+        "EFF_BRANCH:HEAL1:choice==heal1",
+        "EFF_HEAL:1:SELF",
+        "EFF_BRANCH:DRAW1:choice==draw1",
+        "EFF_DRAW:1:SELF",
+        "EFF_BRANCH:TAKE1:choice==take1",
+        "EFF_TAKE_CARD:1:SELF:TGT:ANY",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "Benefits trigger only when initiator loses or ties the pile duel; target picks one of the three options."
+    },
+    {
+      "hero_index": 37,
+      "hero_name": "张振海",
+      "skill_name": "航行技巧",
+      "skill_id": "skill_zhangzhenhai_hangxing",
+      "trigger": "BEFORE_JUDGE_EFFECT",
+      "type": "normal",
+      "condition": "always",
+      "cost": "play_card_from_hand:1",
+      "limit_domain": "PER_ROUND",
+      "effects": [
+        "EFF_JUDGE_MODIFY:OVERRIDE_SUIT_RANK_WITH_PLAYED_CARD"
+      ],
+      "card_refs": [],
+      "notes": "Play a hand card to overwrite the effective judge suit and rank with that card; hook runs in BEFORE_JUDGE_EFFECT per prompt 5.5-2."
+    },
+    {
+      "hero_index": 37,
+      "hero_name": "张振海",
+      "skill_name": "航海天候",
+      "skill_id": "skill_zhangzhenhai_tianhou",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "discard_hand:1",
+      "limit_domain": "PER_TURN",
+      "effects": [
+        "EFF_CHOICE:WHIRLPOOL|THUNDERSTORM|CONVECTION",
+        "EFF_BRANCH:WHIRLPOOL:choice==whirlpool",
+        "EFF_BAN_USE:strike:TGT:NEXT_TURN",
+        "EFF_BRANCH:THUNDERSTORM:choice==thunderstorm",
+        "EFF_DAMAGE:1:normal:TGT",
+        "EFF_DAMAGE_AREA:1:normal:TGT:1:ANY",
+        "EFF_BRANCH:CONVECTION:choice==convection",
+        "EFF_DRAW_TO:HP:SELF:5",
+        "EFF_DRAW_TO:HP:TGT:5",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Each option additionally has its own PER_GAME counter keyed skill_zhangzhenhai_tianhou:<OPT>:PER_GAME. THUNDERSTORM hits TGT plus all other players within distance 1 of TGT (no target cap)."
+    },
+    {
+      "hero_index": 38,
+      "hero_name": "波蒂斯",
+      "skill_name": "海军战舰",
+      "skill_id": "skill_bodisi_zhanjian",
+      "trigger": "ROUND_START",
+      "type": "normal",
+      "condition": "always",
+      "cost": "discard_any:1",
+      "limit_domain": "PER_ROUND",
+      "effects": [
+        "EFF_DAMAGE:1:normal:TGT"
+      ],
+      "card_refs": [],
+      "notes": "Discard any one card from any zone, then deal 1 damage to a chosen character."
+    },
+    {
+      "hero_index": 38,
+      "hero_name": "波蒂斯",
+      "skill_name": "海军正义",
+      "skill_id": "skill_bodisi_zhengyi",
+      "trigger": "AFTER_DAMAGE",
+      "type": "locked",
+      "condition": "dmg.src!=nil && dmg.src!=self",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_REGISTER_HOOK:NAVY_JUSTICE:TURN_END=>EFF_DISCARD:1:SRC:HAND"
+      ],
+      "card_refs": [],
+      "notes": "Scheduled discard fires at the damage source TURN_END (if still alive); no per-round cap in source.",
+      "extra_triggers": [
+        "TURN_END"
+      ]
+    },
+    {
+      "hero_index": 39,
+      "hero_name": "星期三",
+      "skill_name": "送信",
+      "skill_id": "skill_xingqisan_songxin",
+      "trigger": "AFTER_DAMAGE",
+      "type": "normal",
+      "condition": "dmg.target==self",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_CHOICE:BOUNTY|INTEL|BLOOD_DEBT",
+        "EFF_SET_FLAG:SELF:MAIL_PENDING:TGT|SRC|CHOICE",
+        "EFF_REGISTER_HOOK:MAIL_RESOLVE:TURN_END=>EFF_RESOLVE_MAIL",
+        "EFF_BRANCH:BOUNTY:mail_choice==bounty",
+        "EFF_TAKE_CARD:1:SELF:SRC:ANY",
+        "EFF_BRANCH:INTEL:mail_choice==intel",
+        "EFF_DRAW:2:SELF",
+        "EFF_BRANCH:BLOOD_DEBT:mail_choice==blood_debt",
+        "EFF_CHOICE:HEAL1|DAMAGE_SRC1",
+        "EFF_WHEN:chosen==heal1:EFF_HEAL:1:SELF",
+        "EFF_WHEN:chosen==damage_src1:EFF_DAMAGE:1:normal:SRC",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "Deferred interactive state: choose at damage time, resolve only if no further damage before own next turn end; any new damage cancels and re-opens the choice with the new source. All branches must execute inside MAIL_RESOLVE.",
+      "extra_triggers": [
+        "TURN_END"
+      ]
+    },
+    {
+      "hero_index": 40,
+      "hero_name": "艾莉丝",
+      "skill_name": "魅惑",
+      "skill_id": "skill_ailisi_meihuo",
+      "trigger": "BECOME_TARGET",
+      "type": "normal",
+      "condition": "card.sub_type==strike && target==self",
+      "cost": "pile_duel",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_PILE_DUEL:SELF:ACTOR",
+        "EFF_WHEN:pile_duel.initiator_wins:EFF_NEGATE_CARD:SELF",
+        "EFF_WHEN:pile_duel.initiator_wins:EFF_BAN_USE:strike:ACTOR:THIS_TURN"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "No explicit per-turn cap; gated by winning the pile duel."
+    },
+    {
+      "hero_index": 40,
+      "hero_name": "艾莉丝",
+      "skill_name": "媚杀",
+      "skill_id": "skill_ailisi_meisha",
+      "trigger": "BECOME_TARGET",
+      "type": "locked",
+      "condition": "card.sub_type==strike && target==self && strike_count(actor,this_turn)==2",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_NEGATE_CARD:SELF",
+        "EFF_DAMAGE:1:normal:ACTOR"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Condition pins to the second strike targeting self in actor turn; unlimited-strike weapons cannot trigger it a third time."
+    },
+    {
+      "hero_index": 41,
+      "hero_name": "波尼",
+      "skill_name": "灯塔",
+      "skill_id": "skill_boni_keeper_dengta",
+      "trigger": "AFTER_DAMAGE",
+      "type": "locked",
+      "condition": "dmg.target==self && !used_card(self,this_turn)",
+      "cost": "none",
+      "limit_domain": "LIMIT_NONE",
+      "effects": [
+        "EFF_DRAW:2:SELF"
+      ],
+      "card_refs": [],
+      "notes": "No explicit per-turn cap in source; each qualifying damage instance draws 2. Check AFTER_DAMAGE only (card use, not card play)."
+    },
+    {
+      "hero_index": 41,
+      "hero_name": "波尼",
+      "skill_name": "指引",
+      "skill_id": "skill_boni_keeper_zhiyin",
+      "trigger": "BECOME_TARGET",
+      "type": "normal",
+      "condition": "card.sub_type==strike && target!=self",
+      "cost": "discard_hand:1",
+      "limit_domain": "PER_ROUND",
+      "effects": [
+        "EFF_NEGATE_CARD:TGT"
+      ],
+      "card_refs": [
+        "strike"
+      ],
+      "notes": "Intercepts strike before target response resolution; negated strike must not consume the strike counter."
+    },
+    {
+      "hero_index": 42,
+      "hero_name": "波塞西",
+      "skill_name": "野心",
+      "skill_id": "skill_boseixi_yexin",
+      "trigger": "GAME_START",
+      "type": "normal",
+      "condition": "always",
+      "cost": "none",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_CHOICE:CONQUEST|TREASURE",
+        "EFF_BRANCH:CONQUEST:choice==conquest",
+        "EFF_SET_HP:1:SELF",
+        "EFF_GRANT_SKILL:SELF:ONE_OF:SKILL_BOSEIXI_HAIWANG|SKILL_BOSEIXI_TIANWANG|SKILL_BOSEIXI_MINGWANG",
+        "EFF_BRANCH:TREASURE:choice==treasure",
+        "EFF_DRAW_MOD:1:SELF:DRAW",
+        "EFF_HAND_LIMIT_MOD:1:SELF",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "CONQUEST sets HP to 1 (not lose HP) then grants exactly one of the three king skills chosen by player; persist choice in save."
+    },
+    {
+      "hero_index": 42,
+      "hero_name": "波塞西",
+      "skill_name": "海王",
+      "skill_id": "skill_boseixi_haiwang",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "PER_ROUND",
+      "effects": [
+        "EFF_CHOICE:DIST_PLUS|DIST_MINUS",
+        "EFF_BRANCH:DIST_PLUS:choice==dist_plus",
+        "EFF_DIST_MOD:1:TGT:THIS_ROUND",
+        "EFF_BRANCH:DIST_MINUS:choice==dist_minus",
+        "EFF_DIST_MOD:-1:TGT:THIS_ROUND",
+        "EFF_BRANCH_END"
+      ],
+      "card_refs": [],
+      "notes": "Activation phase unspecified in source; defaulted to own play phase. Distance modifier affects how other players compute distance to TGT (plus/minus)."
+    },
+    {
+      "hero_index": 42,
+      "hero_name": "波塞西",
+      "skill_name": "天王",
+      "skill_id": "skill_boseixi_tianwang",
+      "trigger": "PHASE_START",
+      "type": "normal",
+      "condition": "phase==play",
+      "cost": "none",
+      "limit_domain": "PER_ROUND",
+      "effects": [
+        "EFF_DAMAGE:1:normal:TGT"
+      ],
+      "card_refs": [],
+      "notes": "Activation phase unspecified in source; defaulted to own play phase."
+    },
+    {
+      "hero_index": 42,
+      "hero_name": "波塞西",
+      "skill_name": "冥王",
+      "skill_id": "skill_boseixi_mingwang",
+      "trigger": "BEFORE_DAMAGE",
+      "type": "locked",
+      "condition": "dmg.target==self",
+      "cost": "none",
+      "limit_domain": "PER_GAME",
+      "effects": [
+        "EFF_PREVENT_DAMAGE"
+      ],
+      "card_refs": [],
+      "notes": "Three uses per game (limit_count=3); PER_GAME counter persists in save.",
+      "limit_count": 3
+    },
+    {
+      "hero_index": 42,
+      "hero_name": "波塞西",
+      "skill_name": "岛主",
+      "skill_id": "skill_boseixi_daozhu",
+      "trigger": "BEFORE_DAMAGE",
+      "type": "locked",
+      "condition": "dmg.target==self",
+      "cost": "opt:discard_any:1",
+      "limit_domain": "PER_ROUND",
+      "effects": [
+        "EFF_PREVENT_DAMAGE"
+      ],
+      "card_refs": [],
+      "notes": "Locked label but discard is optional (\"you may discard a card\"); prevention returns prevent=True and skips ON_DAMAGE."
+    }
+  ],
+  "primitive_glossary": {
+    "_format_note": "Top-level object: skills (95-element array in exact v2-data.json order), primitive_glossary, stats. All logic-layer fields (skill_id/trigger/type/condition/cost/limit_domain/effects/card_refs/notes/extra_triggers) are ASCII English; Chinese appears only in hero_name and skill_name for the language pack.",
+    "_trigger_tokens": "Trigger values strictly from prompt section 5.1. extra_triggers lists additional event hooks for composite skills; all effects on those hooks must be registered when the hero enters play.",
+    "_limit_domain": "LIMIT_NONE=explicitly uncapped (gated by condition/cost/marker); PER_PHASE=cleared at phase end; PER_TURN=cleared at TURN_START; PER_ROUND=cleared at ROUND_START; PER_GAME=persisted to save, never cleared. limit_count (optional int) gives an explicit multi-use cap within the domain (e.g. 3).",
+    "_cost_dsl": "none | discard_hand:N | discard_any:N | discard_all_hand | give_equip:N | max_hp:-1 | remove_marker:MARK:N | remove_marker:WOOD_OR_STONE:ANY | skip_play_phase | lose_all_hand | play_card_from_hand:1 | use_card_as:strike:1 | pile_duel:1 | judge | declare_identity | declare_x:3..6 | opt:<cost> (optional cost).",
+    "_condition_dsl": "English boolean expression over: phase(prepare|draw|play|discard|end), turn_owner(self|other), actor, tgt, dmg(src|target|value|type), judge(suit|owner), card(sub_type|category|suit|rank), marker(owner,MARK), hand(who), hp(who), lost_hp(who), choice, used(skill_id), flag names. Operators: == != < <= > >= && || in (...). Derived state tokens (e.g. journey_zero, own_gu_in_play, heal_effective) are engine-computed predicates documented in notes.",
+    "_target_tokens": "SELF=skill owner; TGT=chosen target; OTHER=one other player; ALL=all alive players; ALL_OTHER=all alive players except SELF; ACTOR=player whose action triggered the hook; SRC=damage source; PARTNER=partner from wuban; BOSS=pseudo-character from boss design; HERO=hero zone card marker.",
+    "_duration_tokens": "THIS_TURN | THIS_PHASE | THIS_ROUND | NEXT_TURN | UNTIL_NEXT_TURN_START | UNTIL_NEXT_TURN_END | TWO_TURNS | 3_TURNS | ONE_OF | PER_GAME | MAX_N | MAX_1_PER_PLAYER.",
+    "_card_ref_keys": "Values in card_refs use the ALIAS keys from prompt section 3.1: strike (all strike cards, incl. normal/fire/thunder), dodge, heal, wine, paradox, purge, requisition, duel, nightfall, barrage, bloom, jungle_heart, borrowed_blade, pendant, chain, purify_fire, reverse, scorched, starfall.",
+    "_effects_syntax": "Colon-separated positional args; control primitives (EFF_WHEN, EFF_REGISTER_HOOK, EFF_DELAY) parse only the first N colons and treat the remainder as an embedded effect expression. EFF_BRANCH begins a branch closed by EFF_BRANCH_END; branch conditions are evaluated in listed order; EFF_CHOICE presents interactive options documented in notes.",
+    "EFF_BRANCH": "EFF_BRANCH:<TAG>:<COND_BEGIN> | opens a conditional branch; TAG is an ASCII label, COND_BEGIN is a condition expression.",
+    "EFF_BRANCH_END": "EFF_BRANCH_END | closes the current branch block.",
+    "EFF_CHOICE": "EFF_CHOICE:<OPT_A>|<OPT_B>|... | interactive choice among ASCII option IDs; player picks one; option semantics are in notes.",
+    "EFF_WHEN": "EFF_WHEN:<COND>:<EFFECT_EXPR> | execute EFFECT_EXPR only if COND holds (COND contains no colons).",
+    "EFF_REGISTER_HOOK": "EFF_REGISTER_HOOK:<HOOK_ID>:<TRIGGER>:<EFFECT_EXPR> | register a persistent or delayed listener on TRIGGER; HOOK_ID is unique per owner+skill; EFFECT_EXPR may itself carry a nested EFF_WHEN.",
+    "EFF_UNREGISTER_HOOK": "EFF_UNREGISTER_HOOK:<HOOK_ID> | remove a registered listener.",
+    "EFF_DELAY": "EFF_DELAY:<WHEN>:<EFFECT_EXPR> | schedule EFFECT_EXPR for a later point: integer N = target next turn start after N turns; THIS_TURN_END = current turn end; UNTIL_NEXT_TURN_END = next turn end of the affected player.",
+    "EFF_DRAW": "EFF_DRAW:<N>[:<TGT>] | draw N cards for TGT (default SELF).",
+    "EFF_DRAW_MOD": "EFF_DRAW_MOD:<DELTA>[:<WHO>[:<PHASE>]] | modify draw-phase draw count by DELTA (signed int) for WHO (default ALL) at PHASE (default DRAW).",
+    "EFF_DRAW_TO": "EFF_DRAW_TO:<TARGET_COUNT>:<TGT>[:<CAP>] | draw until TGT hand size reaches TARGET_COUNT (HP or int), capped by CAP.",
+    "EFF_DISCARD": "EFF_DISCARD:<N>[:<TGT>[:<ZONE>[:<OPT>]]] | discard N cards from TGT ZONE (default HAND); OPT=ANY allows any zone, OPT=PASS means optional.",
+    "EFF_DISCARD_ALL": "EFF_DISCARD_ALL:<TGT>:<ZONE> | discard all cards in TGT ZONE.",
+    "EFF_SHOW_HAND": "EFF_SHOW_HAND:<N|ALL>[:<TGT>] | reveal N (or all) hand cards of TGT publicly.",
+    "EFF_VIEW_HAND": "EFF_VIEW_HAND:<TGT> | privately view TGT full hand (subject to EFF_IMMUNE_VIEW_HAND).",
+    "EFF_IMMUNE_VIEW_HAND": "EFF_IMMUNE_VIEW_HAND:<TGT> | TGT hand cannot be viewed by other players.",
+    "EFF_TAKE_CARD": "EFF_TAKE_CARD:<N>:<FROM>:<TO>:<ZONE|ANY> | move N cards from FROM to TO (hidden hand selection when ZONE==HAND).",
+    "EFF_GIVE_CARD": "EFF_GIVE_CARD:<N>:<FROM>:<TO>:<ZONE|ANY> | give N cards from FROM to TO (hidden hand selection when ZONE==HAND).",
+    "EFF_PLACE_CARD": "EFF_PLACE_CARD:<SRC_ZONE>:<DST_ZONE>:<DST_PLAYER>:<MARK>[:<MAX>] | move one card from source zone onto DST_PLAYER DST_ZONE (HERO) as a card-type marker MARK; optional MAX caps marker count (MAX_3 or MAX_1).",
+    "EFF_REVEAL_TOP": "EFF_REVEAL_TOP:<N>:<DST_ZONE>:<DST_PLAYER>:<MARK> | reveal top N deck cards and place them on DST_PLAYER DST_ZONE as marker MARK.",
+    "EFF_DECK_REORDER": "EFF_DECK_REORDER:<LOOK_N>:<TAKE_N> | view top LOOK_N deck cards, take TAKE_N into hand, then place remaining cards on deck top or bottom in any order.",
+    "EFF_USE_AS": "EFF_USE_AS:<CARD_KEY>:<N>[:<TGT>] | treat N card(s) as CARD_KEY (ALIAS key or equip) and use them.",
+    "EFF_FORCE_USE": "EFF_FORCE_USE:<CARD_KEY>[:<TGT>[:<FALLBACK>]] | force a player to use CARD_KEY; FALLBACK=SELF_IF_NO_TARGET retargets self if no legal target.",
+    "EFF_FORCE_PLAY": "EFF_FORCE_PLAY:<CARD_KEY>:<N>[:<TGT>] | response requirement: TGT must play N cards of sub_type CARD_KEY to negate; failure proceeds to the alternative effect.",
+    "EFF_NEGATE_CARD": "EFF_NEGATE_CARD[:<TGT>] | nullify the current card/effect for TGT (or self if omitted).",
+    "EFF_TAKE_JUDGE_CARD": "EFF_TAKE_JUDGE_CARD:<TGT> | TGT gains the current judgment card into hand.",
+    "EFF_TAG_DECK_CARD": "EFF_TAG_DECK_CARD:<CARD_KEY>:<ELEMENT_TAG> | attach a card marker ELEMENT_TAG to every deck card whose ALIAS key is CARD_KEY.",
+    "EFF_MOVE_ZONE": "EFF_MOVE_ZONE:<WHO>:<FROM_ZONE>:<TO_ZONE> | move all cards of WHO from FROM_ZONE to TO_ZONE (e.g. DISPOSE).",
+    "EFF_SHUFFLE_IDENTITY": "EFF_SHUFFLE_IDENTITY | shuffle and randomly reassign all non-lord identity cards (role-mode only).",
+    "EFF_VIEW_IDENTITY": "EFF_VIEW_IDENTITY:<TGT>[:OPT_SWAP] | view TGT identity; OPT_SWAP allows optional identity swap (role-mode only).",
+    "EFF_DECLARE_IDENTITY": "EFF_DECLARE_IDENTITY:<TGT> | declare a guessed identity for TGT before revealing.",
+    "EFF_PILE_DUEL": "EFF_PILE_DUEL:<INITIATOR>:<RESPONDER> | prompt 5.5-1 pile duel: each selects one hand card, reveal simultaneously, compare rank; tie means initiator did not win; both cards to discard.",
+    "EFF_DAMAGE": "EFF_DAMAGE:<N>[:<TYPE>[:<TGT>[:<SRC>]]] | deal N damage of TYPE (normal|fire|thunder) to TGT from SRC (default SELF).",
+    "EFF_DAMAGE_ALL": "EFF_DAMAGE_ALL:<N>[:<TYPE>[:<EXCL_SELF>]] | deal N damage of TYPE to all other alive players.",
+    "EFF_DAMAGE_AREA": "EFF_DAMAGE_AREA:<N>:<TYPE>:<CENTER>:<RADIUS>:<MAX_TARGETS> | deal N damage of TYPE to up to MAX_TARGETS alive players within RADIUS of CENTER (excluding CENTER itself; ANY=no cap).",
+    "EFF_DAMAGE_MOD": "EFF_DAMAGE_MOD:<DELTA>[:<SCOPE>[:<DUR>]] | modify damage by signed DELTA for SCOPE (OUTGOING_STRIKE|INCOMING|NEXT_STRIKE|PASSIVE).",
+    "EFF_DAMAGE_TYPE_SET": "EFF_DAMAGE_TYPE_SET:<TYPE> | change the current damage event damage_type to TYPE.",
+    "EFF_PREVENT_DAMAGE": "EFF_PREVENT_DAMAGE | return prevent=True at BEFORE_DAMAGE, terminating the event without entering ON_DAMAGE (prompt 5.5-6).",
+    "EFF_STEAL_HEAL": "EFF_STEAL_HEAL:<THIEF>:<HEAL_TARGET> | prevent the heal on HEAL_TARGET and heal THIEF by the same effective amount.",
+    "EFF_HEAL": "EFF_HEAL:<N|AMOUNT>[:<TGT>] | heal TGT by N; AMOUNT means equal to the prevented heal amount; capped at max HP.",
+    "EFF_HEAL_TO": "EFF_HEAL_TO:<N>:<TGT> | set TGT HP to at least N (used for dying recovery to 1).",
+    "EFF_HEAL_FULL": "EFF_HEAL_FULL:<TGT> | heal TGT to full max HP.",
+    "EFF_HEAL_DISTRIBUTE": "EFF_HEAL_DISTRIBUTE:<TOTAL|ALIVE_COUNT>:<MAX_PER_TARGET> | interactive HP distribution prompt 5.5-3; TOTAL=ALIVE_COUNT means sum equals alive player count; each target capped at MAX_PER_TARGET.",
+    "EFF_LOSE_HP": "EFF_LOSE_HP:<N>[:<TGT>] | lose N HP directly; not a damage event (no dodge, no heal request, no damage triggers).",
+    "EFF_SET_HP": "EFF_SET_HP:<N|MIN_ALIVE_HP>:<TGT> | atomically set TGT HP to N (or minimum alive HP) and broadcast one HP-change event.",
+    "EFF_MAX_HP_MOD": "EFF_MAX_HP_MOD:<DELTA>[:<TGT>] | change TGT max HP by DELTA and clamp current HP.",
+    "EFF_SWAP_HP": "EFF_SWAP_HP:<A>:<B> | atomic swap_hp per prompt 5.5-5: suppress ON_HP_CHANGE during swap, emit one change event after.",
+    "EFF_ENTER_DYING": "EFF_ENTER_DYING:<TGT> | force TGT into the normal dying resolution flow.",
+    "EFF_DEATH": "EFF_DEATH:<TGT> | kill TGT immediately without dying resolution.",
+    "EFF_ADD_MARKER": "EFF_ADD_MARKER:<TGT>:<MARK>:<N|ALL>[:<DUR|MAX_N>] | add N markers via add_marker() only (prompt 5.4); DUR or MAX_N constrains lifetime/count.",
+    "EFF_REMOVE_MARKER": "EFF_REMOVE_MARKER:<TGT>:<MARK>:<N|ALL> | remove N (or all) markers of MARK from TGT.",
+    "EFF_TRANSFER_MARKER": "EFF_TRANSFER_MARKER:<FROM>:<TO>:<MARK>:<N> | transfer N markers of MARK from FROM to TO.",
+    "EFF_SET_FLAG": "EFF_SET_FLAG:<TGT>:<FLAG>[:<DUR>[:<VALUE>]] | set a persistent character modifier flag (e.g. PARTNER, CROSS_CARD, MAIL_PENDING, STRIKE_TARGET_OVERRIDE, ENTANGLED).",
+    "EFF_CLEAR_FLAG": "EFF_CLEAR_FLAG:<TGT>:<FLAG> | clear a character modifier flag.",
+    "EFF_SKIP_PHASE": "EFF_SKIP_PHASE:<TGT>:<PHASE>[:<COUNT|NEXT_TURN>] | skip the named phase of TGT (NEXT_TURN means their next turn only).",
+    "EFF_SKIP_TURN": "EFF_SKIP_TURN:<TGT>[:<COUNT>] | skip COUNT (default 1) full turns of TGT.",
+    "EFF_CHAIN": "EFF_CHAIN:<TGT> | set TGT chained (horizontal) state for elemental damage transmission.",
+    "EFF_UNCHAIN": "EFF_UNCHAIN:<TGT> | clear TGT chained state.",
+    "EFF_FLIP": "EFF_FLIP:<TGT> | flip TGT general card (skip next turn).",
+    "EFF_TOGGLE_FORM": "EFF_TOGGLE_FORM:<TGT>:<FORM> | set or toggle TGT form; FORM=JUSTICE|DARK|NEXT (NEXT toggles between the two).",
+    "EFF_GRANT_SKILL": "EFF_GRANT_SKILL:<TGT>:<SKILL_ID>[:<DUR>] | grant a skill (persistent or until DUR); ONE_OF:<A>|<B>|<C> means player picks exactly one.",
+    "EFF_LOSE_SKILL": "EFF_LOSE_SKILL:<TGT>:<SKILL_ID|ALL_NON_LOCKED|GRANTED_BY_PREDESTINE> | remove a granted/owned skill from TGT.",
+    "EFF_LOCK_SKILL": "EFF_LOCK_SKILL:<TGT>:<SKILL_ID>[:<DUR>] | disable named skill(s) for DUR (pipe-separated IDs allowed).",
+    "EFF_BAN_USE": "EFF_BAN_USE:<CARD_KEY>[:<TGT>[:<DUR>]] | prohibit TGT from using or playing cards matching CARD_KEY (ALIAS key) during DUR.",
+    "EFF_BAN_CATEGORY": "EFF_BAN_CATEGORY:<CATEGORY>[:<TGT>[:<DUR>]] | prohibit TGT from using cards of CATEGORY (basic|trick|equip) during DUR.",
+    "EFF_IMMUNE": "EFF_IMMUNE:<FLAG>[:<TGT>[:<DUR>]] | grant immunity FLAG (DELAYED_TRICK_TARGET|CHAIN|FLIP|ALL_DAMAGE|REQUISITION_TARGET|DODGE_RESPONSE).",
+    "EFF_IGNORE_STRIKE_LIMIT": "EFF_IGNORE_STRIKE_LIMIT[:<TGT>] | exempt TGT strikes from the per-turn strike count cap.",
+    "EFF_STRIKE_LIMIT_MOD": "EFF_STRIKE_LIMIT_MOD:<DELTA>[:<TGT>] | adjust TGT per-turn strike count cap by DELTA (dynamic expression allowed, e.g. lost_hp(self)).",
+    "EFF_RANGE_MOD": "EFF_RANGE_MOD:<DELTA>[:<TGT>[:<DUR>]] | adjust TGT attack range by DELTA (dynamic expression allowed, e.g. marker_count(self,VINE)).",
+    "EFF_DIST_MOD": "EFF_DIST_MOD:<DELTA>[:<TGT>[:<DUR>]] | adjust the distance OTHER players compute to TGT by DELTA (or ALL for global modifier).",
+    "EFF_HAND_LIMIT_MOD": "EFF_HAND_LIMIT_MOD:<DELTA>[:<TGT>[:<DUR>]] | adjust TGT hand limit by DELTA.",
+    "EFF_IGNORE_DISTANCE": "EFF_IGNORE_DISTANCE[:<TGT>[:<DUR>]] | TGT strikes ignore distance requirements.",
+    "EFF_EXTRA_TARGET": "EFF_EXTRA_TARGET:<N>[:<SCOPE>] | allow N additional targets on the current (or NEXT_STRIKE) strike.",
+    "EFF_ADD_TARGET": "EFF_ADD_TARGET:<PSEUDO_ID>:<CARD_KEY>:<FLAGS> | expose a pseudo-target (e.g. BOSS) to CARD_KEY with FLAGS (IGNORE_DISTANCE).",
+    "EFF_SET_ENV": "EFF_SET_ENV:<ENV_ID> | activate the single global environment ENV_ID (FROST|BLISS|VOID|SPACE|MOON|MARS) and enable its registered hooks.",
+    "EFF_REDIRECT_TARGET": "EFF_REDIRECT_TARGET:<NEW_CONTROLLER> | override the target selection of the current card to a target chosen by NEW_CONTROLLER.",
+    "EFF_RESOLVE_MAIL": "EFF_RESOLVE_MAIL | resolve the pending mail choice using stored MAIL_PENDING state (used as a hook body in songxin).",
+    "EFF_JUDGE": "EFF_JUDGE:<N>[:<TGT>] | perform N judgment(s) for TGT and broadcast BEFORE_JUDGE / ON_JUDGE_REVEAL / BEFORE_JUDGE_EFFECT / AFTER_JUDGE.",
+    "EFF_JUDGE_MODIFY": "EFF_JUDGE_MODIFY:<MODE> | modify the effective judge result at BEFORE_JUDGE_EFFECT: REPLACE_WITH_PLAYED_CARD | REDRAW | OVERRIDE_SUIT_RANK_WITH_PLAYED_CARD (prompt 5.5-2)."
+  },
+  "stats": {
+    "skill_total": 95,
+    "hero_total": 42,
+    "trigger_distribution": {
+      "PHASE_START": 44,
+      "GAME_START": 10,
+      "AFTER_DAMAGE": 8,
+      "TURN_START": 6,
+      "BEFORE_DAMAGE": 5,
+      "AFTER_USE_CARD": 3,
+      "BECOME_TARGET": 3,
+      "BEFORE_JUDGE_EFFECT": 3,
+      "BEFORE_USE_CARD": 2,
+      "ON_DYING": 2,
+      "TARGET_CONFIRMED": 2,
+      "AFTER_PLAY_CARD": 1,
+      "BEFORE_HP_CHANGE": 1,
+      "BEFORE_PLAY_CARD": 1,
+      "ON_CARD_LOST": 1,
+      "ON_HP_CHANGE": 1,
+      "ROUND_START": 1,
+      "TURN_END": 1
+    },
+    "type_distribution": {
+      "normal": 59,
+      "locked": 30,
+      "ultimate": 4,
+      "awakening": 2
+    },
+    "limit_domain_distribution": {
+      "PER_TURN": 40,
+      "LIMIT_NONE": 32,
+      "PER_GAME": 17,
+      "PER_ROUND": 6
+    },
+    "primitive_count": 63,
+    "skills_with_extra_triggers": 26,
+    "skills_with_card_refs": 31
+  }
+}

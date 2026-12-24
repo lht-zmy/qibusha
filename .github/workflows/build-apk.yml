@@ -64,21 +64,23 @@ jobs:
       # ---------- 平台约束 ----------
       # capacitor.config.json 里写了 orientation/cleartext 的意图，
       # 但 Capacitor 生成的 AndroidManifest.xml 默认允许明文且跟随系统旋转，
-      # 这里直接改 manifest，确保「竖屏锁定 + 禁止 HTTP 明文」真正生效。
-      - name: 锁定竖屏并禁止明文 HTTP
+      # 这里直接改 manifest，确保「横屏锁定 + 禁止 HTTP 明文」真正生效。
+      # 注意：游戏是 16:9 横屏牌桌，历史版本误锁 portrait 导致「请横屏游玩」提示出现
+      # 却无法旋转设备；sensorLandscape 允许正反两个横屏方向，禁止竖屏。
+      - name: 锁定横屏并禁止明文 HTTP
         run: |
           python3 - <<'PY'
           import re
           p = 'android/app/src/main/AndroidManifest.xml'
           s = open(p, encoding='utf-8').read()
 
-          # 竖屏：把主 Activity 的 screenOrientation 设为 portrait
+          # 横屏：把主 Activity 的 screenOrientation 设为 sensorLandscape
           if 'android:screenOrientation' in s:
               s = re.sub(r'android:screenOrientation="[^"]*"',
-                         'android:screenOrientation="portrait"', s)
+                         'android:screenOrientation="sensorLandscape"', s)
           else:
               s = re.sub(r'(<activity\b[^>]*?)(/?>)',
-                         lambda m: m.group(1) + ' android:screenOrientation="portrait"' + m.group(2),
+                         lambda m: m.group(1) + ' android:screenOrientation="sensorLandscape"' + m.group(2),
                          s, count=1)
 
           # 禁止明文 HTTP：application 节点关闭 usesCleartextTraffic
@@ -91,7 +93,8 @@ jobs:
                          s, count=1)
 
           open(p, 'w', encoding='utf-8').write(s)
-          print('Manifest patched: portrait + no cleartext.')
+          assert 'android:screenOrientation="sensorLandscape"' in s
+          print('Manifest patched: sensorLandscape + no cleartext.')
           PY
 
       # ---------- 构建 ----------

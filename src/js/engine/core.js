@@ -1,15 +1,16 @@
 /*
- * 七步杀 · 对局引擎 core.js
+ * Qibusha v2 - Engine Core
  * ---------------------------------------------------------------------------
- * 依赖加载约定（重要）：
- *   浏览器 / Capacitor 的 <script> 顺序为：
- *     data/heroes.js → data/weapons.js → data/cards.js
- *     → engine/cards.js → engine/skills.js → engine/core.js
- *     → ai/ai.js → ui/render.js → ui/input.js → main.js
- *   data 文件由 design-strategist 产出，采用 module.exports 或 window.QBS 聚合均可；
- *   index.html 内的轻量适配脚本会把 module.exports 转存到 QBS，因此 core 只从
- *   QBS / require 读取，绝不直接写 data 文件。
- *   engine 层不引用 DOM、不引用 audio，只通过 on(event, cb) 广播事件。
+ * Architecture invariants (docs/qibusha-engine-spec.md):
+ *   1. Logic layer contains NO Chinese literals. All identifiers are English IDs.
+ *      Chinese text is resolved only at the presentation boundary via lang-zh.json.
+ *   2. Everything is timing-driven. No polling of skills in turn loops.
+ *   3. Resolution stack supports push / pause / resume / nested interrupts
+ *      (dying, responses, chained damage conduction).
+ *
+ * UMD: browser uses globalThis.QBS; Node uses require().
+ * Data loading order: alias.json, cards.json, lang-zh.json, heroes.js,
+ *                     optional tools/skills-spec.json.
  */
 (function (root, factory) {
   var ns = (typeof globalThis !== 'undefined' ? globalThis.QBS : null) || (root && root.QBS) || {};
@@ -21,286 +22,338 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (Core, QBS) {
   'use strict';
 
-  function dep(key, rel) {
-    if (QBS[key]) return QBS[key];
+  // -------------------------------------------------------------------------
+  // Enums (single source of truth for timings and limit domains)
+  // -------------------------------------------------------------------------
+  var TIMING = {
+    GAME_START: 'GAME_START',
+    ROUND_START: 'ROUND_START',
+    TURN_START: 'TURN_START',
+    PHASE_START: 'PHASE_START',
+    PHASE_END: 'PHASE_END',
+    TURN_END: 'TURN_END',
+    ROUND_END: 'ROUND_END',
+    BEFORE_USE_CARD: 'BEFORE_USE_CARD',
+    AFTER_USE_CARD: 'AFTER_USE_CARD',
+    BEFORE_PLAY_CARD: 'BEFORE_PLAY_CARD',
+    AFTER_PLAY_CARD: 'AFTER_PLAY_CARD',
+    BECOME_TARGET: 'BECOME_TARGET',
+    TARGET_CONFIRMED: 'TARGET_CONFIRMED',
+    BEFORE_DAMAGE: 'BEFORE_DAMAGE',
+    ON_DAMAGE: 'ON_DAMAGE',
+    AFTER_DAMAGE: 'AFTER_DAMAGE',
+    BEFORE_JUDGE: 'BEFORE_JUDGE',
+    ON_JUDGE_REVEAL: 'ON_JUDGE_REVEAL',
+    BEFORE_JUDGE_EFFECT: 'BEFORE_JUDGE_EFFECT',
+    AFTER_JUDGE: 'AFTER_JUDGE',
+    BEFORE_HP_CHANGE: 'BEFORE_HP_CHANGE',
+    ON_HP_CHANGE: 'ON_HP_CHANGE',
+    ON_DYING: 'ON_DYING',
+    ON_DYING_RECOVER: 'ON_DYING_RECOVER',
+    ON_DEATH: 'ON_DEATH',
+    ON_CARD_GAINED: 'ON_CARD_GAINED',
+    ON_CARD_LOST: 'ON_CARD_LOST',
+    ON_EQUIP_CHANGE: 'ON_EQUIP_CHANGE',
+    ON_GAME_OVER: 'ON_GAME_OVER',
+    ON_RESPONSE: 'ON_RESPONSE'
+  };
+  Core.TIMING = TIMING;
+  Core.LIMIT = {
+    LIMIT_NONE: 'LIMIT_NONE',
+    PER_PHASE: 'PER_PHASE',
+    PER_TURN: 'PER_TURN',
+    PER_ROUND: 'PER_ROUND',
+    PER_GAME: 'PER_GAME'
+  };
+  Core.CATEGORY = { BASIC: 'basic', TRICK: 'trick', EQUIP: 'equip' };
+  Core.MAX_ROUNDS = 30;
+  Core.ROLES = ['lord', 'loyalist', 'rebel', 'rebel', 'traitor'];
+  Core.MODES = {
+    duel: { id: 'duel', seats: 2, roles: ['duelist', 'duelist'], selection: 5,
+            lordFirst: false, firstDrawDelta: -1, maxDistance: 1 },
+    identity5: { id: 'identity5', seats: 5, roles: ['lord', 'loyalist', 'rebel', 'rebel', 'traitor'],
+                 selection: 3, lordFirst: true, firstDrawDelta: 0, maxDistance: 2 },
+    identity8: { id: 'identity8', seats: 8,
+                 roles: ['lord', 'loyalist', 'loyalist', 'rebel', 'rebel', 'rebel', 'rebel', 'traitor'],
+                 selection: 3, lordFirst: true, firstDrawDelta: 0, maxDistance: 4 }
+  };
+  Core.JUDGE_CAPACITY = 2;
+
+  // -------------------------------------------------------------------------
+  // Data layer (JSON only; no embedded card or skill names)
+  // -------------------------------------------------------------------------
+  function loadJSON(name, rel) {
+    if (QBS[name] !== undefined && QBS[name] !== null) return QBS[name];
     if (typeof require === 'function') {
-      try { return require(rel); } catch (e) { /* 数据尚未产出时按契约字段降级 */ }
+      try { return require(rel); } catch (e) { /* browser path below */ }
+    }
+    if (typeof XMLHttpRequest !== 'undefined') {
+      try {
+        var script = typeof document !== 'undefined' && document.currentScript;
+        var base = (script && script.src) ? script.src.replace(/[^/]*$/, '') : 'js/engine/';
+        var url = rel.indexOf('../') === 0 ? base + rel.replace(/^\.\.\//, '../') : rel;
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', url, false);
+        xhr.send(null);
+        if (xhr.status === 200 || xhr.status === 0) return JSON.parse(xhr.responseText);
+      } catch (e) { /* offline/file fallback */ }
     }
     return null;
   }
-  var Cards = dep('Cards', './cards.js') || {};
-  var Skills = dep('Skills', './skills.js') || {};
-
-  // -------------------------------------------------------------------------
-  // 基础工具
-  // -------------------------------------------------------------------------
   function asArray(v) {
     if (!v) return [];
     if (Array.isArray(v)) return v;
-    if (v.cards) return asArray(v.cards);
-    if (typeof v === 'object') return Object.keys(v).map(function (k) { return v[k]; });
+    if (Array.isArray(v.HEROES)) return v.HEROES;
+    if (Array.isArray(v.skills)) return v.skills;
+    if (Array.isArray(v.cards)) return v.cards;
     return [];
   }
-  function getData(key, rel) {
-    if (QBS[key]) return QBS[key];
-    if (typeof require === 'function') {
-      try {
-        var m = require(rel);
-        if (key === 'CARD_DATA') return m; // 一份 module 导出多张表
-        if (m && typeof m === 'object' && m[key] !== undefined) return m[key];
-        return m;
-      } catch (e) { /* 数据文件尚未到位 */ }
-    }
-    return null;
-  }
-  var HEROES = asArray(getData('HEROES', '../data/heroes.js'));
-  var WEAPONS = asArray(getData('WEAPONS', '../data/weapons.js'));
-  var CARD_DATA = getData('CARD_DATA', '../data/cards.js') || {};
-  var BASIC_DATA = asArray(QBS.BASIC_CARDS || CARD_DATA.BASIC_CARDS);
-  var TRICK_DATA = asArray(QBS.TRICK_CARDS || CARD_DATA.TRICK_CARDS);
-  var DECK_RECIPE = QBS.DECK_RECIPE || CARD_DATA.DECK_RECIPE || null;
-  var IDENTITY_DATA = asArray(QBS.IDENTITY_CARDS || CARD_DATA.IDENTITY_CARDS);
 
-  function normalizeName(s) {
-    return String(s == null ? '' : s).replace(/[\s「」【】《》：:·]/g, '').trim();
-  }
-  function aliasName(n) {
-    var map = {
-      '顺手牵羊': '顺手牵羊', '顺手': '顺手牵羊',
-      '过河拆桥': '过河拆桥', '过拆': '过河拆桥',
-      '无中生有': '无中生有', '无中': '无中生有',
-      '南蛮入侵': '南蛮入侵', '南蛮': '南蛮入侵',
-      '万箭齐发': '万箭齐发', '万箭': '万箭齐发',
-      '桃园结义': '桃园结义', '桃园': '桃园结义',
-      '五谷丰登': '五谷丰登', '五谷': '五谷丰登',
-      '借刀杀人': '借刀杀人', '借刀': '借刀杀人',
-      '无懈可击': '无懈可击', '无懈': '无懈可击',
-      '乐不思蜀': '乐不思蜀', '兵粮寸断': '兵粮寸断', '兵粮': '兵粮寸断'
-    };
-    var k = normalizeName(n);
-    return map[k] || k;
-  }
-  function findMeta(list, name) {
-    var key = normalizeName(name);
-    for (var i = 0; i < list.length; i++) {
-      var it = list[i];
-      if (typeof it === 'string') {
-        if (normalizeName(it) === key) return { name: aliasName(it) };
-      } else if (it && typeof it === 'object') {
-        if (normalizeName(it.name) === key || normalizeName(it.id) === key || normalizeName(it.key) === key) return it;
+  var Data = {
+    cards: asArray(loadJSON('CARDS_JSON', '../data/cards.json')),
+    lang: loadJSON('LANG_ZH', '../data/lang-zh.json') || { cards: {}, skills: {}, heroes: {}, ui: {}, phases: {}, identities: {} },
+    alias: loadJSON('ALIAS', '../data/alias.json') || { strict: true, aliases: {}, strip_pattern: '[\\s「」【】《》：:·]' },
+    heroes: asArray(loadJSON('HEROES', '../data/heroes.js')),
+    skillsSpec: asArray(loadJSON('SKILLS_SPEC', '../../../tools/skills-spec.json') ||
+                        loadJSON('SKILLS_SPEC', '../data/skills-spec.json')),
+    // SG40 additions (design-strategist configs preferred; fallback bundled for early integration)
+    modes: loadJSON('MODES', '../data/modes.json') || null,
+    sg40Spec: asArray(loadJSON('SG40_SPEC', '../data/sg40-spec.json') ||
+                      loadJSON('SG40_SPEC', '../../../tools/sg40-spec.json') ||
+                      loadJSON('SG40_SPEC', '../data/sg40-spec-fallback.json')),
+    sg40Data: loadJSON('SG40_DATA', '../../../tools/sg40-data.json') ||
+              loadJSON('SG40_DATA', '../data/sg40-data.json')
+  };
+  Data.skillsSpec = Data.skillsSpec.concat(Data.sg40Spec);
+  Data.cardById = Object.create(null);
+  Data.cardByKey = Object.create(null);
+  Data.cardByNameKey = Object.create(null);
+  Data.cards.forEach(function (d) {
+    Data.cardById[d.card_id] = d;
+    Data.cardByKey[d.key] = d;
+    Data.cardByNameKey[d.name_key] = d;
+  });
+  Data.heroById = Object.create(null);
+  Data.heroes.forEach(function (h) { Data.heroById[h.id] = h; });
+  Data.skillById = Object.create(null);
+  Data.lordSkillIds = Object.create(null);
+  Data.skillsSpec.forEach(function (s) {
+    if (s && (s.skill_id || s.id)) {
+      var sid = s.skill_id || s.id;
+      Data.skillById[sid] = s;
+      if (s.type === 'lord' || s.is_lord_skill || s.lord_skill) {
+        Data.lordSkillIds[sid] = true;
       }
     }
+  });
+  (Data.lang.sg40_lord_skill_ids || []).forEach(function (sid) { Data.lordSkillIds[sid] = true; });
+  Data.banMustIds = (Data.lang.sg40_must_ban || []).slice();
+  Data.banSuggestIds = (Data.lang.sg40_suggest_ban || []).slice();
+  Data.banReasons = Data.lang.ban_reasons || {};
+  Core.Data = Data;
+
+  function isLordSkill(sid) { return !!Data.lordSkillIds[sid]; }
+  Data.isLordSkill = isLordSkill;
+  Core.isLordSkill = isLordSkill;
+
+  /** Public hero catalogue (82 = 42 QBS + 40 free SG40). */
+  Core.listHeroes = function () { return Data.heroes.slice(); };
+  /** Public ban reasons keyed by hero_id. */
+  Core.banReasons = function () { return Object.assign({}, Data.banReasons); };
+  /**
+   * Selection pool for mode entry UI.
+   * @param {{mode:string, duelBalance?:boolean, seed?:number, exclude?:string[]}} opts
+   */
+  Core.getSelectionPool = function (opts) {
+    opts = opts || {};
+    var mode = Core.MODES[opts.mode] ? opts.mode : 'identity5';
+    var cfg = Core.MODES[mode];
+    var rng = makeRng(opts.seed == null ? (Date.now() >>> 0) : (Number(opts.seed) || 1));
+    var banned = Data.banMustIds.slice();
+    if (mode === 'duel' && opts.duelBalance) banned = banned.concat(Data.banSuggestIds);
+    var exclude = (opts.exclude || []).slice().concat(banned);
+    var pool = Data.heroes.filter(function (h) {
+      return exclude.indexOf(h.id) < 0 && h.is_free !== false;
+    });
+    var offers = shuffle(pool.slice(), rng).slice(0, cfg.selection).map(function (h) { return h.id; });
+    return {
+      mode: mode, seats: cfg.seats, selection: cfg.selection,
+      offers: offers, banned: banned,
+      mustBan: Data.banMustIds.slice(),
+      suggestBan: Data.banSuggestIds.slice(),
+      duelBalance: !!opts.duelBalance,
+      banReasons: Data.banReasons
+    };
+  };
+
+  var stripRe = new RegExp(Data.alias.strip_pattern || '[\\s「」【】《》：:·]', 'g');
+  function strip(s) { return String(s == null ? '' : s).replace(stripRe, '').trim(); }
+
+  /**
+   * Strict alias resolution. Any unmapped non-empty name throws ALIAS_UNMAPPED.
+   * Never silently degrade to null / empty card.
+   */
+  function normalize(input) {
+    if (input == null) return null;
+    if (typeof input === 'object') {
+      if (input.key) return normalize(input.key);
+      if (input.name_key) return normalize(input.name_key);
+      if (input.card_id) return normalize(input.card_id);
+      return null;
+    }
+    var s = String(input).trim();
+    if (!s) return null;
+    var map = Data.alias.aliases || {};
+    if (map[s] !== undefined) return map[s];
+    var k = strip(s);
+    if (map[k] !== undefined) return map[k];
+    var lower = k.toLowerCase();
+    if (map[lower] !== undefined) return map[lower];
+    if (Data.cardById[s]) return Data.cardById[s].key;
+    if (Data.cardByNameKey[s]) return Data.cardByNameKey[s].key;
+    if (Data.cardByKey[s]) return s;
+    var err = new Error('ALIAS_UNMAPPED: ' + s);
+    err.code = 'ALIAS_UNMAPPED';
+    throw err;
+  }
+  function t(nameKey) {
+    return (Data.lang.cards && Data.lang.cards[nameKey]) ||
+           (Data.lang.effects && Data.lang.effects[nameKey]) ||
+           (Data.lang.ui && Data.lang.ui[nameKey]) ||
+           (Data.lang.phases && Data.lang.phases[nameKey]) || nameKey || '';
+  }
+  function promptText(key, allow) {
+    if (!key) return '';
+    var ui = Data.lang.ui || {};
+    if (allow && ui['prompt.' + allow]) return ui['prompt.' + allow];
+    if (String(key).indexOf('response.') === 0) {
+      var k = 'prompt.' + String(key).slice(9);
+      if (ui[k]) return ui[k];
+    }
+    return ui[key] || key;
+  }
+  function skillText(skillId, field) {
+    var s = Data.lang.skills && Data.lang.skills[skillId];
+    return s ? (s[field || 'name'] || '') : skillId;
+  }
+  function heroText(heroId, field) {
+    var h = Data.lang.heroes && Data.lang.heroes[heroId];
+    return h ? (h[field] || '') : heroId;
+  }
+  function defOf(card) {
+    if (!card) return null;
+    if (card.card_id && Data.cardById[card.card_id]) return Data.cardById[card.card_id];
+    if (card.key && Data.cardByKey[card.key]) return Data.cardByKey[card.key];
+    if (card.name_key && Data.cardByNameKey[card.name_key]) return Data.cardByNameKey[card.name_key];
     return null;
   }
-  function inferEquipSlot(name) {
-    var n = aliasName(name);
-    if (/马|的卢|赤兔|绝影|爪黄飞电/.test(n)) return /-1|-马| minus /.test(n) ? 'horseMinus' : 'horsePlus';
-    if (/甲|盾|仁王|八卦/.test(n)) return 'armor';
-    return 'weapon';
-  }
-  function inferType(name) {
-    var n = aliasName(name);
-    if (['杀', '闪', '桃', '酒', '杀', 'dodge', 'peach', 'slash'].indexOf(n) >= 0) return 'basic';
-    if (['顺手牵羊', '过河拆桥', '无中生有', '决斗', '南蛮入侵', '万箭齐发', '桃园结义', '五谷丰登', '借刀杀人', '无懈可击', '乐不思蜀', '兵粮寸断'].indexOf(n) >= 0) return 'trick';
-    return 'equip';
-  }
-  function cardMeta(nameOrCard) {
-    var src = nameOrCard && typeof nameOrCard === 'object' && !Array.isArray(nameOrCard) ? nameOrCard : null;
-    var name = typeof nameOrCard === 'string' ? nameOrCard : (src && (src.name || src.id));
-    var basic = findMeta(BASIC_DATA, name) || findMeta(BASIC_DATA, src && src.id);
-    var trick = findMeta(TRICK_DATA, name) || findMeta(TRICK_DATA, src && src.id);
-    var weapon = findMeta(WEAPONS, name) || findMeta(WEAPONS, src && src.id);
-    var meta = basic || trick || weapon || src || { name: name };
-    var type = inferType(name);
-    if (src && src.type) type = src.type;
-    if (basic) type = 'basic';
-    if (trick) type = 'trick';
-    if (weapon) type = 'equip';
+  function cardView(card) {
+    if (!card) return null;
+    var d = Object.assign({}, defOf(card) || {}, card);
+    var langName = t(d.name_key);
     return {
-      id: meta.id,
-      name: aliasName(meta.name || name),
-      displayName: meta.name || name,
-      type: type,
-      range: meta.range || (src && src.range) || 1,
-      effect: meta.effect || meta.text || '',
-      desc: meta.desc || '',
-      art: meta.art || '',
-      suit: src && src.suit,
-      rank: src && src.rank,
-      raw: meta
+      uid: card.card_id || card.uid,
+      id: card.card_id || card.uid,
+      card_id: card.card_id || card.uid,
+      key: d.key,
+      name_key: d.name_key,
+      name: d.key,                         // English ID for logic
+      displayName: langName,               // Chinese only at UI boundary
+      type: d.category,
+      category: d.category,
+      sub_type: d.sub_type,
+      damage_type: d.damage_type,
+      effect_id: d.effect_id,
+      targeting: d.targeting,
+      suit: d.suit,
+      color: d.color,
+      rank: d.rank,
+      rank_label: d.rank_label || String(d.rank),
+      range: d.attack_range || 0,
+      attack_range: d.attack_range || 0,
+      slot: d.slot || null,
+      tags: (d.tags || []).slice(),
+      effect: (Data.lang.card_effects && Data.lang.card_effects[d.name_key]) || '',
+      desc: (Data.lang.card_effects && Data.lang.card_effects[d.name_key]) || '',
+      virtual: !!card.virtual
     };
   }
+  Data.t = t;
+  Data.normalize = normalize;
+  Data.defOf = defOf;
+  Data.cardView = cardView;
+  Data.skillText = skillText;
+  Data.heroText = heroText;
+  Core.Data = Data;
+  Core.normalize = normalize;
+
+  // -------------------------------------------------------------------------
+  // Helpers
+  // -------------------------------------------------------------------------
   function makeRng(seed) {
     var s = (typeof seed === 'number' && isFinite(seed)) ? (seed >>> 0) : (Date.now() >>> 0);
     return function () {
-      s |= 0; s = (s + 0x6D2B79F5) | 0;
-      var t = Math.imul(s ^ (s >>> 15), 1 | s);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      s = (s + 0x6D2B79F5) >>> 0;
+      var t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
   function shuffle(arr, rng) {
     for (var i = arr.length - 1; i > 0; i--) {
       var j = Math.floor(rng() * (i + 1));
-      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+      var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
     }
     return arr;
   }
+  function cloneCard(d, uid, virtual) {
+    var c = Object.assign({}, d, { uid: uid || d.card_id, card_id: uid || d.card_id, markers: {} });
+    if (virtual) c.virtual = true;
+    return c;
+  }
+  function ruleLine(g, ev, data) {
+    function tag(k, v) { return v == null ? '' : '[' + k + '=' + v + ']'; }
+    return '[turn=' + g.round + ']' +
+      tag('phase', g.phase) +
+      tag('event', ev) +
+      tag('src', data.src != null ? 'P' + data.src : null) +
+      tag('dst', data.dst != null ? 'P' + data.dst : null) +
+      tag('type', data.type) +
+      tag('value', data.value) +
+      tag('by', data.by) +
+      (data.extra ? tag('extra', data.extra) : '');
+  }
+  Core.ruleLine = ruleLine;
 
   // -------------------------------------------------------------------------
-  // 牌堆
+  // Game instance
   // -------------------------------------------------------------------------
-  var DEFAULT_RECIPE = [
-    ['杀', 30], ['闪', 15], ['桃', 8], ['酒', 5],
-    ['顺手牵羊', 3], ['过河拆桥', 3], ['无中生有', 3], ['决斗', 3],
-    ['南蛮入侵', 3], ['万箭齐发', 2], ['桃园结义', 1], ['五谷丰登', 2],
-    ['借刀杀人', 2], ['无懈可击', 7], ['乐不思蜀', 3], ['兵粮寸断', 3]
-  ];
-  var SUITS = ['spade', 'heart', 'club', 'diamond'];
-  function metaByKey(key) {
-    var groups = [BASIC_DATA, TRICK_DATA, WEAPONS];
-    for (var i = 0; i < groups.length; i++) {
-      for (var j = 0; j < groups[i].length; j++) {
-        var it = groups[i][j];
-        if (it && typeof it === 'object' && (it.id === key || normalizeName(it.name) === normalizeName(key))) return it;
-      }
-    }
-    return null;
-  }
-  function recipeEntries(recipe) {
-    var out = [];
-    if (!recipe) return DEFAULT_RECIPE.map(function (e) { return [cardMeta(e[0]), e[1]]; });
-    if (Array.isArray(recipe)) {
-      recipe.forEach(function (e) {
-        if (typeof e === 'string') out.push([cardMeta(e), 1]);
-        else if (Array.isArray(e)) out.push([cardMeta(e[0]), Number(e[1]) || 1]);
-        else if (e && e.name) out.push([cardMeta(e), Number(e.count || 1) || 1]);
-      });
-    } else if (typeof recipe === 'object') {
-      var skip = { total: 1, note: 1, suitCycle: 1, rankCycle: 1, identity: 1 };
-      Object.keys(recipe).forEach(function (group) {
-        if (skip[group]) return;
-        var v = recipe[group];
-        if (group === 'weapons') {
-          WEAPONS.forEach(function (w) { out.push([cardMeta(w), 1]); });
-          return;
-        }
-        if (typeof v === 'number') {
-          var m0 = cardMeta(metaByKey(group) || group);
-          out.push([m0, v]);
-        } else if (v && typeof v === 'object') {
-          Object.keys(v).forEach(function (k) {
-            // B07: metaByKey 返回的是原始数据对象，缺 displayName/effect/desc/art/range，
-            // 必须经 cardMeta 补全后再入牌堆，否则大量牌字段为 undefined。
-            var meta = cardMeta(metaByKey(k) || k);
-            out.push([meta, Number(v[k]) || 0]);
-          });
-        }
-      });
-    }
-    return out.length ? out : DEFAULT_RECIPE.map(function (e) { return [cardMeta(e[0]), e[1]]; });
-  }
-  Core.buildDeck = function (opts) {
-    opts = opts || {};
-    var rng = opts.rng || makeRng(opts.seed);
-    var recipe = opts.recipe || DECK_RECIPE;
-    var suits = (recipe && recipe.suitCycle) || SUITS;
-    var ranks = (recipe && recipe.rankCycle) || ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-    var cards = [];
-    var entries = recipeEntries(recipe);
-    var ci = 0;
-    entries.forEach(function (entry) {
-      var meta = entry[0];
-      var count = Math.max(0, Math.min(60, Number(entry[1]) || 0));
-      for (var i = 0; i < count; i++) {
-        ci++;
-        cards.push({
-          uid: 'c' + ci,
-          id: meta.id,
-          name: meta.name,
-          displayName: meta.displayName,
-          type: meta.type,
-          suit: suits[ci % suits.length],
-          rank: ranks[ci % ranks.length],
-          range: meta.range,
-          effect: meta.effect,
-          desc: meta.desc,
-          art: meta.art
-        });
-      }
-    });
-    if (!cards.length) {
-      DEFAULT_RECIPE.forEach(function (e) {
-        ci++;
-        var meta = cardMeta(e[0]);
-        cards.push({ uid: 'c' + ci, name: meta.name, displayName: meta.displayName, type: meta.type, suit: SUITS[ci % 4], rank: (ci % 13) + 1, range: meta.range });
-      });
-    }
-    return shuffle(cards, rng);
-  };
-
-  // -------------------------------------------------------------------------
-  // 游戏实例
-  // -------------------------------------------------------------------------
-  var ROLES = ['lord', 'loyalist', 'rebel', 'rebel', 'traitor'];
-  function heroById(id) {
-    for (var i = 0; i < HEROES.length; i++) if (HEROES[i] && HEROES[i].id === id) return HEROES[i];
-    return null;
-  }
-  function pickHero(rng, used) {
-    if (!HEROES.length) return null;
-    var pool = HEROES.filter(function (h) { return h && used.indexOf(h.id) < 0; });
-    if (!pool.length) pool = HEROES;
-    return pool[Math.floor(rng() * pool.length)];
-  }
-  function nextAlive(g, from) {
-    for (var i = 1; i <= g.players.length; i++) {
-      var p = g.players[(from + i) % g.players.length];
-      if (!p.dead) return p.id;
-    }
-    return from;
-  }
-  function alivePlayers(g) { return g.players.filter(function (p) { return !p.dead; }); }
-  function seatDistance(g, a, b) {
-    var n = g.players.length;
-    var d = Math.abs(a - b) % n;
-    return Math.min(d, n - d);
-  }
-  function cardInHand(p, uid) {
-    for (var i = 0; i < p.hand.length; i++) if (p.hand[i].uid === uid) return p.hand[i];
-    return null;
-  }
-  function removeCardFromHand(p, uid) {
-    for (var i = 0; i < p.hand.length; i++) {
-      if (p.hand[i].uid === uid) return p.hand.splice(i, 1)[0];
-    }
-    return null;
-  }
-  function cardView(c) {
-    if (!c) return null;
-    return { uid: c.uid, name: c.name, displayName: c.displayName || c.name, type: c.type, suit: c.suit, rank: c.rank, range: c.range, effect: c.effect || c.desc || '' };
-  }
-
-  var MAX_ROUNDS = 30; // 规则文档第9节：30 轮硬上限，保证 AI 对局必然终止
-
   function createGame(opts) {
     opts = opts || {};
     var rngSeed = opts.seed == null ? (Date.now() % 2147483647) : (Number(opts.seed) || 1);
-    var s = rngSeed >>> 0;
-    function rng() {
-      s = (s + 0x6D2B79F5) >>> 0;
-      var t = s;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    }
+    var rng = makeRng(rngSeed);
+    var mode = Core.MODES[opts.mode] ? opts.mode : 'identity5';
+    var modeCfg = Core.MODES[mode];
+    var seatCount = modeCfg.seats;
+    var duelBalance = !!opts.duelBalance;
+    var Cards = QBS.Cards || (typeof require === 'function' ? require('./cards.js') : null);
+    var Skills = QBS.Skills || (typeof require === 'function' ? require('./skills.js') : null);
+    if (Cards && Cards.bindCore) Cards.bindCore(Core);
+    if (Skills && Skills.bindCore) Skills.bindCore(Core);
 
     var g = {
       seed: rngSeed,
+      mode: mode,
+      seatCount: seatCount,
+      duelBalance: duelBalance,
+      firstPlayer: modeCfg.lordFirst ? 0 : Math.floor(rng() * seatCount),
+      winnerPid: null,
+      playerCount: seatCount,
       players: [],
-      deck: Core.buildDeck({ seed: rngSeed }),
+      deck: [],
       discard: [],
-      current: 0,
+      current: modeCfg.lordFirst ? 0 : Math.floor(rng() * seatCount),
       phase: 'prepare',
       round: 1,
       pending: null,
@@ -310,51 +363,32 @@
       winner: null,
       duel: false,
       log: [],
+      stack: [],
+      distanceCache: Object.create(null),
       flags: {
-        slashUsed: {}, slashLimit: {}, wine: {}, damageBonus: {}, extraTargets: {},
-        noDodge: {}, immuneDamage: {}, immuneChain: {}, immuneFlip: {}, immuneDiscardEquip: {},
-        damageAsHeal: {}, preventDamage: {},
-        rangeMod: {}, rangeOverride: {}, distMod: {},
-        canUseKill: {}, canUseTrick: {}, skippedDraw: {}, skippedPlay: {}, usedSkills: {},
-        revealedHands: {}
+        wineUsed: {}, strikeUsed: {}, strikeLimit: {}, damageBonus: {},
+        extraTargets: {}, noDodge: {}, immuneDamage: {}, immuneChain: {},
+        immuneFlip: {}, immuneDiscardEquip: {}, damageAsHeal: {},
+        preventDamage: {}, rangeMod: {}, rangeOverride: {}, distMod: {},
+        canUseStrike: {}, canUseTrick: {}, skippedDraw: {}, skippedPlay: {},
+        usedSkills: {}, revealedHands: {}, dodgeRequired: {}, ignoreArmor: {},
+        ignoreDistance: {}, ignoreStrikeLimit: {}, banUse: {}
       },
       judgeQueue: [],
+      judgeModifiers: [],
+      lastJudge: null,
+      _judgeSeq: 0,
       _cb: {},
       _cbId: 0,
-      _seenGameStart: false
+      _stackSeq: 0,
+      _seenGameStart: false,
+      stats: { distanceInvalidations: 0, stackPushes: 0, stackPauses: 0, stackResumes: 0 }
     };
+    g.current = g.firstPlayer;
+    Data.cards.forEach(function (d, i) { g.deck.push(cloneCard(d)); });
+    shuffle(g.deck, rng);
 
-    var usedHero = [];
-    var given = opts.heroIds || [];
-    for (var i = 0; i < 5; i++) {
-      var humanSlot = opts.selfSlot == null ? 0 : Number(opts.selfSlot);
-      var h = (i === humanSlot && opts.humanHeroId) ? heroById(opts.humanHeroId) : null;
-      if (!h && given[i]) h = heroById(given[i]);
-      if (!h) h = pickHero(rng, usedHero);
-      if (h) usedHero.push(h.id);
-      var baseHp = (h && Number(h.hp)) || 3;
-      var role = ROLES[i];
-      var maxHp = baseHp + (role === 'lord' ? 1 : 0);
-      g.players.push({
-        id: i,
-        name: (opts.names && opts.names[i]) || (h && h.name) || ('玩家' + (i + 1)),
-        heroId: h ? h.id : ('fallback_' + i),
-        heroName: h ? (h.name || h.title) : ('武将' + (i + 1)),
-        heroData: h || { id: 'fallback_' + i, name: '武将' + (i + 1), hp: 3, skills: [] },
-        role: role,
-        hp: maxHp,
-        maxHp: maxHp,
-        hand: [],
-        equip: { weapon: null, armor: null, horsePlus: null, horseMinus: null },
-        judge: [],
-        chained: false,
-        flipped: false,
-        dead: false,
-        revealed: role === 'lord'
-      });
-    }
-
-    var listeners = {};
+    var listeners = Object.create(null);
     function on(event, cb) {
       if (!listeners[event]) listeners[event] = [];
       listeners[event].push(cb);
@@ -367,113 +401,538 @@
     function emit(event, payload) {
       var arr = (listeners[event] || []).slice();
       for (var i = 0; i < arr.length; i++) {
-        try { arr[i](payload, g); } catch (e) { /* UI 异常不打断引擎 */ }
+        try { arr[i](payload, g); } catch (e) { /* observers never break engine */ }
       }
     }
     function log(text) {
       g.log.push({ t: g.round, text: String(text) });
-      if (g.log.length > 120) g.log.splice(0, g.log.length - 120);
+      if (g.log.length > 160) g.log.splice(0, g.log.length - 160);
+    }
+    function ruleLog(ev, data) {
+      var line = ruleLine(g, ev, data || {});
+      emit('ruleLog', { event: ev, data: data || {}, line: line });
+      return line;
+    }
+    function trigger(timing, ctx) {
+      var payload = ctx || {};
+      if (Skills && Skills.dispatch) {
+        try { Skills.dispatch(g, api, timing, payload); }
+        catch (e) { log('[skill:' + timing + '] ' + e.message); }
+      }
+      emit(timing, payload);
+    }
+
+    // -----------------------------------------------------------------------
+    // Resolution stack: push / pause / resume / pop
+    // -----------------------------------------------------------------------
+    function topFrame() { return g.stack.length ? g.stack[g.stack.length - 1] : null; }
+    function pushFrame(frame) {
+      var cur = topFrame();
+      if (cur && cur.state === 'active') { cur.state = 'paused'; g.stats.stackPauses++; }
+      frame.id = ++g._stackSeq;
+      frame.state = 'active';
+      frame.parent = cur ? cur.id : null;
+      g.stack.push(frame);
+      g.stats.stackPushes++;
+      if (frame.onEnter) frame.onEnter(frame);
+      return frame;
+    }
+    function popFrame(frame) {
+      var f = frame || topFrame();
+      if (!f) return null;
+      var idx = g.stack.indexOf(f);
+      if (idx < 0) return null;
+      g.stack.splice(idx, 1);
+      if (f.onExit) f.onExit(f);
+      return f;
+    }
+    function settle() {
+      var cur = topFrame();
+      if (cur && cur.state === 'active') return;
+      for (var i = g.stack.length - 1; i >= 0; i--) {
+        if (g.stack[i].state === 'paused') {
+          g.stack[i].state = 'active';
+          g.stats.stackResumes++;
+          if (g.stack[i].onResume) g.stack[i].onResume(g.stack[i]);
+          return;
+        }
+      }
+    }
+    function pushResp(frame) {
+      frame.type = 'respond';
+      frame.state = 'active';
+      g.resp.push(frame);
+      return pushFrame(frame);
+    }
+
+    // -----------------------------------------------------------------------
+    // Distance cache (bidirectional, invalidated on equip/death/turn start)
+    // -----------------------------------------------------------------------
+    function invalidateDistance() {
+      g.distanceCache = Object.create(null);
+      g.stats.distanceInvalidations++;
+    }
+    function seatDistance(a, b) {
+      if (g.mode === 'duel') return 1; // 1v1 distance is always 1; weapon range still applies
+      var n = g.players.length;
+      var d = Math.abs(a - b) % n;
+      return Math.min(d, n - d);
+    }
+    function distance(a, b) {
+      if (a === b) return 0;
+      var key = a + '->' + b;
+      if (g.distanceCache[key] !== undefined) return g.distanceCache[key];
+      var pa = g.players[a], pb = g.players[b];
+      var d = seatDistance(a, b);
+      // +1 mount on B affects other->B; -1 mount on A affects A->other.
+      if (pb && pb.equip.horsePlus) d += 1;
+      if (g.mode !== 'duel') {
+        if (pa && pa.equip.horseMinus) d -= 1;
+        d += (g.flags.distMod[a] || 0);
+      }
+      d = Math.max(1, d);
+      g.distanceCache[key] = d;
+      return d;
+    }
+    function attackRange(pid) {
+      var p = g.players[pid];
+      var w = p && p.equip.weapon;
+      var d = defOf(w);
+      var r = (d && d.attack_range) ? d.attack_range : 1;
+      if (g.flags.rangeOverride[pid] != null) r = Number(g.flags.rangeOverride[pid]);
+      return Math.max(0, r + (g.flags.rangeMod[pid] || 0));
+    }
+
+    // -----------------------------------------------------------------------
+    // Markers (only addMarker / removeMarker may write)
+    // -----------------------------------------------------------------------
+    function addMarker(owner, key, value, kind) {
+      if (!owner) return null;
+      var bag = kind === 'card' ? owner.markers : owner.markers;
+      if (!bag) { owner.markers = {}; bag = owner.markers; }
+      bag[key] = value === undefined ? true : value;
+      emit('marker', { kind: kind || 'char', key: key, value: bag[key], owner: owner.id || owner.card_id });
+      return bag[key];
+    }
+    function removeMarker(owner, key, kind) {
+      if (!owner || !owner.markers) return undefined;
+      var old = owner.markers[key];
+      delete owner.markers[key];
+      return old;
+    }
+    function clearMarkersOnDeath(pid) {
+      g.players[pid].markers = {};
+      var p = g.players[pid];
+      p.hand.concat(p.judge).forEach(function (c) { c.markers = {}; });
+    }
+
+    // -----------------------------------------------------------------------
+    // Limit domains (scoped keys on character object)
+    // -----------------------------------------------------------------------
+    function limitKey(skillId, domain) { return 'skill.' + skillId + ':' + domain; }
+    function canUseLimited(pid, skillId, domain) {
+      if (!domain || domain === Core.LIMIT.LIMIT_NONE) return true;
+      var p = g.players[pid];
+      var key = limitKey(skillId, domain);
+      if (domain === Core.LIMIT.PER_GAME && p.flags['ultimate.' + skillId]) return false;
+      var max = (p.limits[key] === undefined) ? 1 : p.limits[key];
+      return (p.limits[key + ':used'] || 0) < max;
+    }
+    function consumeLimit(pid, skillId, domain) {
+      if (!domain || domain === Core.LIMIT.LIMIT_NONE) return;
+      var p = g.players[pid];
+      var key = limitKey(skillId, domain);
+      if (p.limits[key] === undefined) p.limits[key] = 1;
+      p.limits[key + ':used'] = (p.limits[key + ':used'] || 0) + 1;
+      if (domain === Core.LIMIT.PER_GAME) p.flags['ultimate.' + skillId] = true;
+    }
+    function clearLimits(pid, domains) {
+      var p = g.players[pid];
+      if (!p) return;
+      Object.keys(p.limits).forEach(function (k) {
+        for (var i = 0; i < domains.length; i++) {
+          if (k.indexOf(':' + domains[i]) === k.length - domains[i].length - 1) delete p.limits[k];
+        }
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // Players
+    // -----------------------------------------------------------------------
+    var usedHero = [];
+    var given = opts.heroIds || [];
+    var banned = mode === 'duel' ? Data.banMustIds.slice() : [];
+    if (mode === 'duel' && duelBalance) banned = banned.concat(Data.banSuggestIds);
+    var selfSlot = opts.selfSlot == null ? 0 : Number(opts.selfSlot);
+    if (selfSlot < 0 || selfSlot >= seatCount) selfSlot = 0;
+    for (var i = 0; i < seatCount; i++) {
+      var h = null;
+      function allowed(cand) {
+        return cand && usedHero.indexOf(cand.id) < 0 && banned.indexOf(cand.id) < 0;
+      }
+      if (i === selfSlot && opts.humanHeroId) {
+        var cand0 = Data.heroById[opts.humanHeroId];
+        if (allowed(cand0)) h = cand0;
+      }
+      if (!h && given[i]) {
+        var cand1 = Data.heroById[given[i]];
+        if (allowed(cand1)) h = cand1;
+      }
+      if (!h) {
+        var pool = Data.heroes.filter(function (x) {
+          return usedHero.indexOf(x.id) < 0 && banned.indexOf(x.id) < 0 && x.is_free !== false;
+        });
+        if (!pool.length) pool = Data.heroes.filter(function (x) { return usedHero.indexOf(x.id) < 0; });
+        if (!pool.length) pool = Data.heroes;
+        if (pool.length) h = pool[Math.floor(rng() * pool.length)];
+      }
+      if (h) usedHero.push(h.id);
+      var baseHp = (h && Number(h.hp)) || 3;
+      var role = modeCfg.roles[i];
+      var maxHp = baseHp + (role === 'lord' ? 1 : 0);
+      g.players.push({
+        id: i,
+        name: h ? heroText(h.id, 'name') : 'P' + i,
+        heroId: h ? h.id : 'fallback_' + i,
+        heroName: h ? heroText(h.id, 'name') : 'P' + i,
+        heroTitle: h ? heroText(h.id, 'title') : '',
+        role: role,
+        hp: maxHp,
+        maxHp: maxHp,
+        hand: [],
+        equip: { weapon: null, armor: null, horsePlus: null, horseMinus: null },
+        judge: [],
+        chained: false,
+        flipped: false,
+        skipNextTurn: false,
+        dead: false,
+        revealed: role === 'lord',
+        limits: Object.create(null),
+        flags: Object.create(null),
+        markers: Object.create(null)
+      });
+    }
+
+    function alivePlayers() { return g.players.filter(function (p) { return !p.dead; }); }
+    function nextAlive(from) {
+      for (var i = 1; i <= g.players.length; i++) {
+        var p = g.players[(from + i) % g.players.length];
+        if (!p.dead) return p.id;
+      }
+      return from;
+    }
+    function handCard(pid, uid) {
+      var h = g.players[pid].hand;
+      for (var i = 0; i < h.length; i++) if (h[i].card_id === uid || h[i].uid === uid) return h[i];
+      return null;
+    }
+    function removeHandCard(pid, uid) {
+      var h = g.players[pid].hand;
+      for (var i = 0; i < h.length; i++) {
+        if (h[i].card_id === uid || h[i].uid === uid) return h.splice(i, 1)[0];
+      }
+      return null;
+    }
+    function removeFromZone(pid, zone, uid) {
+      var p = g.players[pid];
+      if (zone === 'hand') return removeHandCard(pid, uid);
+      if (zone === 'judge') {
+        for (var j = 0; j < p.judge.length; j++) {
+          if (p.judge[j].card_id === uid) return p.judge.splice(j, 1)[0];
+        }
+      } else if (zone.indexOf('equip:') === 0) {
+        var slot = zone.slice(6);
+        if (p.equip[slot] && p.equip[slot].card_id === uid) {
+          var c = p.equip[slot];
+          p.equip[slot] = null;
+          onEquipLost(pid, c, slot);
+          return c;
+        }
+      }
+      return null;
     }
 
     var virtualSeq = 0;
-    var VIRTUAL_TEMPLATES = (BASIC_DATA.concat(TRICK_DATA, WEAPONS).map(function (it) {
-      return it && typeof it === 'object' ? (it.name || it.id) : it;
-    }).filter(Boolean));
-    if (!VIRTUAL_TEMPLATES.length) VIRTUAL_TEMPLATES = ['杀', '闪', '桃', '酒', '无中生有'];
-    function virtualCard() {
-      var tpl = VIRTUAL_TEMPLATES[virtualSeq % VIRTUAL_TEMPLATES.length];
-      var meta = cardMeta(tpl);
-      var c = {
-        uid: 'v' + (++virtualSeq), id: meta.id, name: meta.name, displayName: meta.displayName,
-        type: meta.type, suit: SUITS[virtualSeq % SUITS.length], rank: String((virtualSeq % 13) + 1),
-        range: meta.range, effect: meta.effect, desc: meta.desc, art: meta.art, virtual: true
-      };
-      return c;
-    }
     function drawOne(pid, silent) {
       if (!g.deck.length && g.discard.length) {
-        g.deck = g.discard.slice();
+        g.deck = shuffle(g.discard.slice(), rng);
         g.discard = [];
-        shuffleInPlace(g.deck, rng);
-        log('弃牌堆洗回牌堆');
+        log('[deck] reshuffle');
       }
-      // 规则文档第9节：两堆皆空时启用虚拟循环牌堆，保证摸牌阶段永不空转
-      var c = g.deck.length ? g.deck.pop() : virtualCard();
+      var c;
+      if (g.deck.length) c = g.deck.pop();
+      else {
+        var defs = Data.cards.length ? Data.cards : [Data.cardByKey.strike];
+        var d = defs[virtualSeq % defs.length];
+        c = cloneCard(d, 'V_' + d.key.toUpperCase() + '_' + (++virtualSeq), true);
+      }
       if (pid != null && g.players[pid]) {
         g.players[pid].hand.push(c);
+        ruleLog('DRAW', { dst: pid, by: 'card:' + c.card_id });
         if (!silent) emit('draw', { pid: pid, card: cardView(c) });
+        trigger(TIMING.ON_CARD_GAINED, { pid: pid, card: c, zone: 'hand' });
       }
       return c;
     }
-    function shuffleInPlace(arr, r) {
-      for (var i = arr.length - 1; i > 0; i--) {
-        var j = Math.floor(r() * (i + 1));
-        var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    function draw(pid, n) {
+      var got = [];
+      for (var i = 0; i < (n || 1); i++) got.push(drawOne(pid));
+      return got;
+    }
+    function discardFromHand(pid, uid) {
+      var c = removeHandCard(pid, uid);
+      if (c) {
+        g.discard.push(c);
+        ruleLog('CARD_LOST', { src: pid, dst: pid, by: 'card:' + c.card_id });
+        trigger(TIMING.ON_CARD_LOST, { pid: pid, card: c, zone: 'hand' });
+        emit('playCard', { pid: pid, card: cardView(c) });
+      }
+      return c;
+    }
+    function discardAny(pid, uid) {
+      var p = g.players[pid];
+      var c = handCard(pid, uid);
+      if (c) {
+        removeHandCard(pid, uid);
+        g.discard.push(c);
+        trigger(TIMING.ON_CARD_LOST, { pid: pid, card: c, zone: 'hand' });
+        return c;
+      }
+      for (var k in p.equip) {
+        if (p.equip[k] && (p.equip[k].card_id === uid || p.equip[k].uid === uid)) {
+          if (g.flags.immuneDiscardEquip[pid]) return null;
+          var ec = p.equip[k];
+          p.equip[k] = null;
+          onEquipLost(pid, ec, k);
+          return ec;
+        }
+      }
+      for (var j = 0; j < p.judge.length; j++) {
+        if (p.judge[j].card_id === uid) {
+          var jc = p.judge.splice(j, 1)[0];
+          g.discard.push(jc);
+          return jc;
+        }
+      }
+      return null;
+    }
+    function onEquipLost(pid, card, slot) {
+      g.discard.push(card);
+      invalidateDistance();
+      emit('equip', { pid: pid, card: null, slot: slot, removed: cardView(card) });
+      trigger(TIMING.ON_EQUIP_CHANGE, { pid: pid, card: card, slot: slot, equipped: false });
+      trigger(TIMING.ON_CARD_LOST, { pid: pid, card: card, zone: 'equip:' + slot });
+      if (card && defOf(card) && defOf(card).effect_id === 'EFF_ARMOR_IRON' && !g.players[pid].dead) {
+        api.heal(pid, 1); // iron armor heal-on-lose (locked)
       }
     }
-    function judge(pid, reason, cb) {
-      // 判定牌只进弃牌堆，不进手牌；pid 仅用于归属事件
-      var c = drawOne(null, true);
-      if (!c) { cb && cb(null); return null; }
-      g.discard.push(c);
-      emit('judge', { pid: pid, card: cardView(c), reason: reason });
-      log(g.players[pid].name + ' 判定「' + (reason || '') + '」：' + c.name);
-      if (cb) cb(c);
-      return c;
+    function equip(pid, card) {
+      var p = g.players[pid];
+      var d = defOf(card);
+      var slot = (d && d.slot) || (card && card.slot);
+      if (!slot || !p.equip.hasOwnProperty(slot)) return null;
+      if (p.equip[slot]) onEquipLost(pid, p.equip[slot], slot);
+      p.equip[slot] = card;
+      invalidateDistance();
+      emit('equip', { pid: pid, card: cardView(card), slot: slot });
+      ruleLog('EQUIP', { src: pid, dst: pid, by: 'card:' + card.card_id, extra: slot });
+      trigger(TIMING.ON_EQUIP_CHANGE, { pid: pid, card: card, slot: slot, equipped: true });
+      return card;
     }
 
-    // B03：进入主公 vs 内奸单挑（规则 §7.3）——身份明置、体力上限恢复基础值、
-    // 超出血量弃掉。g.duel 供 getState 暴露给 UI。
-    function enterDuel() {
-      if (g.duel) return;
-      g.duel = true;
-      var survivors = alivePlayers(g).filter(function (p) {
-        return p.role === 'lord' || p.role === 'traitor';
-      });
-      survivors.forEach(function (p) {
-        p.revealed = true;
-        var base = (p.heroData && Number(p.heroData.hp)) || 3;
-        p.maxHp = base;
-        if (p.hp > p.maxHp) p.hp = p.maxHp;
-      });
-      log('进入单挑：主公与内奸身份明置，体力上限恢复基础值，超出血量已弃置');
-      emit('duel', { pids: survivors.map(function (p) { return p.id; }) });
+    // -----------------------------------------------------------------------
+    // Judge (revealed / effective separation)
+    // -----------------------------------------------------------------------
+    function addJudgeRewriter(priority, fn) {
+      g.judgeModifiers.push({ priority: priority, fn: fn });
+      g.judgeModifiers.sort(function (a, b) { return a.priority - b.priority; });
     }
-    function checkWin() {
-      if (g.gameOver) return true;
-      var alive = alivePlayers(g);
-      var lord = alive.filter(function (p) { return p.role === 'lord'; })[0];
-      var rebels = alive.filter(function (p) { return p.role === 'rebel'; });
-      var loyalists = alive.filter(function (p) { return p.role === 'loyalist'; });
-      var traitor = alive.filter(function (p) { return p.role === 'traitor'; })[0];
-      var winner = null;
-      if (!lord) {
-        // 主公死亡：仅内奸独活 → 内奸胜，否则反贼方胜
-        winner = (alive.length === 1 && traitor) ? 'traitor' : 'rebel';
-      } else if (!rebels.length) {
-        // 反贼全灭且主公存活（主理人裁定权威口径）
-        // 仅剩主公 + 内奸（忠臣已死、内奸存活）→ 进入单挑，不判胜
-        if (!loyalists.length && traitor) {
-          enterDuel();
-          return false;
+    function judge(pid, reason, opts) {
+      opts = opts || {};
+      var ctx = {
+        pid: pid, reason: reason || 'skill', judge_id: ++g._judgeSeq,
+        revealed: null, effective: null, cancel: false, data: opts.data || {}
+      };
+      trigger(TIMING.BEFORE_JUDGE, ctx);
+      if (ctx.cancel) return ctx;
+      var revealed = drawOne(null, true);
+      g.discard.push(revealed);
+      ctx.revealed = revealed;
+      ctx.effective = Object.assign({}, defOf(revealed) || {}, revealed, { markers: {} });
+      emit('judge', {
+        pid: pid, reason: ctx.reason,
+        card: cardView(revealed),
+        revealed: cardView(revealed),
+        effective: cardView(ctx.effective)
+      });
+      ruleLog('JUDGE_REVEAL', { src: pid, dst: pid, by: 'card:' + revealed.card_id, extra: ctx.reason });
+      trigger(TIMING.ON_JUDGE_REVEAL, ctx); // observe only; no rewriting here
+      // Priority-ordered serial rewriters at BEFORE_JUDGE_EFFECT; last wins.
+      var mods = g.judgeModifiers.slice();
+      for (var i = 0; i < mods.length; i++) {
+        var r = mods[i].fn(ctx, g, api);
+        if (r && r.card_id) ctx.effective = r;
+      }
+      trigger(TIMING.BEFORE_JUDGE_EFFECT, ctx);
+      if (ctx.effective && ctx.effective.card_id !== ctx.revealed.card_id) {
+        ruleLog('JUDGE_EFFECTIVE', { src: pid, dst: pid, by: 'card:' + ctx.effective.card_id, extra: ctx.reason });
+      }
+      trigger(TIMING.AFTER_JUDGE, ctx);
+      g.lastJudge = {
+        pid: pid, reason: ctx.reason, judge_id: ctx.judge_id,
+        revealed: cardView(revealed), effective: cardView(ctx.effective)
+      };
+      if (opts.cb) opts.cb(ctx.effective, ctx);
+      return ctx;
+    }
+
+    // -----------------------------------------------------------------------
+    // HP change, damage, dying, death
+    // -----------------------------------------------------------------------
+    function hpChange(pid, delta, meta) {
+      var p = g.players[pid];
+      if (!p || p.dead || !delta) return 0;
+      var ctx = { pid: pid, delta: delta, source: meta && meta.source, reason: meta && meta.reason,
+                  maskListeners: !!(meta && meta.maskListeners) };
+      trigger(TIMING.BEFORE_HP_CHANGE, ctx);
+      var before = p.hp;
+      p.hp = Math.max(0, Math.min(p.maxHp, p.hp + ctx.delta));
+      var actual = p.hp - before;
+      if (actual !== 0) {
+        ruleLog('HP_CHANGE', { dst: pid, value: actual, type: ctx.delta > 0 ? 'heal' : 'lose',
+                               src: meta && meta.source, by: meta && meta.by });
+        if (!ctx.maskListeners) trigger(TIMING.ON_HP_CHANGE, {
+          pid: pid, delta: actual, source: meta && meta.source, reason: meta && meta.reason
+        });
+      }
+      return actual;
+    }
+    function swapHp(a, b) {
+      var pa = g.players[a], pb = g.players[b];
+      if (!pa || !pb || pa.dead || pb.dead || a === b) return;
+      var tmp = pa.hp; pa.hp = pb.hp; pb.hp = tmp;
+      ruleLog('SWAP_HP', { src: a, dst: b, value: pa.hp, extra: pb.hp });
+      // Single broadcast, never two heal/lose chains (bug #16).
+      trigger(TIMING.ON_HP_CHANGE, { pid: a, delta: 0, swappedWith: b, atomic: true });
+      trigger(TIMING.ON_HP_CHANGE, { pid: b, delta: 0, swappedWith: a, atomic: true });
+      emit('hpSwap', { a: a, b: b, hpA: pa.hp, hpB: pb.hp });
+    }
+    function heal(pid, n) {
+      var p = g.players[pid];
+      if (!p || p.dead) return 0;
+      var before = p.hp;
+      var got = hpChange(pid, n || 1, { reason: 'heal' });
+      if (got > 0) {
+        emit('peach', { pid: pid, amount: got });
+        if (g.dying && g.dying.pid === pid) {
+          g.dying.need = Math.max(0, g.dying.need - got);
+          if (g.dying.need <= 0) {
+            var d = g.dying;
+            g.dying = null;
+            trigger(TIMING.ON_DYING_RECOVER, { pid: pid, source: d.source });
+            popFrame(d.frame);
+            settle();
+          }
         }
-        // 其余情况（还有忠臣存活，或内奸已死）→ 主忠方胜
-        winner = 'lord';
       }
-      if (!winner) return false;
-      g.gameOver = true;
-      g.winner = winner;
-      g.pending = null;
-      g.resp = [];
-      for (var i = 0; i < g.players.length; i++) {
-        emit(winner === g.players[i].role ? 'win' : 'lose', { pid: i, winner: winner });
+      return got;
+    }
+
+    function damage(target, amount, source, card, opts) {
+      opts = opts || {};
+      if (g.gameOver || !g.players[target] || g.players[target].dead) return 0;
+      var d = defOf(card);
+      var dmgType = opts.damage_type || (d && d.damage_type !== 'none' ? d.damage_type : 'normal');
+      var ctx = {
+        source: (source === undefined ? null : source),
+        target: target,
+        amount: Math.max(0, Number(amount) || 0),
+        damage_type: dmgType,
+        card: card || null,
+        is_transmitted: !!opts.is_transmitted,
+        tags: (opts.tags || []).slice(),
+        prevent: false,
+        by: card && card.card_id ? 'card:' + card.card_id : (opts.by || null)
+      };
+      trigger(TIMING.BEFORE_DAMAGE, ctx);
+      if (ctx.prevent) {
+        ruleLog('DAMAGE_PREVENTED', { src: ctx.source, dst: target, type: ctx.damage_type,
+                                      value: ctx.amount, by: ctx.by });
+        return 0; // must NOT enter ON_DAMAGE (spec 5.5-6)
       }
-      log('游戏结束：' + roleName(winner) + '获胜');
-      return true;
+      // Armor / locked damage modifiers at BEFORE_DAMAGE
+      var targetArmor = g.players[target].equip.armor;
+      var ad = defOf(targetArmor);
+      if (ad && ad.tags.indexOf('fire_vuln') >= 0 && ctx.damage_type === 'fire') ctx.amount += 1;
+      if (ad && ad.tags.indexOf('cap_damage_1') >= 0 && ctx.amount > 1) ctx.amount = 1;
+      if (g.flags.immuneDamage[target] || g.flags.preventDamage[target]) {
+        if (g.flags.preventDamage[target]) g.flags.preventDamage[target] = false;
+        ruleLog('DAMAGE_PREVENTED', { src: ctx.source, dst: target, type: ctx.damage_type,
+                                      value: ctx.amount, by: ctx.by });
+        return 0;
+      }
+      if (g.flags.damageAsHeal[target]) {
+        g.flags.damageAsHeal[target] = false;
+        return heal(target, ctx.amount);
+      }
+      if (ctx.amount <= 0) return 0;
+
+      var dyingAlreadyActive = !!g.dying;
+      var follow = {
+        type: 'resolve', label: 'damage_followup', state: 'active',
+        data: ctx,
+        onResume: function (f) {
+          popFrame(f);
+          damageFollowup(ctx);
+          settle();
+        }
+      };
+      if (!dyingAlreadyActive) pushFrame(follow); // caller paused; follow sits under any dying interrupt
+      hpChange(target, -ctx.amount, { source: ctx.source, reason: 'damage', by: ctx.by });
+      ruleLog('DAMAGE', { src: ctx.source, dst: target, type: ctx.damage_type,
+                          value: ctx.amount, by: ctx.by,
+                          extra: ctx.is_transmitted ? 'transmitted' : null });
+      emit('damage', { pid: target, source: ctx.source, amount: ctx.amount,
+                       damage_type: ctx.damage_type, card: cardView(card), is_transmitted: ctx.is_transmitted });
+      // Source's "dealing damage" skills gate on is_transmitted inside dispatch.
+      trigger(TIMING.ON_DAMAGE, ctx);
+
+      if (g.players[target].hp <= 0 && !g.gameOver) beginDying(target, ctx.source);
+      if (!dyingAlreadyActive && !g.dying && g.stack.indexOf(follow) >= 0) {
+        popFrame(follow);
+        damageFollowup(ctx);
+        settle();
+      } else if (dyingAlreadyActive) {
+        damageFollowup(ctx);
+      }
+      return ctx.amount;
     }
-    function roleName(role) {
-      return ({ lord: '主公', loyalist: '忠臣', rebel: '反贼', traitor: '内奸' })[role] || role;
+    function damageFollowup(ctx) {
+      trigger(TIMING.AFTER_DAMAGE, ctx);
+      if (ctx.is_transmitted || (ctx.damage_type !== 'fire' && ctx.damage_type !== 'thunder')) return;
+      var p = g.players[ctx.target];
+      if (!p || p.dead || !p.chained) return;
+      var visited = Object.create(null);
+      visited[ctx.target] = true;
+      var n = g.players.length;
+      for (var step = 1; step < n; step++) {
+        var id = (ctx.target + step) % n;
+        if (visited[id]) continue;
+        visited[id] = true;
+        var q = g.players[id];
+        if (q.dead || !q.chained) continue;
+        // One round only, never back to original target; source's "dealing damage"
+        // skills are skipped via is_transmitted = true (bug #15).
+        damage(id, ctx.amount, ctx.source, ctx.card, {
+          damage_type: ctx.damage_type,
+          is_transmitted: true,
+          tags: ['transmitted'],
+          by: ctx.by
+        });
+        if (g.gameOver) return;
+      }
     }
+
     function kill(pid, source) {
       var p = g.players[pid];
       if (p.dead) return;
@@ -482,418 +941,358 @@
       p.revealed = true;
       var all = p.hand.slice();
       p.hand = [];
-      for (var k in p.equip) if (p.equip[k]) { all.push(p.equip[k]); p.equip[k] = null; }
+      for (var k in p.equip) {
+        if (p.equip[k]) { all.push(p.equip[k]); p.equip[k] = null; }
+      }
       for (var j = 0; j < p.judge.length; j++) all.push(p.judge[j]);
       p.judge = [];
       g.discard = g.discard.concat(all);
+      clearMarkersOnDeath(pid);
+      invalidateDistance();
+      ruleLog('DEATH', { src: source, dst: pid });
       emit('kill', { pid: pid, source: source });
-      log(p.name + ' 死亡，身份是「' + roleName(p.role) + '」');
+      trigger(TIMING.ON_DEATH, { pid: pid, source: source });
+      // Identity mode kill rewards (mode_spec 4.2 / 4.3)
+      if (g.mode !== 'duel' && source != null && g.players[source] && !g.players[source].dead) {
+        if (p.role === 'rebel') {
+          draw(source, 3); // rebel death: killer draws 3
+          ruleLog('REBEL_REWARD', { src: source, dst: pid, value: 3 });
+        } else if (p.role === 'loyalist' && g.players[source].role === 'lord') {
+          var lord = g.players[source];
+          lord.hand.slice().forEach(function (c) { api.discardFromHand(source, c.card_id); });
+          for (var es in lord.equip) {
+            if (lord.equip[es]) { var ec = lord.equip[es]; lord.equip[es] = null; onEquipLost(source, ec, es); }
+          }
+          ruleLog('LORD_PENALTY', { src: source, dst: pid });
+        }
+      }
       checkWin();
     }
-
-    function askNextPeach() {
+    function beginDying(pid, source) {
+      if (g.dying || g.gameOver || !g.players[pid] || g.players[pid].dead) return;
+      var d = { pid: pid, source: source, need: Math.max(1, 1 - g.players[pid].hp), asked: {}, roundHeal: false, frame: null };
+      g.dying = d;
+      d.frame = pushFrame({
+        type: 'dying', label: 'dying', pid: pid,
+        onEnter: function (f) {
+          d.frame = f;
+          trigger(TIMING.ON_DYING, { pid: pid, source: source, need: d.need });
+          ruleLog('DYING', { src: source, dst: pid, value: d.need });
+          askNextHeal();
+        }
+      });
+    }
+    function askNextHeal() {
       if (!g.dying || g.gameOver) return;
       var d = g.dying;
-      if (d.need <= 0) { g.dying = null; advance(); return; }
-      var order = [];
-      for (var i = 0; i < 5; i++) order.push((d.pid + i) % 5);
-      for (var k = 0; k < order.length; k++) {
-        var id = order[k];
+      if (d.need <= 0) { g.dying = null; popFrame(d.frame); settle(); return; }
+      var n = g.players.length;
+      for (var i = 0; i < n; i++) {
+        var id = (d.pid + i) % n;
         if (d.asked[id] || g.players[id].dead) continue;
         d.asked[id] = true;
-        // 无桃者自动跳过，减少无意义交互
-        if (!g.players[id].hand.some(function (c) { return aliasName(c.name) === '桃'; })) continue;
+        var hasHeal = g.players[id].hand.some(function (c) {
+          var def = defOf(c); return def && (def.sub_type === 'heal' || def.sub_type === 'wine');
+        });
+        if (!hasHeal) continue;
         pushResp({
-          pid: id,
-          allow: 'peach',
-          prompt: '濒死求桃：' + g.players[d.pid].name + ' 还需要 ' + d.need + ' 张桃',
-          onDone: function (card) {
-            if (card) {
-              d.roundPeach = true; // 本圈已有人成功打出桃（§5.2-3）
-              api.heal(d.pid, 1);
-              d.need--;
-              if (d.need <= 0) { g.dying = null; advance(); }
-              else askNextPeach();
+          pid: id, allow: 'heal',
+          prompt: 'response.heal',
+          filter: function (c) { var def = defOf(c); return def && (def.sub_type === 'heal' || def.sub_type === 'wine'); },
+          onDone: function (c) {
+            if (c) {
+              d.roundHeal = true;
+              heal(d.pid, 1);
+              if (g.dying === d) askNextHeal();
             } else {
-              askNextPeach();
+              if (g.dying === d) askNextHeal();
             }
           }
         });
         return;
       }
-      // B06：一整圈问完。若本圈有人成功出桃但 need 仍未满足 → 重置 asked 再问一圈
-      // （每人每圈仍限 1 张，§5.2-3）；若整圈无人出桃 → 判死。
-      if (d.roundPeach && d.need > 0) {
+      if (d.roundHeal && d.need > 0) {
         d.asked = {};
-        d.roundPeach = false;
-        log(g.players[d.pid].name + ' 未被救起，求桃再轮一圈');
-        askNextPeach();
+        d.roundHeal = false;
+        askNextHeal();
         return;
       }
       var victim = d.pid;
       g.dying = null;
       kill(victim, d.source);
-      advance();
-    }
-    function beginDying(pid, source) {
-      if (g.dying || g.gameOver) return;
-      g.dying = { pid: pid, source: source, need: 1 - g.players[pid].hp, asked: {}, roundPeach: false };
-      log(g.players[pid].name + ' 进入濒死');
-      trigger('dying', { pid: pid, source: source });
-      askNextPeach();
+      popFrame(d.frame);
+      settle();
     }
 
+    // -----------------------------------------------------------------------
+    // Win condition & round cap
+    // -----------------------------------------------------------------------
+    function enterDuel() {
+      if (g.duel) return;
+      g.duel = true;
+      var survivors = alivePlayers().filter(function (p) { return p.role === 'lord' || p.role === 'traitor'; });
+      survivors.forEach(function (p) {
+        p.revealed = true;
+        var base = (Data.heroById[p.heroId] && Number(Data.heroById[p.heroId].hp)) || 3;
+        p.maxHp = base;
+        if (p.hp > p.maxHp) p.hp = p.maxHp;
+      });
+      emit('duel', { pids: survivors.map(function (p) { return p.id; }) });
+    }
+    function finishGame(winner, byRoundLimit, winnerPid) {
+      if (g.gameOver) return;
+      g.gameOver = true;
+      g.winner = winner;
+      g.winnerPid = winnerPid == null ? null : winnerPid;
+      g.pending = null;
+      g.resp = [];
+      g.stack = [];
+      ruleLog('GAME_OVER', { extra: winner, value: byRoundLimit ? 1 : 0 });
+      for (var i = 0; i < g.players.length; i++) {
+        var isWin = (winnerPid != null) ? (i === winnerPid) : (winner === g.players[i].role);
+        emit(isWin ? 'win' : 'lose', { pid: i, winner: winner, byRoundLimit: !!byRoundLimit });
+      }
+      trigger(TIMING.ON_GAME_OVER, { winner: winner, winnerPid: g.winnerPid, byRoundLimit: !!byRoundLimit });
+    }
+    function checkWin() {
+      if (g.gameOver) return true;
+      var alive = alivePlayers();
+      if (g.mode === 'duel') {
+        if (alive.length <= 1) {
+          finishGame('duelist', false, alive.length ? alive[0].id : null);
+          return true;
+        }
+        return false;
+      }
+      var lord = alive.filter(function (p) { return p.role === 'lord'; })[0];
+      var rebels = alive.filter(function (p) { return p.role === 'rebel'; });
+      var loyalists = alive.filter(function (p) { return p.role === 'loyalist'; });
+      var traitor = alive.filter(function (p) { return p.role === 'traitor'; })[0];
+      var winner = null;
+      if (!lord) winner = (alive.length === 1 && traitor) ? 'traitor' : 'rebel';
+      else if (!rebels.length) {
+        if (!loyalists.length && traitor) { enterDuel(); return false; }
+        winner = 'lord';
+      }
+      if (!winner) return false;
+      finishGame(winner, false);
+      return true;
+    }
+    function forcedEndByRoundLimit() {
+      if (g.mode === 'duel') {
+        var alive2 = alivePlayers();
+        var bestP = alive2.slice().sort(function (a, b) { return b.hp - a.hp; })[0];
+        finishGame('duelist', true, bestP ? bestP.id : null);
+        return;
+      }
+      var sums = { lord: 0, rebel: 0, traitor: 0 };
+      alivePlayers().forEach(function (p) {
+        var hp = Math.max(0, Number(p.hp) || 0);
+        if (p.role === 'lord' || p.role === 'loyalist') sums.lord += hp;
+        else if (p.role === 'rebel') sums.rebel += hp;
+        else sums.traitor += hp;
+      });
+      var best = sums.lord, winner = 'lord';
+      if (sums.rebel >= best) { winner = 'rebel'; best = sums.rebel; }
+      if (sums.traitor > best) winner = 'traitor';
+      finishGame(winner, true);
+    }
+
+    // -----------------------------------------------------------------------
+    // Public API passed to cards.js / skills.js / ai
+    // -----------------------------------------------------------------------
     var api = {
-      g: g,
-      rng: rng,
-      log: log,
-      emit: emit,
-      on: on,
-      aliasName: aliasName,
-      normalizeName: normalizeName,
-      roles: ROLES,
-      roleName: roleName,
-      alivePlayers: function () { return alivePlayers(g); },
-      nextAlive: function (id) { return nextAlive(g, id); },
-      distance: function (a, b) {
-        var d = seatDistance(g, a, b);
-        if (g.players[a] && g.players[a].equip.horsePlus) d += 1;
-        if (g.players[a] && g.players[a].equip.horseMinus) d -= 1;
-        d += (g.flags.distMod[a] || 0);
-        return Math.max(1, d);
-      },
-      attackRange: function (pid) {
-        // B01：规则 §0 基础攻击范围为 1。5 人环座相邻恒为目标（座距 1），不会僵局；
-        // 武器按自身 range 生效，技能修正继续叠加。
-        var w = g.players[pid].equip.weapon;
-        var r = (w && Number(w.range)) ? Number(w.range) : 1;
-        if (g.flags.rangeOverride[pid] != null) r = Number(g.flags.rangeOverride[pid]);
-        return Math.max(0, r + (g.flags.rangeMod[pid] || 0));
-      },
-      draw: function (pid, n) {
-        var got = [];
-        for (var i = 0; i < (n || 1); i++) {
-          var c = drawOne(pid);
-          if (c) got.push(c);
-        }
-        return got;
-      },
-      drawOne: drawOne,
-      discard: function (pid, uid) {
-        var c = removeCardFromHand(g.players[pid], uid);
-        if (c) { g.discard.push(c); return c; }
-        for (var k in g.players[pid].equip) {
-          if (g.players[pid].equip[k] && g.players[pid].equip[k].uid === uid) {
-            if (g.flags.immuneDiscardEquip[pid]) { api.log(g.players[pid].name + ' 免疫弃置装备'); return null; }
-            c = g.players[pid].equip[k]; g.players[pid].equip[k] = null; g.discard.push(c); return c;
-          }
-        }
-        return null;
-      },
-      damage: function (target, amount, source, card, opts) {
-        if (g.gameOver || g.players[target].dead) return;
-        if (g.flags.immuneDamage[target] || g.flags.preventDamage[target]) {
-          g.flags.preventDamage[target] = false;
-          api.log(g.players[target].name + ' 防止了本次伤害');
-          return;
-        }
-        if (g.flags.damageAsHeal[target]) {
-          g.flags.damageAsHeal[target] = false;
-          api.heal(target, amount);
-          return;
-        }
-        var ctx = { pid: source, source: source, target: target, amount: amount, card: card };
-        var targetCtx = { pid: target, source: source, target: target, amount: amount, card: card };
-        try { Skills.onTrigger && Skills.onTrigger(g, api, 'dealingDamage', ctx); } catch (e) { api.log('[skill] dealingDamage 异常：' + e.message); }
-        try { Skills.onTrigger && Skills.onTrigger(g, api, 'damaged', targetCtx); } catch (e) { api.log('[skill] damaged 异常：' + e.message); }
-        var dmg = Math.max(0, Number(ctx.amount || 0) + ((opts && opts.bonus) || 0));
-        if (!dmg) return;
-        g.players[target].hp -= dmg;
-        emit('damage', { pid: target, source: source, amount: dmg, card: cardView(card) });
-        log(g.players[target].name + ' 受到 ' + dmg + ' 点伤害');
-        if (g.players[target].hp <= 0) beginDying(target, source);
-      },
-      heal: function (pid, n) {
-        var p = g.players[pid];
-        if (!p || p.dead) return;
-        var before = p.hp;
-        p.hp = Math.min(p.maxHp, p.hp + (n || 1));
-        if (p.hp > before) {
-          emit('peach', { pid: pid, amount: p.hp - before });
-          log(p.name + ' 回复 ' + (p.hp - before) + ' 点体力');
-        }
-      },
-      equip: function (pid, card) {
-        var p = g.players[pid];
-        var slot = card && card.type === 'equip' ? (card.slot || inferEquipSlot(card.name)) : null;
-        if (!slot) return;
-        if (p.equip[slot]) g.discard.push(p.equip[slot]);
-        p.equip[slot] = card;
-        emit('equip', { pid: pid, card: cardView(card) });
-        log(p.name + ' 装备「' + card.name + '」');
-      },
-      mountDelayed: function (pid, card) {
-        g.players[pid].judge.push(card);
-        log(g.players[pid].name + ' 被横置判定牌「' + card.name + '」');
-      },
-      judge: judge,
-      setChained: function (pid, v) {
-        if (g.flags.immuneChain[pid]) { api.log(g.players[pid].name + ' 免疫横置'); return; }
-        g.players[pid].chained = v === undefined ? !g.players[pid].chained : !!v;
-      },
-      flip: function (pid) {
-        if (g.flags.immuneFlip[pid]) { api.log(g.players[pid].name + ' 免疫翻面'); return; }
-        g.players[pid].flipped = !g.players[pid].flipped;
-      },
+      g: g, rng: rng, log: log, emit: emit, on: on, trigger: trigger, ruleLog: ruleLog,
+      Core: Core, Data: Data, TIMING: TIMING, LIMIT: Core.LIMIT,
+      normalize: normalize, defOf: defOf, cardView: cardView, t: t,
+      skillText: skillText, heroText: heroText,
+      pushFrame: pushFrame, popFrame: popFrame, settle: settle, pushResp: pushResp,
+      topFrame: topFrame, invalidateDistance: invalidateDistance,
+      distance: distance, seatDistance: seatDistance, attackRange: attackRange,
+      alivePlayers: alivePlayers, nextAlive: nextAlive, handCard: handCard,
+      removeHandCard: removeHandCard, removeFromZone: removeFromZone,
+      addMarker: addMarker, removeMarker: removeMarker, clearMarkersOnDeath: clearMarkersOnDeath,
+      limitKey: limitKey, canUseLimited: canUseLimited, consumeLimit: consumeLimit, clearLimits: clearLimits,
+      draw: draw, drawOne: drawOne, discardFromHand: discardFromHand, discardAny: discardAny,
+      equip: equip, judge: judge, addJudgeRewriter: addJudgeRewriter,
+      hpChange: hpChange, swapHp: swapHp, heal: heal, damage: damage, kill: kill,
+      checkWin: checkWin,
+      // compatibility helpers used by skills / cards
       addRange: function (pid, n) { g.flags.rangeMod[pid] = (g.flags.rangeMod[pid] || 0) + (n || 0); },
-      setRangeOverride: function (pid, n) { g.flags.rangeOverride[pid] = Number(n); },
-      addDistance: function (pid, n) { g.flags.distMod[pid] = (g.flags.distMod[pid] || 0) + (n || 0); },
+      setRangeOverride: function (pid, n) { g.flags.rangeOverride[pid] = (n == null ? null : Number(n)); },
+      addDistance: function (pid, n) { g.flags.distMod[pid] = (g.flags.distMod[pid] || 0) + (n || 0); invalidateDistance(); },
       setCanUse: function (pid, kind, allowed) {
-        if (kind === 'kill') g.flags.canUseKill[pid] = !!allowed;
-        else if (kind === 'trick') g.flags.canUseTrick[pid] = !!allowed;
+        var key = kind === 'strike' ? 'canUseStrike' : 'canUseTrick';
+        g.flags[key][pid] = !!allowed;
       },
       addDamageBonus: function (pid, n) { g.flags.damageBonus[pid] = (g.flags.damageBonus[pid] || 0) + (n || 0); },
       takeDamageBonus: function (pid) { var v = g.flags.damageBonus[pid] || 0; g.flags.damageBonus[pid] = 0; return v; },
-      addSlashLimit: function (pid, n) { g.flags.slashLimit[pid] = (g.flags.slashLimit[pid] || 1) + (n || 0); },
+      addSlashLimit: function (pid, n) { g.flags.strikeLimit[pid] = (g.flags.strikeLimit[pid] || 1) + (n || 0); },
       addExtraTargets: function (pid, n) { g.flags.extraTargets[pid] = (g.flags.extraTargets[pid] || 0) + (n || 0); },
       setNoDodge: function (pid, v) { g.flags.noDodge[pid] = v === undefined ? true : !!v; },
       setImmune: function (pid, kind, v) {
         var key = { chain: 'immuneChain', flip: 'immuneFlip', equip: 'immuneDiscardEquip', damage: 'immuneDamage' }[kind];
         if (key) g.flags[key][pid] = v === undefined ? true : !!v;
       },
-      setDamageAsHeal: function (pid, v) { g.flags.damageAsHeal[pid] = v === undefined ? true : !!v; },
       setPreventDamage: function (pid, v) { g.flags.preventDamage[pid] = v === undefined ? true : !!v; },
+      setDamageAsHeal: function (pid, v) { g.flags.damageAsHeal[pid] = v === undefined ? true : !!v; },
+      setChained: function (pid, v) {
+        if (g.flags.immuneChain[pid]) return;
+        g.players[pid].chained = v === undefined ? !g.players[pid].chained : !!v;
+        invalidateDistance();
+      },
+      flip: function (pid) {
+        if (g.flags.immuneFlip[pid]) return;
+        // Unified downgrade (mode_spec 4.4): flip = skip the player's next whole turn.
+        g.players[pid].skipNextTurn = true;
+        g.players[pid].flipped = true;
+        ruleLog('FLIP_SKIP_NEXT_TURN', { dst: pid });
+      },
       showHand: function (observer, target) {
-        // 技能原语：查看目标手牌。只向观察者公开，其余玩家仍只见数量。
-        if (!g.players[observer] || !g.players[target]) return [];
-        g.flags.revealedHands[observer] = g.flags.revealedHands[observer] || {};
         var cards = g.players[target].hand.map(cardView);
+        g.flags.revealedHands[observer] = g.flags.revealedHands[observer] || {};
         g.flags.revealedHands[observer][target] = cards;
         emit('skill', { pid: observer, target: target, kind: 'showHand', cards: cards });
-        log(g.players[observer].name + ' 查看了 ' + g.players[target].name + ' 的手牌');
         return cards;
       },
       promptChoice: function (pid, options, prompt, cb) {
         var id = ++g._cbId;
         g._cb[id] = cb;
-        g.pending = { type: 'choose', pid: pid, options: options, prompt: prompt, cbId: id };
+        var frame = pushResp({
+          pid: pid, allow: 'choose', prompt: prompt || 'choose', options: options,
+          onDone: function (choice) { if (cb) cb(choice); }
+        });
+        g.pending = { type: 'choose', pid: pid, prompt: prompt, options: options, cbId: id };
+        return frame;
       },
       promptDiscard: function (pid, count, prompt, cb) {
         var id = ++g._cbId;
         g._cb[id] = cb;
-        g.pending = { type: 'discard', pid: pid, need: count, prompt: prompt || '请弃牌', cbId: id };
-      },
-      pushResp: pushResp,
-      askDodge: function (target, source, card, cb) {
-        if (g.flags.noDodge[target]) {
-          api.log(g.players[target].name + ' 本回合不能用闪响应');
-          cb && cb(false);
-          return;
-        }
-        pushResp({
-          pid: target,
-          allow: 'dodge',
-          prompt: '是否使用「闪」躲避来自 ' + g.players[source].name + ' 的「' + card.name + '」？',
-          onDone: function (c) {
-            if (c) emit('dodge', { pid: target, card: cardView(card) });
-            cb && cb(!!c);
-          }
+        var frame = pushResp({
+          pid: pid, allow: 'discard', prompt: prompt || 'discard', need: count,
+          onDone: function (cards) { if (cb) cb(cards); }
         });
+        g.pending = { type: 'discard', pid: pid, need: count, prompt: prompt, cbId: id };
+        return frame;
       },
-      askWuxie: function (card, actor, applyFn) {
-        var chain = { card: card, actor: actor, nullified: false, asked: {} };
-        function next() {
-          if (g.gameOver) return;
-          var seq = [];
-          for (var i = 1; i < 5; i++) seq.push((actor + i) % 5);
-          for (var j = 0; j < seq.length; j++) {
-            var id = seq[j];
-            if (chain.asked[id] || g.players[id].dead) continue;
-            chain.asked[id] = true;
-            if (!g.players[id].hand.some(function (c) { return aliasName(c.name) === '无懈可击'; })) continue;
-            pushResp({
-              pid: id,
-              allow: 'wuxie',
-              prompt: '是否使用「无懈可击」抵消 ' + g.players[actor].name + ' 的「' + card.name + '」？',
-              onDone: function (c) {
-                if (c) {
-                  // B05：chain.asked 不在结算期间清空——每人在此锦囊结算中最多打出 1 张无懈（§4.4-2）。
-                  // 奇偶链统计由 nullified 逐张翻转维持：打出的无懈张数为奇数则抵消锦囊。
-                  chain.nullified = !chain.nullified;
-                  log(g.players[id].name + ' 使用无懈可击');
-                }
-                next();
-              }
-            });
-            return;
-          }
-          if (chain.nullified) {
-            log('「' + card.name + '」被无懈可击抵消');
-            advance();
-          } else {
-            try { applyFn(); } catch (e) { log('[card] 结算异常：' + e.message); }
-            advance();
-          }
-        }
-        next();
-      },
-      checkWin: checkWin,
-      emit: emit,
+      askResponse: pushResp,
       skills: function () { return Skills; },
       cards: function () { return Cards; }
     };
 
-    function pushResp(frame) {
-      g.resp.push(frame);
-      syncPending();
-    }
-    function syncPending() {
-      if (g.gameOver) { g.pending = null; return; }
-      if (g.players[g.current] && g.players[g.current].dead) { g.pending = null; return; }
-      if (g.resp.length) {
-        var f = g.resp[g.resp.length - 1];
-        g.pending = { type: 'respond', pid: f.pid, allow: f.allow, prompt: f.prompt };
-        return;
-      }
-      if (g.pending && (g.pending.type === 'choose' || g.pending.type === 'discard')) return;
-      if (g.phase === 'play') {
-        g.pending = { type: 'play', pid: g.current };
-      } else if (g.phase === 'discard') {
-        var need = discardNeed();
-        g.pending = need > 0 ? { type: 'discard', pid: g.current, need: need, prompt: '请弃掉 ' + need + ' 张牌' } : null;
-      } else {
-        g.pending = null;
-      }
-    }
+    // -----------------------------------------------------------------------
+    // Phase machine
+    // -----------------------------------------------------------------------
     function discardNeed() {
       var p = g.players[g.current];
       return p.dead ? 0 : Math.max(0, p.hand.length - Math.max(0, p.hp));
     }
-
-    function trigger(triggerName, ctx) {
-      try { Skills.onTrigger && Skills.onTrigger(g, api, triggerName, ctx || {}); }
-      catch (e) { log('[skill] ' + triggerName + ' 异常：' + e.message); }
+    function syncPending() {
+      if (g.gameOver) { g.pending = null; return; }
+      if (g.resp.length) {
+        var f = g.resp[g.resp.length - 1];
+        if (f.allow === 'choose') {
+          g.pending = { type: 'choose', pid: f.pid, prompt: f.prompt, options: f.options, cbId: f.id };
+        } else if (f.allow === 'discard') {
+          g.pending = { type: 'discard', pid: f.pid, prompt: f.prompt, need: f.need, cbId: f.id };
+        } else {
+          g.pending = { type: 'respond', pid: f.pid, allow: f.allow, prompt: f.prompt };
+        }
+        return;
+      }
+      if (g.phase === 'play' && g.players[g.current] && !g.players[g.current].dead) {
+        g.pending = { type: 'play', pid: g.current };
+      } else if (g.phase === 'discard') {
+        var need = discardNeed();
+        g.pending = need > 0 ? { type: 'discard', pid: g.current, need: need, prompt: 'discard.excess' } : null;
+      } else {
+        g.pending = null;
+      }
     }
     function prepareTurn() {
-      var p = g.players[g.current];
-      g.flags.slashUsed[g.current] = 0;
-      g.flags.slashLimit[g.current] = 1;
-      g.flags.damageBonus[g.current] = 0;
-      g.flags.extraTargets[g.current] = 0;
-      g.flags.noDodge[g.current] = false;
-      g.flags.damageAsHeal[g.current] = false;
-      g.flags.preventDamage[g.current] = false;
-      g.flags.wine[g.current] = false;
-      g.flags.rangeMod[g.current] = 0;
-      g.flags.rangeOverride[g.current] = null;
-      g.flags.distMod[g.current] = 0;
-      g.flags.canUseKill[g.current] = true;
-      g.flags.canUseTrick[g.current] = true;
-      g.flags.skippedDraw[g.current] = false;
-      g.flags.skippedPlay[g.current] = false;
-      g.flags.usedSkills[g.current] = {};
-      emit('turnStart', { pid: g.current, round: g.round });
-      log('--- 第 ' + g.round + ' 回合 · ' + p.name + ' ---');
-      trigger('turnStart', { pid: g.current });
+      var pid = g.current;
+      if (g.players[pid].skipNextTurn || g.players[pid].flipped) {
+        g.players[pid].skipNextTurn = false;
+        g.players[pid].flipped = false;
+        ruleLog('TURN_SKIPPED', { src: pid });
+        emit('turnStart', { pid: pid, round: g.round, skipped: true });
+        g.phase = 'end';
+        return;
+      }
+      clearLimits(pid, [Core.LIMIT.PER_TURN, Core.LIMIT.PER_PHASE]);
+      g.flags.strikeUsed[pid] = 0;
+      g.flags.strikeLimit[pid] = 1;
+      g.flags.wineUsed[pid] = false;
+      g.flags.damageBonus[pid] = 0;
+      g.flags.extraTargets[pid] = 0;
+      g.flags.noDodge[pid] = false;
+      g.flags.skippedDraw[pid] = false;
+      g.flags.skippedPlay[pid] = false;
+      g.flags.usedSkills[pid] = {};
+      g.flags.rangeMod[pid] = 0;
+      g.flags.rangeOverride[pid] = null;
+      g.flags.distMod[pid] = 0;
+      invalidateDistance();
+      emit('turnStart', { pid: pid, round: g.round });
+      ruleLog('TURN_START', { src: pid });
+      trigger(TIMING.TURN_START, { pid: pid });
       g.phase = 'judge';
+      trigger(TIMING.PHASE_START, { pid: pid, phase: g.phase });
     }
     function judgePhase() {
+      var p = g.players[g.current];
       if (!g.judgeQueue.length) {
-        for (var i = g.players[g.current].judge.length - 1; i >= 0; i--) g.judgeQueue.push(g.players[g.current].judge[i]);
-        g.players[g.current].judge = [];
+        for (var i = p.judge.length - 1; i >= 0; i--) g.judgeQueue.push(p.judge[i]);
+        p.judge = [];
       }
-      if (!g.judgeQueue.length) { g.phase = 'draw'; return; }
+      if (!g.judgeQueue.length) { g.phase = 'draw'; trigger(TIMING.PHASE_START, { pid: g.current, phase: g.phase }); return; }
       var card = g.judgeQueue.shift();
       g.discard.push(card);
-      judge(g.current, card.name, function (j) {
-        // B02：乐不思蜀仅红桃(♥)跳过出牌阶段，方块不跳过；兵粮寸断仅梅花(♣)跳过摸牌阶段。
-        var isHeart = j && j.suit === 'heart';
-        var isClub = j && j.suit === 'club';
-        if (aliasName(card.name) === '乐不思蜀' && isHeart) {
-          g.flags.skippedPlay[g.current] = true;
-          log(g.players[g.current].name + ' 被乐不思蜀跳过出牌阶段');
-        }
-        if (aliasName(card.name) === '兵粮寸断' && isClub) {
-          g.flags.skippedDraw[g.current] = true;
-          log(g.players[g.current].name + ' 被兵粮寸断跳过摸牌阶段');
-        }
-      });
+      if (Cards && Cards.resolveDelayed) {
+        Cards.resolveDelayed(g, api, card, g.current);
+      }
     }
     function drawPhase() {
-      if (!g.flags.skippedDraw[g.current] && !g.players[g.current].flipped) {
-        api.draw(g.current, 2);
-      } else {
-        log(g.players[g.current].name + ' 跳过摸牌');
-        if (g.players[g.current].flipped) g.players[g.current].flipped = false;
-      }
-      trigger('drawPhase', { pid: g.current });
+      var n = 2;
+      if (g.mode === 'duel' && g.round === 1 && g.current === g.firstPlayer) n += Core.MODES.duel.firstDrawDelta;
+      if (!g.flags.skippedDraw[g.current]) draw(g.current, n);
       g.phase = 'play';
-      trigger('playPhase', { pid: g.current });
+      trigger(TIMING.PHASE_START, { pid: g.current, phase: g.phase });
     }
     function endPhase() {
-      trigger('endOfTurn', { pid: g.current });
-      // 所有“本回合”修正与禁用在回合末统一清除
-      for (var i = 0; i < g.players.length; i++) {
-        g.flags.canUseKill[i] = true;
-        g.flags.canUseTrick[i] = true;
-        g.flags.rangeOverride[i] = null;
-        g.flags.distMod[i] = 0;
-        g.flags.damageBonus[i] = 0;
-        g.flags.extraTargets[i] = 0;
-        g.flags.noDodge[i] = false;
-        g.flags.damageAsHeal[i] = false;
-        g.flags.preventDamage[i] = false;
+      trigger(TIMING.TURN_END, { pid: g.current });
+      var next = nextAlive(g.current);
+      if (next <= g.current) {
+        g.round++;
+        clearLimits(g.current, [Core.LIMIT.PER_ROUND]);
+        for (var i = 0; i < g.players.length; i++) clearLimits(i, [Core.LIMIT.PER_ROUND]);
+        trigger(TIMING.ROUND_END, { round: g.round - 1 });
+        trigger(TIMING.ROUND_START, { round: g.round });
+        invalidateDistance();
       }
-      var next = nextAlive(g, g.current);
-      if (next <= g.current) g.round++;
       g.current = next;
       g.phase = 'prepare';
     }
-    function forcedEndByRoundLimit() {
-      if (g.gameOver) return;
-      var alive = alivePlayers(g);
-      // B04：按主忠方(主+忠) / 反贼方 / 内奸三方存活体力总和取最高；
-      // 并列优先级 反贼 > 主忠 > 内奸，保证必然有结果（规则 §9）。
-      var sums = { lord: 0, rebel: 0, traitor: 0 };
-      alive.forEach(function (p) {
-        var hp = Math.max(0, Number(p.hp) || 0);
-        if (p.role === 'lord' || p.role === 'loyalist') sums.lord += hp;
-        else if (p.role === 'rebel') sums.rebel += hp;
-        else if (p.role === 'traitor') sums.traitor += hp;
-      });
-      var best = sums.lord;
-      var winner = 'lord';
-      if (sums.rebel >= best) { winner = 'rebel'; best = sums.rebel; }
-      if (sums.traitor > best) { winner = 'traitor'; best = sums.traitor; }
-      g.winner = winner;
-      g.gameOver = true;
-      g.pending = null;
-      g.resp = [];
-      log('达到 ' + MAX_ROUNDS + ' 轮硬上限，按存活体力总和判定（主忠 ' + sums.lord +
-          ' / 反贼 ' + sums.rebel + ' / 内奸 ' + sums.traitor + '）：' + roleName(g.winner) + '获胜');
-      for (var i = 0; i < g.players.length; i++) {
-        emit(g.winner === g.players[i].role ? 'win' : 'lose', { pid: i, winner: g.winner, byRoundLimit: true });
-      }
-    }
     function advance() {
-      if (!g.gameOver && g.round > MAX_ROUNDS) { forcedEndByRoundLimit(); return; }
-      // 当前回合角色可能在自己的出牌阶段阵亡（决斗、南蛮等），先交给下家
-      if (!g.gameOver && g.players[g.current] && g.players[g.current].dead && !g.resp.length && !g.dying) {
-        g.pending = null;
-        g.current = nextAlive(g, g.current);
-        g.phase = 'prepare';
-      }
-      for (var guard = 0; guard < 240; guard++) {
+      if (g.gameOver) { g.pending = null; return; }
+      if (g.round > Core.MAX_ROUNDS) { forcedEndByRoundLimit(); return; }
+      for (var guard = 0; guard < 300; guard++) {
         if (g.gameOver) { g.pending = null; return; }
-        if (g.round > MAX_ROUNDS) { forcedEndByRoundLimit(); return; }
-        if (g.players[g.current] && g.players[g.current].dead && !g.resp.length && !g.dying) {
-          g.pending = null;
-          g.current = nextAlive(g, g.current);
-          g.phase = 'prepare';
-        }
+        if (g.round > Core.MAX_ROUNDS) { forcedEndByRoundLimit(); return; }
+        if (checkWin()) return;
+        if (g.dying) { syncPending(); return; }
         if (g.resp.length) { syncPending(); return; }
-        if (g.pending && (g.pending.type === 'choose' || g.pending.type === 'discard')) return;
-        if (g.dying) { askNextPeach(); return; }
+        var cur = topFrame();
+        if (cur && cur.state === 'active' && cur.type === 'resolve' && cur.onResume) {
+          cur.onResume(cur);
+          continue;
+        }
+        if (cur && cur.state === 'active' && cur.type !== 'phase') { return; }
+        if (g.players[g.current] && g.players[g.current].dead) {
+          var nx = nextAlive(g.current);
+          if (nx === g.current) { forcedEndByRoundLimit(); return; }
+          g.current = nx; g.phase = 'prepare';
+        }
         switch (g.phase) {
           case 'prepare': prepareTurn(); break;
           case 'judge': judgePhase(); break;
@@ -903,21 +1302,25 @@
             syncPending(); return;
           case 'discard':
             if (discardNeed() > 0) { syncPending(); return; }
-            trigger('discardPhase', { pid: g.current });
             g.phase = 'end'; break;
           case 'end': endPhase(); break;
           default: g.phase = 'prepare'; break;
         }
       }
-      // 兜底：任何异常循环都强制推进回合，杜绝卡死
-      log('[engine] 阶段推进保护触发，强制进入弃牌阶段');
-      g.phase = 'discard';
-      syncPending();
+      forcedEndByRoundLimit();
     }
 
+    // -----------------------------------------------------------------------
+    // legalActions / getState / step (UI contract preserved)
+    // -----------------------------------------------------------------------
     function heroSkills(pid) {
-      var h = g.players[pid].heroData;
-      return (h && Array.isArray(h.skills)) ? h.skills : [];
+      var h = Data.heroById[g.players[pid].heroId];
+      return h ? (h.skills || []) : [];
+    }
+    function lordSkillActive(pid, sid) {
+      if (!isLordSkill(sid)) return true;
+      if (g.mode === 'duel') return false;
+      return g.players[pid].role === 'lord'; // by current identity, never by kingdom
     }
     function legalActions(pid) {
       if (g.gameOver || !g.players[pid] || g.players[pid].dead) return [];
@@ -927,92 +1330,99 @@
       if (g.pending.type === 'play') {
         for (var i = 0; i < p.hand.length; i++) {
           var c = p.hand[i];
-          if (Cards.canPlay && Cards.canPlay(g, api, pid, c)) {
-            out.push({ type: 'play', pid: pid, cardUid: c.uid, cardName: c.name, targets: (Cards.targetsFor && Cards.targetsFor(g, api, pid, c)) || [pid] });
+          if (Cards && Cards.canPlay && Cards.canPlay(g, api, pid, c)) {
+            out.push({
+              type: 'play', pid: pid, cardUid: c.card_id, cardName: c.key,
+              card_id: c.card_id, name_key: c.name_key, displayName: t(c.name_key),
+              targets: (Cards.targetsFor && Cards.targetsFor(g, api, pid, c)) || []
+            });
           }
         }
-        heroSkills(pid).forEach(function (sk) {
-          if (sk.trigger === 'playPhase' && !g.flags.usedSkills[pid][sk.id]) {
-            out.push({ type: 'skill', pid: pid, skillId: sk.id, name: sk.name });
+        heroSkills(pid).forEach(function (sid) {
+          if (!lordSkillActive(pid, sid)) return;
+          var spec = Data.skillById[sid];
+          if (spec && (spec.trigger === 'BEFORE_USE_CARD' || spec.manual)) {
+            if (api.canUseLimited(pid, sid, spec.limit_domain)) {
+              out.push({ type: 'skill', pid: pid, skillId: sid, name: skillText(sid) });
+            }
           }
         });
         out.push({ type: 'pass', pid: pid });
       } else if (g.pending.type === 'respond') {
         var allow = g.pending.allow;
+        var f = g.resp[g.resp.length - 1];
         for (var j = 0; j < p.hand.length; j++) {
           var hc = p.hand[j];
-          var n = aliasName(hc.name);
-          if ((allow === 'dodge' && n === '闪') || (allow === 'peach' && n === '桃') ||
-              (allow === 'wuxie' && n === '无懈可击') || (allow === 'slash' && n === '杀')) {
-            out.push({ type: 'respond', pid: pid, cardUid: hc.uid, allow: allow });
-          }
+          var ok = f && f.filter ? !!f.filter(hc) : (Cards && Cards.matchesAllow && Cards.matchesAllow(hc, allow));
+          if (ok) out.push({ type: 'respond', pid: pid, cardUid: hc.card_id, cardName: hc.key, allow: allow });
         }
         out.push({ type: 'respond', pid: pid, cardUid: null, allow: allow });
       } else if (g.pending.type === 'discard') {
         for (var k = 0; k < p.hand.length; k++) {
-          out.push({ type: 'discard', pid: pid, cardUids: [p.hand[k].uid] });
+          out.push({ type: 'discard', pid: pid, cardUids: [p.hand[k].card_id], cardUid: p.hand[k].card_id });
         }
       } else if (g.pending.type === 'choose') {
-        g.pending.options.forEach(function (opt) {
+        (g.pending.options || []).forEach(function (opt) {
           out.push({ type: 'choose', pid: pid, option: opt });
         });
       }
       return out;
     }
-
     function getState(pid) {
       var self = (pid == null ? g.current : pid);
       var ps = g.players.map(function (p) {
-        var visible = p.id === self || p.revealed || p.dead || p.role === 'lord';
+        var visible = g.mode === 'duel' || p.id === self || p.revealed || p.dead || p.role === 'lord';
+        var h = Data.heroById[p.heroId];
         return {
           id: p.id,
           name: p.name,
           heroId: p.heroId,
           heroName: p.heroName,
+          heroTitle: p.heroTitle,
           identity: visible ? p.role : null,
-          identityName: visible ? roleName(p.role) : '未知',
+          identityName: visible ? (Data.lang.identities ? Data.lang.identities[p.role] : p.role) : (Data.lang.identities ? Data.lang.identities.unknown : 'unknown'),
           hp: p.hp,
           maxHp: p.maxHp,
           hand: p.id === self ? p.hand.map(cardView) : p.hand.length,
           equip: p.id === self
-            ? { weapon: cardView(p.equip.weapon), armor: cardView(p.equip.armor), horsePlus: cardView(p.equip.horsePlus), horseMinus: cardView(p.equip.horseMinus) }
-            : { weapon: !!p.equip.weapon, armor: !!p.equip.armor, horsePlus: !!p.equip.horsePlus, horseMinus: !!p.equip.horseMinus },
+            ? { weapon: cardView(p.equip.weapon), armor: cardView(p.equip.armor),
+                horsePlus: cardView(p.equip.horsePlus), horseMinus: cardView(p.equip.horseMinus) }
+            : { weapon: !!p.equip.weapon, armor: !!p.equip.armor,
+                horsePlus: !!p.equip.horsePlus, horseMinus: !!p.equip.horseMinus },
           judge: p.judge.map(cardView),
           chained: p.chained,
           flipped: p.flipped,
           dead: p.dead,
-          skills: heroSkills(p.id).map(function (sk) { return { id: sk.id, name: sk.name, text: sk.text, trigger: sk.trigger }; })
+          markers: Object.assign({}, p.markers),
+          skipNextTurn: !!p.skipNextTurn,
+          skills: heroSkills(p.id).map(function (sid) {
+            var spec = Data.skillById[sid] || {};
+            var disabled = !lordSkillActive(p.id, sid);
+            return { id: sid, skill_id: sid, name: skillText(sid), text: skillText(sid, 'text'),
+                     trigger: spec.trigger || null, limit_domain: spec.limit_domain || Core.LIMIT.LIMIT_NONE,
+                     type: spec.type || 'normal', is_lord_skill: !!isLordSkill(sid), disabled: disabled };
+          })
         };
       });
       var pending = g.pending ? {
-        type: g.pending.type,
-        pid: g.pending.pid,
-        allow: g.pending.allow,
-        prompt: g.pending.prompt,
-        need: g.pending.need,
-        options: g.pending.options
+        type: g.pending.type, pid: g.pending.pid, allow: g.pending.allow,
+        prompt: promptText(g.pending.prompt, g.pending.allow),
+        need: g.pending.need, options: g.pending.options
       } : null;
       return {
-        self: self,
-        players: ps,
-        current: g.current,
-        phase: g.phase,
-        round: g.round,
-        pending: pending,
-        deckCount: g.deck.length,
-        discardCount: g.discard.length,
+        self: self, players: ps, current: g.current, phase: g.phase, round: g.round,
+        pending: pending, deckCount: g.deck.length, discardCount: g.discard.length,
         discardTop: cardView(g.discard[g.discard.length - 1]),
-        gameOver: g.gameOver,
-        winner: g.winner,
-        duel: !!g.duel,
-        log: g.log.slice(-30),
-        legal: legalActions(self),
-        knownHands: g.flags.revealedHands[self] || {}, // 技能 showHand 的可见结果
-        roundLimit: MAX_ROUNDS,
-        seed: g.seed
+        gameOver: g.gameOver, winner: g.winner, winnerPid: g.winnerPid, duel: !!g.duel,
+        mode: g.mode, seatCount: g.seatCount, playerCount: g.players.length,
+        firstPlayer: g.firstPlayer, duelBalance: g.duelBalance,
+        maxDistance: Core.MODES[g.mode].maxDistance,
+        banMust: Data.banMustIds.slice(), banSuggest: Data.banSuggestIds.slice(),
+        log: g.log.slice(-30), legal: legalActions(self),
+        knownHands: g.flags.revealedHands[self] || {},
+        roundLimit: Core.MAX_ROUNDS, seed: g.seed, lastJudge: g.lastJudge
       };
     }
-
     function step(action) {
       if (g.gameOver) return getState(action && action.pid);
       if (!action) action = g.pending ? { type: g.pending.type === 'respond' ? 'respond' : 'pass', pid: g.pending.pid } : { type: 'pass', pid: g.current };
@@ -1020,106 +1430,145 @@
       var p = g.players[pid];
       if (!p || p.dead) { advance(); return getState(pid); }
 
-      if (action.type === 'respond') {
+      // Response / choose / discard frames are resolved top-of-stack (LIFO).
+      if (g.resp.length) {
         var f = g.resp[g.resp.length - 1];
-        if (!f || f.pid !== pid) return getState(pid);
-        var card = action.cardUid ? cardInHand(p, action.cardUid) : null;
-        if (card && aliasName(card.name) !== ({ dodge: '闪', peach: '桃', wuxie: '无懈可击', slash: '杀' })[f.allow]) {
-          log('[engine] 非法响应牌：' + card.name);
-          return getState(pid);
+        if (f.pid !== pid) return getState(pid);
+        if (f.allow === 'choose') {
+          g.resp.pop(); popFrame(f);
+          if (f.onDone) f.onDone(action.option);
+          settle(); advance(); return getState(pid);
         }
+        if (f.allow === 'discard') {
+          var uids = action.cardUids || (action.cardUid ? [action.cardUid] : []);
+          var cards = [];
+          for (var q = 0; q < uids.length; q++) {
+            var dc = removeHandCard(pid, uids[q]);
+            if (dc) { cards.push(dc); g.discard.push(dc); }
+          }
+          if (!cards.length) return getState(pid);
+          g.resp.pop(); popFrame(f);
+          if (f.onDone) f.onDone(cards);
+          settle(); advance(); return getState(pid);
+        }
+        // respond frame
+        var card = action.cardUid ? handCard(pid, action.cardUid) : null;
+        if (card && f.filter && !f.filter(card)) return getState(pid);
         g.resp.pop();
+        popFrame(f); // parent stays paused until settle()
         if (card) {
-          removeCardFromHand(p, card.uid);
+          removeHandCard(pid, card.card_id);
           g.discard.push(card);
-          emit(card.type === 'trick' ? 'trick' : 'playCard', { pid: pid, card: cardView(card) });
-          trigger('passive', { pid: pid, card: card });
+          ruleLog('PLAY_RESPONSE', { src: pid, by: 'card:' + card.card_id, extra: f.allow });
+          if (Cards && Cards.play) Cards.play(g, api, card, pid, f.allow);
+        } else {
+          ruleLog('PASS_RESPONSE', { src: pid, extra: f.allow });
         }
+        trigger(TIMING.ON_RESPONSE, { pid: pid, allow: f.allow, card: card, frame: f });
         if (f.onDone) f.onDone(card || null);
+        settle();
         advance();
         return getState(pid);
       }
 
-      if (!g.pending || g.pending.pid !== pid) return getState(pid);
-
+      if (!g.pending || g.pending.pid !== pid) { advance(); return getState(pid); }
       if (action.type === 'pass') {
         if (g.pending.type === 'play') { g.pending = null; g.phase = 'discard'; }
-        else if (g.pending.type === 'respond') return step({ type: 'respond', pid: pid, cardUid: null });
         advance();
         return getState(pid);
       }
-
-      if (action.type === 'play') {
-        if (g.pending.type !== 'play') return getState(pid);
-        var c = cardInHand(p, action.cardUid);
-        if (!c || !Cards.canPlay || !Cards.canPlay(g, api, pid, c)) { log('[engine] 非法出牌：' + (c && c.name)); return getState(pid); }
-        removeCardFromHand(p, c.uid);
-        if (c.type !== 'equip') g.discard.push(c);
-        emit(c.type === 'trick' ? 'trick' : (c.type === 'equip' ? 'equip' : 'playCard'), { pid: pid, card: cardView(c) });
-        log(p.name + ' 打出「' + c.name + '」');
-        if (Cards.resolve) {
-          try { Cards.resolve(g, api, c, pid, action.targets || [], action); }
-          catch (e) { log('[card] 结算异常：' + e.message); }
-        }
+      if (action.type === 'play' && g.pending.type === 'play') {
+        var c = handCard(pid, action.cardUid);
+        if (!c || !Cards || !Cards.canPlay || !Cards.canPlay(g, api, pid, c)) return getState(pid);
+        var targets = (action.targets && action.targets.length) ? action.targets :
+                      ((Cards.targetsFor && Cards.targetsFor(g, api, pid, c)) || []);
         g.pending = null;
-        advance();
+        removeHandCard(pid, c.card_id);
+        var d = defOf(c);
+        if (!d || d.category !== 'equip') g.discard.push(c);
+        if (Cards && Cards.use) Cards.use(g, api, c, pid, targets, action);
+        // If use pushed response frames, they stay pending; otherwise continue turn.
+        if (!g.resp.length && !g.dying && g.phase === 'play') advance();
+        else syncPending();
         return getState(pid);
       }
-
-      if (action.type === 'discard') {
-        if (g.pending.type !== 'discard') return getState(pid);
-        var cbId = g.pending.cbId;
-        var uids = action.cardUids || (action.cardUid ? [action.cardUid] : []);
-        var discarded = [];
-        for (var i = 0; i < uids.length; i++) {
-          var dc = api.discard(pid, uids[i]);
-          if (dc) discarded.push(dc);
-        }
-        if (!discarded.length) return getState(pid);
-        log(p.name + ' 弃掉 ' + discarded.length + ' 张牌');
-        g.pending = null;
-        var cb = g._cb[cbId];
-        delete g._cb[cbId];
-        if (cb) cb(discarded);
-        advance();
-        return getState(pid);
-      }
-
-      if (action.type === 'choose') {
-        if (g.pending.type !== 'choose') return getState(pid);
-        var cid = g.pending.cbId;
-        var opt = action.option;
-        g.pending = null;
-        var ccb = g._cb[cid];
-        delete g._cb[cid];
-        if (ccb) ccb(opt);
-        advance();
-        return getState(pid);
-      }
-
-      if (action.type === 'skill') {
-        if (g.pending.type !== 'play') return getState(pid);
-        var sk = null;
-        heroSkills(pid).forEach(function (x) { if (x.id === action.skillId) sk = x; });
-        if (sk && !g.flags.usedSkills[pid][sk.id]) {
-          g.flags.usedSkills[pid][sk.id] = true;
-          emit('skill', { pid: pid, skill: sk });
-          trigger('playPhase', { pid: pid, skill: sk, manual: true });
-          log(p.name + ' 发动技能「' + sk.name + '」');
+      if (action.type === 'skill' && g.pending.type === 'play') {
+        var sid = action.skillId;
+        var spec = Data.skillById[sid];
+        if (spec && api.canUseLimited(pid, sid, spec.limit_domain)) {
+          consumeLimit(pid, sid, spec.limit_domain);
+          ruleLog('SKILL', { src: pid, extra: sid });
+          emit('skill', { pid: pid, skill_id: sid, name: skillText(sid) });
+          trigger(TIMING.BEFORE_USE_CARD, { pid: pid, skill_id: sid, manual: true });
         }
         advance();
         return getState(pid);
       }
-      log('[engine] 未识别 action：' + action.type);
+      if (action.type === 'discard' && g.pending.type === 'discard') {
+        var need = g.pending.need || discardNeed();
+        var u = action.cardUids || (action.cardUid ? [action.cardUid] : []);
+        var removed = [];
+        for (var z = 0; z < u.length && removed.length < need; z++) {
+          var rc = removeHandCard(pid, u[z]);
+          if (rc) { g.discard.push(rc); removed.push(rc); }
+        }
+        if (!removed.length) return getState(pid);
+        ruleLog('DISCARD', { src: pid, value: removed.length });
+        g.pending = null;
+        advance();
+        return getState(pid);
+      }
+      log('[engine] unhandled action: ' + action.type);
       advance();
       return getState(pid);
     }
 
-    // 起手与开局技能
-    for (var pi = 0; pi < 5; pi++) api.draw(pi, pi === 0 ? 5 : 4, true);
+    // -----------------------------------------------------------------------
+    // Save / load (limits, ultimate flags, awaken flags & markers persist)
+    // -----------------------------------------------------------------------
+    function serialize() {
+      return JSON.parse(JSON.stringify({
+        seed: g.seed, players: g.players, deck: g.deck, discard: g.discard,
+        current: g.current, phase: g.phase, round: g.round, pending: g.pending,
+        resp: g.resp, dying: g.dying, gameOver: g.gameOver, winner: g.winner,
+        winnerPid: g.winnerPid, mode: g.mode, seatCount: g.seatCount,
+        duelBalance: g.duelBalance, firstPlayer: g.firstPlayer, playerCount: g.playerCount,
+        duel: g.duel, log: g.log, distanceCache: {}, flags: g.flags,
+        judgeQueue: g.judgeQueue, judgeModifiers: [], lastJudge: g.lastJudge,
+        _judgeSeq: g._judgeSeq, _cb: {}, _cbId: g._cbId, _stackSeq: g._stackSeq,
+        _seenGameStart: g._seenGameStart, stats: g.stats
+      }));
+    }
+    function restoreState(snap) {
+      var keys = ['players', 'deck', 'discard', 'current', 'phase', 'round', 'pending',
+                  'resp', 'dying', 'gameOver', 'winner', 'winnerPid', 'mode',
+                  'seatCount', 'duelBalance', 'firstPlayer', 'playerCount', 'duel', 'log', 'flags',
+                  'judgeQueue', 'judgeModifiers', 'lastJudge', '_judgeSeq', '_cb',
+                  '_cbId', '_stackSeq', '_seenGameStart', 'stats'];
+      keys.forEach(function (k) {
+        if (snap[k] !== undefined) g[k] = JSON.parse(JSON.stringify(snap[k]));
+      });
+      g.distanceCache = Object.create(null);
+      g.stack = [];
+      // Rebuild stack from response frames so interrupted resolutions remain loadable.
+      (g.resp || []).forEach(function (f) { g.stack.push(f); });
+      listeners = Object.create(null);
+      syncPending();
+    }
+
+    // -----------------------------------------------------------------------
+    // Bootstrap
+    // -----------------------------------------------------------------------
+    if (opts.disableSkills) g.flags.disableSkills = true;
+    if (!opts.disableSkills && Skills && Skills.init) Skills.init(g, api);
+    for (var pi = 0; pi < seatCount; pi++) {
+      draw(pi, (mode !== 'duel' && pi === 0) ? 5 : 4, true); // duel has no lord HP/draw bonus
+    }
     if (!g._seenGameStart) {
       g._seenGameStart = true;
-      for (var gs = 0; gs < 5; gs++) trigger('gameStart', { pid: gs });
+      var startPids = [];
+      for (var sp = 0; sp < seatCount; sp++) startPids.push(sp);
+      trigger(TIMING.GAME_START, { pids: startPids });
     }
     advance();
 
@@ -1132,18 +1581,25 @@
       getState: getState,
       on: on,
       emit: emit,
-      heroOf: function (pid) { return g.players[pid].heroData; },
-      roleName: roleName
+      serialize: serialize,
+      restoreState: restoreState,
+      heroOf: function (pid) { return Data.heroById[g.players[pid].heroId] || null; },
+      roleName: function (role) { return (Data.lang.identities && Data.lang.identities[role]) || role; }
     };
     Core.current = game;
     return game;
   }
 
   Core.newGame = createGame;
+  Core.deserialize = function (snapshot) {
+    var game = createGame({ seed: snapshot.seed || 1 });
+    game.restoreState(snapshot);
+    return game;
+  };
   Core.step = function (action) { return Core.current ? Core.current.step(action) : null; };
   Core.legalActions = function (pid) { return Core.current ? Core.current.legalActions(pid) : []; };
   Core.getState = function (pid) { return Core.current ? Core.current.getState(pid) : null; };
   Core.on = function (e, cb) { return Core.current ? Core.current.on(e, cb) : function () {}; };
-  Core.version = '1.0.0';
+  Core.version = '2.0.0';
   return Core;
 });

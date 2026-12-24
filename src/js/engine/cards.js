@@ -1,7 +1,16 @@
 /*
- * 七步杀 · 卡牌结算器 cards.js
- * 只依赖 core 传入的 api（draw/damage/heal/pushResp/promptChoice/...），
- * 不访问 DOM、不访问 audio。core 通过 Cards.canPlay / targetsFor / resolve 调用。
+ * Qibusha v2 - Card Pipeline & Resolution
+ * ---------------------------------------------------------------------------
+ * Logic layer is strictly English IDs. All Chinese display strings come from
+ * lang-zh.json via Core.Data.cardView().
+ *
+ * Five-stage pipeline (spec 4.1):
+ *   DECLARE -> SELECT_TARGET -> BECOME_TARGET (armor interception) ->
+ *   TARGET_RESPONSE -> EFFECT/CANCEL
+ *
+ * Response chain is strictly LIFO via core's resolution stack (spec 4.2).
+ * use() and play() are separated: play() never fires BEFORE/AFTER_USE_CARD
+ * and never increments skill "on_card_used" listeners (spec 4.3).
  */
 (function (root, factory) {
   var ns = (typeof globalThis !== 'undefined' ? globalThis.QBS : null) || (root && root.QBS) || {};
@@ -13,307 +22,692 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (Cards, QBS) {
   'use strict';
 
-  function nn(s) {
-    return String(s == null ? '' : s).replace(/[\s「」【】《》：:·]/g, '').trim();
+  var Core = null;
+  var TIMING = null;
+  function bindCore(core) { Core = core; TIMING = core.TIMING; }
+  Cards.bindCore = bindCore;
+
+  function def(card) { return QBS.Core && QBS.Core.Data ? QBS.Core.Data.defOf(card) : (Core && Core.Data.defOf(card)); }
+  function alive(g, pid) { return !!g.players[pid] && !g.players[pid].dead; }
+  function hasTag(d, tag) { return !!(d && d.tags && d.tags.indexOf(tag) >= 0); }
+  function isStrike(d) { return !!(d && (d.sub_type === 'strike' || d.tags.indexOf('strike') >= 0)); }
+  function isPendant(d) { return !!(d && d.effect_id === 'EFF_NEGATE_TRICK'); }
+  function isRed(card) { return card && card.color === 'red'; }
+  function isBlack(card) { return card && card.color === 'black'; }
+  function handOf(g, pid) { return g.players[pid] ? g.players[pid].hand : []; }
+  function hasKeyInHand(g, pid, key) {
+    return handOf(g, pid).some(function (c) { var d = def(c); return d && d.key === key; });
   }
-  function name(c) { return nn(c && (c.name || c.displayName)); }
-  function suit(c) { return (c && c.suit) || ''; }
-  function color(c) { return suit(c) === 'heart' || suit(c) === 'diamond' ? '红' : '黑'; }
-  function alive(g, id) { return g.players[id] && !g.players[id].dead; }
-  function isGlobal(n) {
-    return ['南蛮入侵', '万箭齐发', '桃园结义', '五谷丰登'].indexOf(n) >= 0;
-  }
-  function handCard(pid, uid, g) {
-    var h = g.players[pid].hand;
-    for (var i = 0; i < h.length; i++) if (h[i].uid === uid) return h[i];
+  function findInHand(g, pid, fn) {
+    var h = handOf(g, pid);
+    for (var i = 0; i < h.length; i++) if (fn(h[i], def(h[i]))) return h[i];
     return null;
+  }
+  function removeHand(g, api, pid, card) {
+    var c = api.removeHandCard(pid, card.card_id);
+    if (c) g.discard.push(c);
+    return c;
   }
   function pickOne(arr, api) {
     if (!arr.length) return null;
     return arr[Math.floor(api.rng() * arr.length)];
   }
+  function weaponTag(g, pid, tag) {
+    var w = g.players[pid].equip.weapon;
+    var d = def(w);
+    return hasTag(d, tag) ? d : null;
+  }
+  function armorDef(g, pid) { return def(g.players[pid].equip.armor); }
 
+  // -------------------------------------------------------------------------
+  // Armor interception priority table (spec 4.4, exact order, no invention)
+  // -------------------------------------------------------------------------
+  var ARMOR_RULES = [
+    {
+      priority: 30, effect_id: 'EFF_ARMOR_HOLY',
+      match: function (ctx) {
+        var d = ctx.card_def;
+        return !!(d && d.sub_type === 'strike' && isBlack(ctx.card));
+      }
+    },
+    {
+      priority: 20, effect_id: 'EFF_ARMOR_VINE',
+      match: function (ctx) {
+        var d = ctx.card_def;
+        return !!(d && ((d.sub_type === 'strike' && d.damage_type === 'normal') ||
+                        d.effect_id === 'EFF_NIGHTFALL' || d.effect_id === 'EFF_BARRAGE'));
+      }
+    },
+    {
+      priority: 20, effect_id: 'EFF_ARMOR_DRAGON',
+      match: function (ctx) {
+        var d = ctx.card_def;
+        return !!(d && ((d.sub_type === 'strike' && d.damage_type === 'normal') ||
+                        d.effect_id === 'EFF_NIGHTFALL' || d.effect_id === 'EFF_BARRAGE'));
+      }
+    }
+  ];
+  Cards.ARMOR_RULES = ARMOR_RULES;
+
+  function checkArmorIntercept(g, api, target, card, source) {
+    var d = def(card);
+    if (!d || d.category !== 'basic' && d.category !== 'trick') return null;
+    // Sniper weapon ignores armor after target selection (spec 4.4 override).
+    if (weaponTag(g, source, 'ignore_armor')) return null;
+    if (g.flags.ignoreArmor && g.flags.ignoreArmor[source]) return null;
+    var ad = armorDef(g, target);
+    if (!ad) return null;
+    var ctx = { source: source, target: target, card: card, card_def: d, armor: ad,
+                intercept: false, reason: null };
+    for (var i = 0; i < ARMOR_RULES.length; i++) {
+      var rule = ARMOR_RULES[i];
+      if (rule.effect_id !== ad.effect_id) continue;
+      if (rule.match(ctx)) {
+        ctx.intercept = true;
+        ctx.reason = rule.effect_id;
+        break;
+      }
+    }
+    if (!ctx.intercept) return null;
+    api.ruleLog('ARMOR_INTERCEPT', { src: source, dst: target, by: 'card:' + card.card_id, extra: ctx.reason });
+    api.emit('armor', { pid: target, source: source, card: api.cardView(card), armor: api.cardView(g.players[target].equip.armor) });
+    return ctx;
+  }
+  Cards.checkArmorIntercept = checkArmorIntercept;
+
+  // -------------------------------------------------------------------------
+  // Targeting & legality
+  // -------------------------------------------------------------------------
   function targetsFor(g, api, pid, card) {
-    var n = name(card);
-    if (card.type === 'equip') return [pid];
+    var d = def(card);
+    if (!d) return [];
     var others = [];
     for (var i = 0; i < g.players.length; i++) if (i !== pid && alive(g, i)) others.push(i);
-    switch (n) {
-      case '杀':
-        return others.filter(function (id) { return api.distance(pid, id) <= api.attackRange(pid); });
-      case '桃':
-      case '酒':
-      case '无中生有':
+    switch (d.targeting) {
+      case 'self': return [pid];
+      case 'none': case 'response': return [];
+      case 'all': return g.players.filter(function (p) { return !p.dead; }).map(function (p) { return p.id; });
+      case 'all_other': return others.slice();
+      case 'single_enemy_in_range':
+        return others.filter(function (id) {
+          return api.distance(pid, id) <= api.attackRange(pid) || !!g.flags.ignoreDistance[pid];
+        });
+      case 'single_nearby':
+        return others.filter(function (id) { return api.distance(pid, id) <= 1; });
+      case 'single_armed_other':
+        return others.filter(function (id) { return !!g.players[id].equip.weapon; });
+      case 'one_or_two':
+        return g.players.filter(function (p) { return !p.dead; }).map(function (p) { return p.id; });
+      case 'self_or_next':
         return [pid];
-      case '闪':
-      case '无懈可击':
-        return [];
-      case '顺手牵羊':
-        return others.filter(function (id) { return api.distance(pid, id) <= 1; });
-      case '兵粮寸断':
-        return others.filter(function (id) { return api.distance(pid, id) <= 1; });
-      case '过河拆桥':
-      case '决斗':
-      case '乐不思蜀':
-        return others.slice();
-      case '借刀杀人':
-        return others.filter(function (id) { return !!g.players[id].equip.weapon && others.some(function (x) { return x !== id; }); });
       default:
-        return isGlobal(n) ? [-1] : others.slice();
+        return others.slice();
     }
   }
+  Cards.targetsFor = targetsFor;
+
+  function strikeLimit(g, api, pid) {
+    var w = weaponTag(g, pid, 'unlimited_strike');
+    if (w) return Infinity;
+    if (g.flags.ignoreStrikeLimit && g.flags.ignoreStrikeLimit[pid]) return Infinity;
+    return Math.max(1, Number(g.flags.strikeLimit[pid] || 1));
+  }
+  function strikeUsed(g, pid) { return Number(g.flags.strikeUsed[pid] || 0); }
+  Cards.strikeUsed = strikeUsed;
+  Cards.strikeLimit = strikeLimit;
 
   function canPlay(g, api, pid, card) {
     if (!g.pending || g.pending.type !== 'play' || !alive(g, pid)) return false;
-    var n = name(card);
+    var d = def(card);
+    if (!d) return false;
     var p = g.players[pid];
-    if (card.type === 'equip') return true;
-    if (g.flags.canUseTrick[pid] === false && card.type === 'trick') return false;
-    if (g.flags.canUseKill[pid] === false && n === '杀') return false;
-    if (card.type === 'basic') {
-      if (n === '杀') {
-        return (g.flags.slashUsed[pid] || 0) < (g.flags.slashLimit[pid] || 1) && targetsFor(g, api, pid, card).length > 0;
-      }
-      if (n === '桃') return p.hp < p.maxHp;
-      if (n === '酒') return !g.flags.wine[pid];
-      return false; // 闪只在响应时使用
+    if (d.category === 'equip') return true;
+    if (g.flags.canUseTrick[pid] === false && d.category === 'trick') return false;
+    if (g.flags.canUseStrike[pid] === false && isStrike(d)) return false;
+    var banned = g.flags.banUse[pid] || {};
+    if (banned[d.key] || banned[d.sub_type] || banned[d.category]) return false;
+    if (d.sub_type === 'strike') {
+      if (strikeUsed(g, pid) >= strikeLimit(g, api, pid)) return false;
+      return targetsFor(g, api, pid, card).length > 0;
     }
-    if (n === '无懈可击') return false; // 只在响应链中使用
+    if (d.sub_type === 'heal') return p.hp < p.maxHp;
+    if (d.sub_type === 'wine') return !g.flags.wineUsed[pid];
+    if (d.sub_type === 'dodge') return false;
+    if (isPendant(d)) return false;
     return targetsFor(g, api, pid, card).length > 0;
   }
+  Cards.canPlay = canPlay;
 
-  function throwCard(g, api, pid, card) {
-    api.discard(pid, card.uid);
+  function matchesAllow(card, allow) {
+    var d = def(card);
+    if (!d) return false;
+    if (allow === 'dodge') return d.sub_type === 'dodge';
+    if (allow === 'heal') return d.sub_type === 'heal' || d.sub_type === 'wine';
+    if (allow === 'pendant') return isPendant(d);
+    if (allow === 'strike') return isStrike(d);
+    if (allow === 'wine') return d.sub_type === 'wine';
+    return false;
   }
+  Cards.matchesAllow = matchesAllow;
 
-  function resolve(g, api, card, actor, targets, action) {
-    var n = name(card);
-    var t = targets && targets.length ? targets[0] : null;
-    if (card.type === 'equip') {
-      api.equip(actor, card);
+  // -------------------------------------------------------------------------
+  // Response chain: LIFO pendant / negate-trick resolution (spec 4.2)
+  // -------------------------------------------------------------------------
+  function askPendant(g, api, trick, actor, chain, onComplete) {
+    if (g.gameOver) return;
+    var n = g.players.length;
+    for (var i = 1; i <= n; i++) {
+      var id = (actor + i) % n;
+      if (chain.asked[id] || !alive(g, id)) continue;
+      chain.asked[id] = true;
+      if (!hasKeyInHand(g, id, 'pendant')) continue;
+      api.pushResp({
+        pid: id, allow: 'pendant', prompt: 'response.pendant',
+        filter: function (c) { return isPendant(def(c)); },
+        onDone: function (c) {
+          if (c) {
+            // The pendant itself may be negated by a deeper pendant (unlimited nesting).
+            var sub = { nullified: false, asked: {} };
+            askPendant(g, api, c, id, sub, function () {
+              if (!sub.nullified) {
+                chain.nullified = !chain.nullified;
+                api.ruleLog('PENDANT', { src: id, dst: actor, by: 'card:' + c.card_id,
+                                         extra: chain.nullified ? 'nullified' : 'active' });
+              } else {
+                api.ruleLog('PENDANT_NEGATED', { src: id, dst: actor, by: 'card:' + c.card_id });
+              }
+              askPendant(g, api, trick, actor, chain, onComplete);
+            });
+          } else {
+            askPendant(g, api, trick, actor, chain, onComplete);
+          }
+        }
+      });
       return;
     }
-    if (card.type === 'basic') {
-      if (n === '杀') {
-        if (t == null || !alive(g, t)) return;
-        g.flags.slashUsed[actor] = (g.flags.slashUsed[actor] || 0) + 1;
-        var bonus = (g.flags.wine[actor] ? 1 : 0) + (api.takeDamageBonus ? api.takeDamageBonus(actor) : 0);
-        g.flags.wine[actor] = false;
-        var extra = Math.min(2, g.flags.extraTargets[actor] || 0);
-        g.flags.extraTargets[actor] = 0;
-        api.askDodge(t, actor, card, function (dodged) {
-          if (!dodged) api.damage(t, 1 + bonus, actor, card);
-          var extraIds = [];
-          for (var q = 1; q <= 4 && extraIds.length < extra; q++) {
-            var id = (actor + q) % 5;
-            if (id !== actor && id !== t && !g.players[id].dead) extraIds.push(id);
+    onComplete(chain.nullified);
+  }
+
+  // -------------------------------------------------------------------------
+  // Dodge response (with armor judge_dodge & multi-dodge flags)
+  // -------------------------------------------------------------------------
+  function effectiveDamageType(g, api, actor, card) {
+    var d = def(card);
+    var dt = d && d.damage_type !== 'none' ? d.damage_type : 'normal';
+    if (dt === 'normal' && weaponTag(g, actor, 'convert_strike_fire')) dt = 'fire';
+    return dt;
+  }
+  function askDodge(g, api, target, source, card, cb) {
+    if (!alive(g, target) || g.gameOver) { cb && cb(false); return; }
+    if (g.flags.noDodge[target]) {
+      api.ruleLog('DODGE_BANNED', { src: source, dst: target, by: 'card:' + card.card_id });
+      cb && cb(false);
+      return;
+    }
+    var need = Math.max(1, Number(g.flags.dodgeRequired[target] || 1));
+    var ad = armorDef(g, target);
+    var canJudgeDodge = !!(ad && ad.tags.indexOf('judge_dodge') >= 0);
+    function askOne(left, dodgedSoFar) {
+      if (!alive(g, target) || g.gameOver) return;
+      if (left <= 0) { cb && cb(true); return; }
+      api.pushResp({
+        pid: target, allow: 'dodge', prompt: 'response.dodge',
+        filter: function (c) { return matchesAllow(c, 'dodge'); },
+        onDone: function (c) {
+          if (c) {
+            api.ruleLog('DODGE', { src: target, dst: source, by: 'card:' + c.card_id });
+            api.emit('dodge', { pid: target, source: source, card: api.cardView(c) });
+            askOne(left - 1, dodgedSoFar + 1);
+          } else if (canJudgeDodge) {
+            api.judge(target, 'judge_dodge', { cb: function (effective) {
+              if (isRed(effective)) {
+                api.ruleLog('ARMOR_JUDGE_DODGE', { src: target, dst: source,
+                                                   by: 'card:' + (ad ? ad.effect_id : '') });
+                api.emit('dodge', { pid: target, source: source, judged: api.cardView(effective) });
+                askOne(left - 1, dodgedSoFar + 1);
+              } else {
+                cb && cb(false);
+              }
+            }});
+          } else {
+            cb && cb(false);
           }
-          extraIds.forEach(function (id) {
-            if (g.gameOver || g.players[id].dead) return;
-            api.askDodge(id, actor, card, function (d2) { if (!d2) api.damage(id, 1 + bonus, actor, card); });
-          });
-        });
+        }
+      });
+    }
+    askOne(need, 0);
+  }
+  Cards.askDodge = askDodge;
+
+  // -------------------------------------------------------------------------
+  // Response-time play (spec 4.3): NEVER triggers on_card_used
+  // -------------------------------------------------------------------------
+  function play(g, api, card, pid, allow) {
+    var d = def(card);
+    var ctx = { pid: pid, card: card, def: d, allow: allow };
+    api.trigger(TIMING.BEFORE_PLAY_CARD, ctx);
+    api.ruleLog('PLAY_CARD', { src: pid, by: 'card:' + card.card_id, extra: allow });
+    api.emit('playCard', { pid: pid, card: api.cardView(card), allow: allow });
+    api.trigger(TIMING.AFTER_PLAY_CARD, ctx);
+  }
+  Cards.play = play;
+
+  // -------------------------------------------------------------------------
+  // Five-stage use pipeline (spec 4.1)
+  // -------------------------------------------------------------------------
+  function use(g, api, card, actor, targets, action) {
+    var d = def(card);
+    if (!d) return;
+    targets = (targets || []).slice();
+    var ctx = { actor: actor, card: card, def: d, targets: targets, cancelled: false,
+                extra_targets: [], force_damage: false };
+
+    // Stage 1: DECLARE
+    api.ruleLog('USE_CARD', { src: actor, by: 'card:' + card.card_id, extra: d.effect_id });
+    api.trigger(TIMING.BEFORE_USE_CARD, ctx);
+    if (ctx.cancelled) { api.ruleLog('USE_CANCELLED', { src: actor, by: 'card:' + card.card_id }); return; }
+
+    // Stage 2: SELECT_TARGET (validate & dedupe)
+    var valid = [];
+    for (var i = 0; i < targets.length; i++) {
+      var tid = targets[i];
+      if (tid == null || tid < 0 || !alive(g, tid)) continue;
+      if (valid.indexOf(tid) < 0) valid.push(tid);
+    }
+    if (!valid.length) {
+      var auto = targetsFor(g, api, actor, card);
+      if (auto.length && d.targeting !== 'all_other' && d.targeting !== 'all') valid = [auto[0]];
+    }
+    ctx.targets = valid;
+
+    // Stage 3: BECOME_TARGET (armor interception, before damage)
+    var live = [];
+    for (var j = 0; j < valid.length; j++) {
+      var tid2 = valid[j];
+      var tctx = { source: actor, target: tid2, card: card, card_def: d, intercept: false, reason: null };
+      api.trigger(TIMING.BECOME_TARGET, tctx);
+      if (!tctx.intercept) {
+        var inter = checkArmorIntercept(g, api, tid2, card, actor);
+        if (inter) tctx.intercept = true;
+      }
+      if (!tctx.intercept) live.push(tid2);
+    }
+    ctx.targets = live;
+    api.trigger(TIMING.TARGET_CONFIRMED, ctx);
+
+    // Stage 4 & 5: responses then effect
+    if (d.category === 'equip') {
+      api.equip(actor, card);
+      api.trigger(TIMING.AFTER_USE_CARD, ctx);
+      return;
+    }
+    if (d.category === 'basic') {
+      resolveBasic(g, api, card, actor, live, ctx);
+      return;
+    }
+    if (d.sub_type === 'trick_delayed') {
+      var dt = live[0];
+      if (dt != null && alive(g, dt)) {
+        if (g.players[dt].judge.length < Core.JUDGE_CAPACITY) {
+          g.players[dt].judge.push(card);
+          api.ruleLog('DELAYED_MOUNT', { src: actor, dst: dt, by: 'card:' + card.card_id });
+          api.emit('trick', { pid: actor, target: dt, card: api.cardView(card) });
+        }
+      }
+      api.trigger(TIMING.AFTER_USE_CARD, ctx);
+      return;
+    }
+    api.emit('trick', { pid: actor, card: api.cardView(card) });
+    askPendant(g, api, card, actor, { nullified: false, asked: {} }, function (nullified) {
+      if (nullified) {
+        api.ruleLog('TRICK_NEGATED', { src: actor, by: 'card:' + card.card_id });
+        api.emit('trickNegated', { pid: actor, card: api.cardView(card) });
+        api.trigger(TIMING.AFTER_USE_CARD, ctx);
         return;
       }
-      if (n === '桃') { api.heal(actor, 1); return; }
-      if (n === '酒') { g.flags.wine[actor] = true; api.log(g.players[actor].name + ' 饮酒，下一张杀伤害+1'); return; }
+      applyTrick(g, api, card, actor, live, ctx);
+      api.trigger(TIMING.AFTER_USE_CARD, ctx);
+    });
+  }
+  Cards.use = use;
+
+  // -------------------------------------------------------------------------
+  // Basic cards
+  // -------------------------------------------------------------------------
+  function resolveBasic(g, api, card, actor, targets, ctx) {
+    var d = def(card);
+    var t = targets[0];
+    if (d.sub_type === 'strike') {
+      g.flags.strikeUsed[actor] = strikeUsed(g, actor) + 1; // category strike counter (spec 2.3)
+      if (t == null || !alive(g, t)) return;
+      var dmgType = effectiveDamageType(g, api, actor, card);
+      var bonus = (g.flags.wineUsed[actor] ? 1 : 0) + api.takeDamageBonus(actor);
+      g.flags.wineUsed[actor] = false;
+      if (weaponTag(g, actor, 'empty_hand_bonus') && !g.players[t].hand.length) bonus += 1;
+      var applyHit = function (extra) {
+        var amount = 1 + bonus + (extra || 0);
+        api.damage(t, amount, actor, card, { damage_type: dmgType });
+        // weapon: EFF_STANDARD_MUSKET -> target cannot dodge this turn
+        if (weaponTag(g, actor, 'no_dodge') && alive(g, t)) {
+          g.flags.noDodge[t] = true;
+          api.ruleLog('WEAPON_EFFECT', { src: actor, dst: t, by: 'card:' + card.card_id, extra: 'no_dodge' });
+        }
+        // weapon: EFF_HOLY_CROSS -> heal 1
+        if (weaponTag(g, actor, 'heal_on_damage') && alive(g, actor)) {
+          api.heal(actor, 1);
+          api.ruleLog('WEAPON_EFFECT', { src: actor, dst: actor, by: 'card:' + card.card_id, extra: 'heal_on_damage' });
+        }
+        // weapon: EFF_TORPEDO -> discard target mount
+        if (weaponTag(g, actor, 'discard_mount') && alive(g, t)) {
+          var slot = g.players[t].equip.horseMinus ? 'horseMinus' :
+                     (g.players[t].equip.horsePlus ? 'horsePlus' : null);
+          if (slot) {
+            var mount = g.players[t].equip[slot];
+            g.players[t].equip[slot] = null;
+            api.invalidateDistance();
+            g.discard.push(mount);
+            api.ruleLog('WEAPON_EFFECT', { src: actor, dst: t, by: 'card:' + card.card_id, extra: 'discard_mount' });
+          }
+        }
+      };
+      askDodge(g, api, t, actor, card, function (dodged) {
+        if (!dodged) { applyHit(0); return; }
+        // weapon: EFF_TIME_BOMB -> discard 2 cards to force hit
+        var tb = weaponTag(g, actor, 'force_hit_on_dodge');
+        if (tb && handOf(g, actor).length >= 2) {
+          var c1 = handOf(g, actor)[0], c2 = handOf(g, actor)[1];
+          removeHand(g, api, actor, c1); removeHand(g, api, actor, c2);
+          api.ruleLog('WEAPON_EFFECT', { src: actor, dst: t, by: 'card:' + card.card_id, extra: 'force_hit' });
+          applyHit(0);
+        } else if (weaponTag(g, actor, 'follow_up_strike') && alive(g, t) && alive(g, actor)) {
+          var follow = findInHand(g, actor, function (x, xd) { return isStrike(xd); });
+          if (follow) {
+            api.ruleLog('WEAPON_EFFECT', { src: actor, dst: t, by: 'card:' + card.card_id, extra: 'follow_up_strike' });
+            g.flags.strikeUsed[actor] = Math.max(0, strikeUsed(g, actor) - 1);
+            removeHand(g, api, actor, follow);
+            use(g, api, follow, actor, [t], {});
+          }
+        }
+      });
+      // Crossbow extra targets when strike was last hand card
+      if (weaponTag(g, actor, 'extra_targets') && !handOf(g, actor).length) {
+        var extra = [];
+        for (var q = 1; q <= g.players.length && extra.length < 2; q++) {
+          var id = (actor + q) % g.players.length;
+          if (id !== actor && id !== t && alive(g, id) && api.distance(actor, id) <= api.attackRange(actor)) extra.push(id);
+        }
+        extra.forEach(function (eid) { api.trigger(TIMING.BECOME_TARGET, { source: actor, target: eid, card: card, card_def: d }); });
+      }
       return;
     }
-    // 锦囊：先走无懈可击响应链
-    api.askWuxie(card, actor, function () { applyTrick(g, api, card, actor, t, targets); });
+    if (d.sub_type === 'heal') { api.heal(actor, 1); return; }
+    if (d.sub_type === 'wine') {
+      g.flags.wineUsed[actor] = true;
+      api.ruleLog('WINE', { src: actor });
+      return;
+    }
   }
 
-  function applyTrick(g, api, card, actor, target, targets) {
-    var n = name(card);
-    switch (n) {
-      case '顺手牵羊': {
-        if (!alive(g, target)) break;
-        var pool = [];
-        g.players[target].hand.forEach(function (c) { pool.push({ zone: 'hand', uid: c.uid, label: '手牌 · ' + c.name }); });
-        for (var k in g.players[target].equip) {
-          var e = g.players[target].equip[k];
-          if (e) pool.push({ zone: 'equip:' + k, uid: e.uid, label: '装备 · ' + e.name });
-        }
-        g.players[target].judge.forEach(function (c) { pool.push({ zone: 'judge', uid: c.uid, label: '判定 · ' + c.name }); });
-        if (!pool.length) { api.log('顺手牵羊：目标无牌可拿'); break; }
-        var got = pickOne(pool, api);
-        var taken = api.discardForTake ? api.discardForTake(target, got.uid) : takeFromZone(g, api, target, got);
-        if (taken) {
-          g.players[actor].hand.push(taken);
-          api.log(g.players[actor].name + ' 顺走 ' + g.players[target].name + ' 的「' + taken.name + '」');
-        }
+  // -------------------------------------------------------------------------
+  // Trick effects (15 definitions, all English effect_id dispatch)
+  // -------------------------------------------------------------------------
+  function zoneOptions(g, target) {
+    var p = g.players[target], opts = [];
+    p.hand.forEach(function (c) { opts.push({ zone: 'hand', uid: c.card_id, key: def(c).key, label: def(c).key }); });
+    for (var slot in p.equip) {
+      if (p.equip[slot]) opts.push({ zone: 'equip:' + slot, uid: p.equip[slot].card_id,
+                                     key: def(p.equip[slot]).key, label: def(p.equip[slot]).key });
+    }
+    p.judge.forEach(function (c) { opts.push({ zone: 'judge', uid: c.card_id, key: def(c).key, label: def(c).key }); });
+    return opts;
+  }
+  function takeCard(g, api, target, choice, toPid) {
+    var c = api.removeFromZone(target, choice.zone, choice.uid);
+    if (!c) return null;
+    if (toPid != null) g.players[toPid].hand.push(c);
+    else g.discard.push(c);
+    api.ruleLog('ZONE_MOVE', { src: target, dst: toPid == null ? -1 : toPid, by: 'card:' + c.card_id, extra: choice.zone });
+    return c;
+  }
+  function dealTrickDamage(g, api, target, amount, source, card, dmgType) {
+    if (!alive(g, target)) return;
+    var inter = checkArmorIntercept(g, api, target, card, source);
+    if (inter) return;
+    api.damage(target, amount, source, card, { damage_type: dmgType || 'normal', by: 'card:' + card.card_id });
+  }
+  function applyTrick(g, api, card, actor, targets, ctx) {
+    var d = def(card);
+    var t = targets[0];
+    switch (d.effect_id) {
+      case 'EFF_DRAW_TWO':
+        api.draw(actor, 2);
         break;
-      }
-      case '过河拆桥': {
-        if (!alive(g, target)) break;
-        var opts = [];
-        g.players[target].hand.forEach(function (c) { opts.push({ zone: 'hand', uid: c.uid, label: '手牌 · ' + c.name }); });
-        for (var sk in g.players[target].equip) {
-          var se = g.players[target].equip[sk];
-          if (se) opts.push({ zone: 'equip:' + sk, uid: se.uid, label: '装备 · ' + se.name });
-        }
-        g.players[target].judge.forEach(function (c) { opts.push({ zone: 'judge', uid: c.uid, label: '判定 · ' + c.name }); });
+      case 'EFF_DISCARD_CARD': {
+        if (!alive(g, t)) break;
+        var opts = zoneOptions(g, t);
         if (!opts.length) break;
-        api.promptChoice(actor, opts, '过河拆桥：选择要拆掉的牌', function (choice) {
-          if (choice) {
-            var removed = takeFromZone(g, api, target, choice);
-            if (removed) { g.discard.push(removed); api.log('拆掉「' + removed.name + '」'); }
-          }
+        api.promptChoice(actor, opts, 'trick.purge', function (choice) {
+          takeCard(g, api, t, choice || pickOne(opts, api), null);
         });
         break;
       }
-      case '无中生有':
-        api.draw(actor, 2);
-        api.log(g.players[actor].name + ' 无中生有，摸两张牌');
+      case 'EFF_TAKE_CARD': {
+        if (!alive(g, t)) break;
+        // Distance uses distance(me -> target) including -1 mount (bug #9).
+        if (api.distance(actor, t) > 1) break;
+        var pool = zoneOptions(g, t);
+        if (!pool.length) break;
+        var got = takeCard(g, api, t, pickOne(pool, api), actor);
+        if (got) api.ruleLog('TAKE_CARD', { src: actor, dst: t, by: 'card:' + got.card_id });
         break;
-      case '决斗': {
-        if (!alive(g, target)) break;
-        var challenger = target;
-        var defender = actor;
+      }
+      case 'EFF_DUEL': {
+        if (!alive(g, t)) break;
+        var challenger = t, defender = actor;
         function duelTurn(cur, other) {
-          if (!alive(g, cur) || !alive(g, other)) return;
+          if (!alive(g, cur) || !alive(g, other) || g.gameOver) return;
           api.pushResp({
-            pid: cur,
-            allow: 'slash',
-            prompt: '决斗：是否打出「杀」？（不出则受到 1 点伤害）',
+            pid: cur, allow: 'strike', prompt: 'response.strike',
+            filter: function (c) { return isStrike(def(c)); },
             onDone: function (c) {
               if (c) duelTurn(other, cur);
-              else api.damage(cur, 1, other, card);
+              else {
+                api.ruleLog('DUEL_LOSS', { src: other, dst: cur, by: 'card:' + card.card_id });
+                api.damage(cur, 1, other, card, { damage_type: 'normal' });
+              }
             }
           });
         }
         duelTurn(challenger, defender);
         break;
       }
-      case '南蛮入侵': {
+      case 'EFF_NIGHTFALL': {
         var seq = [];
-        for (var i = 1; i <= 4; i++) seq.push((actor + i) % 5);
-        function nanman(idx) {
-          if (idx >= seq.length) return;
+        for (var i = 1; i < g.players.length; i++) seq.push((actor + i) % g.players.length);
+        function nightfallStep(idx) {
+          if (idx >= seq.length || g.gameOver) return;
           var id = seq[idx];
-          if (!alive(g, id)) { nanman(idx + 1); return; }
+          if (!alive(g, id)) { nightfallStep(idx + 1); return; }
+          if (checkArmorIntercept(g, api, id, card, actor)) { nightfallStep(idx + 1); return; }
           api.pushResp({
-            pid: id,
-            allow: 'slash',
-            prompt: '南蛮入侵：打出「杀」或受到 1 点伤害',
+            pid: id, allow: 'strike', prompt: 'response.strike',
+            filter: function (c) { return isStrike(def(c)); },
             onDone: function (c) {
-              if (!c) api.damage(id, 1, actor, card);
-              nanman(idx + 1);
+              if (!c) api.damage(id, 1, actor, card, { damage_type: 'normal' });
+              nightfallStep(idx + 1); // recompute alive at each step (bug #12)
             }
           });
         }
-        nanman(0);
+        nightfallStep(0);
         break;
       }
-      case '万箭齐发': {
+      case 'EFF_BARRAGE': {
         var arr = [];
-        for (var j = 1; j <= 4; j++) arr.push((actor + j) % 5);
-        function wanjian(idx) {
-          if (idx >= arr.length) return;
+        for (var j = 1; j < g.players.length; j++) arr.push((actor + j) % g.players.length);
+        function barrageStep(idx) {
+          if (idx >= arr.length || g.gameOver) return;
           var id = arr[idx];
-          if (!alive(g, id)) { wanjian(idx + 1); return; }
+          if (!alive(g, id)) { barrageStep(idx + 1); return; }
+          if (checkArmorIntercept(g, api, id, card, actor)) { barrageStep(idx + 1); return; }
           api.pushResp({
-            pid: id,
-            allow: 'dodge',
-            prompt: '万箭齐发：打出「闪」或受到 1 点伤害',
+            pid: id, allow: 'dodge', prompt: 'response.dodge',
+            filter: function (c) { return matchesAllow(c, 'dodge'); },
             onDone: function (c) {
-              if (!c) api.damage(id, 1, actor, card);
-              wanjian(idx + 1);
+              if (!c) api.damage(id, 1, actor, card, { damage_type: 'normal' });
+              barrageStep(idx + 1);
             }
           });
         }
-        wanjian(0);
+        barrageStep(0);
         break;
       }
-      case '桃园结义':
-        alive(g, actor) && api.heal(actor, 1);
-        for (var q = 1; q <= 4; q++) if (alive(g, (actor + q) % 5)) api.heal((actor + q) % 5, 1);
+      case 'EFF_BLOOM':
+        g.players.forEach(function (p) { if (!p.dead) api.heal(p.id, 1); }); // capped at maxHp (bug #14)
         break;
-      case '五谷丰登': {
+      case 'EFF_JUNGLE_HEART': {
+        var count = g.players.filter(function (p) { return !p.dead; }).length;
         var pool = [];
-        for (var c = 0; c < 5; c++) { var nc = api.drawOne(null, true); if (nc) pool.push(nc); }
-        if (!pool.length) break;
+        for (var c = 0; c < count; c++) { var nc = api.drawOne(null, true); if (nc) pool.push(nc); }
         var order = [];
-        for (var o = 0; o < 5; o++) order.push((actor + o) % 5);
-        function wugu(idx) {
+        for (var o = 0; o < g.players.length; o++) order.push((actor + o) % g.players.length);
+        function jungleStep(idx) {
           if (idx >= order.length || !pool.length) {
             while (pool.length) g.discard.push(pool.shift());
             return;
           }
           var id = order[idx];
-          if (!alive(g, id)) { wugu(idx + 1); return; }
-          var options = pool.map(function (x) { return { uid: x.uid, name: x.name, type: x.type, label: x.name }; });
-          api.promptChoice(id, options, '五谷丰登：选择一张牌', function (choice) {
-            if (choice) {
-              for (var z = 0; z < pool.length; z++) {
-                if (pool[z].uid === choice.uid) {
-                  var picked = pool.splice(z, 1)[0];
-                  g.players[id].hand.push(picked);
-                  break;
-                }
-              }
-            } else if (pool.length) {
-              g.players[id].hand.push(pool.shift());
+          if (!alive(g, id)) { jungleStep(idx + 1); return; }
+          var options = pool.map(function (x) { return { uid: x.card_id, key: def(x).key, label: def(x).key }; });
+          api.promptChoice(id, options, 'trick.jungle_heart', function (choice) {
+            var picked = null;
+            for (var z = 0; z < pool.length; z++) {
+              if (pool[z].card_id === (choice && choice.uid)) { picked = pool.splice(z, 1)[0]; break; }
             }
-            wugu(idx + 1);
+            if (!picked && pool.length) picked = pool.shift();
+            if (picked) g.players[id].hand.push(picked);
+            jungleStep(idx + 1);
           });
         }
-        wugu(0);
+        jungleStep(0);
         break;
       }
-      case '借刀杀人': {
-        if (!alive(g, target) || !g.players[target].equip.weapon) break;
+      case 'EFF_BORROWED_BLADE': {
+        if (!alive(g, t) || !g.players[t].equip.weapon) break;
         var victims = [];
-        for (var v = 0; v < 5; v++) if (v !== actor && v !== target && alive(g, v)) victims.push(v);
-        if (!victims.length) break;
-        var opts2 = victims.map(function (id) { return { kind: 'slash', victim: id, label: '对 ' + g.players[id].name + ' 使用杀' }; });
-        opts2.push({ kind: 'give', label: '把武器交给 ' + g.players[actor].name });
-        api.promptChoice(target, opts2, '借刀杀人：选择应对', function (choice) {
+        for (var v = 0; v < g.players.length; v++) {
+          if (v !== actor && v !== t && alive(g, v) && api.distance(t, v) <= api.attackRange(t)) victims.push(v);
+        }
+        var choices = victims.map(function (vid) { return { kind: 'strike', victim: vid, label: 'strike:P' + vid }; });
+        choices.push({ kind: 'give', label: 'give_weapon' });
+        api.promptChoice(t, choices, 'trick.borrowed_blade', function (choice) {
           if (!choice || choice.kind === 'give') {
-            var w = g.players[target].equip.weapon;
-            g.players[target].equip.weapon = null;
+            var w = g.players[t].equip.weapon;
+            g.players[t].equip.weapon = null;
+            api.invalidateDistance();
             if (w) g.players[actor].hand.push(w);
+            api.ruleLog('BORROWED_BLADE_GIVE', { src: t, dst: actor, by: 'card:' + card.card_id });
             return;
           }
-          var vid = choice.victim;
-          if (!alive(g, vid)) return;
-          api.askDodge(vid, target, card, function (dodged) {
-            if (!dodged) api.damage(vid, 1, target, card);
-          });
+          var vid2 = choice.victim;
+          if (!alive(g, vid2)) return;
+          var sc = findInHand(g, t, function (x, xd) { return isStrike(xd); });
+          if (!sc) {
+            var w2 = g.players[t].equip.weapon;
+            g.players[t].equip.weapon = null;
+            api.invalidateDistance();
+            if (w2) g.players[actor].hand.push(w2);
+            return;
+          }
+          // Borrowed blade strike is USED by target -> counted in target's strike counter (bug #10).
+          removeHand(g, api, t, sc);
+          g.flags.strikeUsed[t] = strikeUsed(g, t) + 1;
+          use(g, api, sc, t, [vid2], { borrowed: true });
         });
         break;
       }
-      case '乐不思蜀':
-      case '兵粮寸断':
-        if (alive(g, target)) api.mountDelayed(target, card);
+      case 'EFF_CHAIN': {
+        var all = g.players.filter(function (p) { return !p.dead; }).map(function (p) { return p.id; });
+        var opt1 = all.map(function (id) { return { mode: 'chain', pid: id, label: 'chain:P' + id }; })
+          .concat(all.map(function (id) { return { mode: 'reforge', pid: id, label: 'reforge:P' + id }; }));
+        api.promptChoice(actor, opt1, 'trick.chain', function (choice) {
+          if (choice) {
+            if (choice.mode === 'chain') api.setChained(choice.pid, true);
+            else { api.setChained(choice.pid, false); api.draw(actor, 1); }
+          }
+        });
+        break;
+      }
+      case 'EFF_PURIFY_FIRE': {
+        if (!alive(g, t)) break;
+        var hand = handOf(g, actor);
+        if (!hand.length) break;
+        api.promptChoice(actor, hand.map(function (c) {
+          return { uid: c.card_id, suit: c.suit, label: def(c).key + ':' + c.suit };
+        }), 'trick.purify_fire', function (choice) {
+          if (!choice) return;
+          var shown = findInHand(g, actor, function (c) { return c.card_id === choice.uid; });
+          if (!shown) return;
+          var match = findInHand(g, t, function (c) { return c.suit === shown.suit; });
+          if (!match) return;
+          api.promptChoice(t, [{ uid: match.card_id, label: 'discard' }, { uid: null, label: 'take_fire' }],
+            'trick.purify_fire_def', function (ans) {
+              if (ans && ans.uid) removeHand(g, api, t, match);
+              else dealTrickDamage(g, api, t, 1, actor, card, 'fire');
+            });
+        });
+        break;
+      }
+      case 'EFF_DELAY_REVERSE':
+      case 'EFF_DELAY_SCORCHED':
+      case 'EFF_DELAY_STARFALL':
+        // Mounting handled in use().
         break;
       default:
-        api.log('[card] 未实现的锦囊：' + n);
-        break;
+        api.log('[card] unmapped effect_id: ' + d.effect_id);
     }
   }
-
-  function takeFromZone(g, api, pid, choice) {
-    var p = g.players[pid];
-    if (!choice) return null;
-    if (choice.zone === 'hand') {
-      for (var i = 0; i < p.hand.length; i++) if (p.hand[i].uid === choice.uid) return p.hand.splice(i, 1)[0];
-    } else if (choice.zone === 'judge') {
-      for (var j = 0; j < p.judge.length; j++) if (p.judge[j].uid === choice.uid) return p.judge.splice(j, 1)[0];
-    } else if (choice.zone.indexOf('equip:') === 0) {
-      var slot = choice.zone.slice(6);
-      if (p.equip[slot] && p.equip[slot].uid === choice.uid) {
-        var c = p.equip[slot]; p.equip[slot] = null; return c;
-      }
-    }
-    return null;
-  }
-
-  Cards.canPlay = canPlay;
-  Cards.targetsFor = targetsFor;
-  Cards.resolve = resolve;
   Cards.applyTrick = applyTrick;
-  Cards.cardName = name;
-  Cards.isGlobal = isGlobal;
+
+  // -------------------------------------------------------------------------
+  // Delayed tricks: judge revealed/effective separation (spec 6 #6, #7, #8)
+  // -------------------------------------------------------------------------
+  function resolveDelayed(g, api, card, pid) {
+    var d = def(card);
+    if (!d) return;
+    api.judge(pid, d.effect_id, { cb: function (effective, jctx) {
+      var suit = effective ? effective.suit : null;
+      var rank = effective ? effective.rank : 0;
+      if (d.effect_id === 'EFF_DELAY_REVERSE') {
+        if (suit !== 'heart') g.flags.skippedPlay[pid] = true;
+      } else if (d.effect_id === 'EFF_DELAY_SCORCHED') {
+        if (suit !== 'club') g.flags.skippedDraw[pid] = true;
+      } else if (d.effect_id === 'EFF_DELAY_STARFALL') {
+        // Strict spade 2..9 (bug #6); source is null (T11).
+        var hit = (suit === 'spade' && rank >= 2 && rank <= 9);
+        if (hit) {
+          api.ruleLog('STARFALL_HIT', { dst: pid, type: 'thunder', value: 3, by: 'card:' + card.card_id });
+          api.damage(pid, 3, null, null, { damage_type: 'thunder', by: 'judge:' + card.card_id });
+        } else {
+          api.ruleLog('STARFALL_MOVE', { dst: pid, by: 'card:' + card.card_id });
+          var n = g.players.length;
+          for (var step = 1; step < n; step++) {
+            var nid = (pid + step) % n;
+            var q = g.players[nid];
+            if (q.dead) continue;
+            if (q.judge.length >= Core.JUDGE_CAPACITY) continue; // skip full judge zone (bug #7)
+            q.judge.push(card);
+            api.ruleLog('STARFALL_PLACED', { dst: nid, by: 'card:' + card.card_id });
+            break;
+          }
+        }
+      }
+    }});
+  }
+  Cards.resolveDelayed = resolveDelayed;
+
+  Cards.ARMOR_RULES = ARMOR_RULES;
+  Cards.isStrike = isStrike;
+  Cards.isPendant = isPendant;
+  Cards.askPendant = askPendant;
   return Cards;
 });

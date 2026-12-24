@@ -1,8 +1,9 @@
 /*
- * 七步杀 · AI 决策 ai.js
+ * Qibusha v2 - AI Decision Layer
+ * ---------------------------------------------------------------------------
  * aiDecide(state, pid, level) -> action
- * level: 1 简单 / 2 普通 / 3 困难。只读取 getState 的可见信息，绝不访问引擎内部状态。
- * 保证任何时刻都返回一个合法 action（最差为 pass / 不出）。
+ * Uses ONLY getState() visible information and English IDs from cards.json.
+ * No Chinese literals, no engine internals, always returns a legal action.
  */
 (function (root, factory) {
   var ns = (typeof globalThis !== 'undefined' ? globalThis.QBS : null) || (root && root.QBS) || {};
@@ -14,30 +15,40 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (AI, QBS) {
   'use strict';
 
-  function nn(s) { return String(s == null ? '' : s).replace(/[\s「」【】《》：:·]/g, '').trim(); }
   function rnd() { return Math.random(); }
-  function pick(arr) { return arr[Math.floor(rnd() * arr.length)]; }
+  function keyOf(c) { return (c && (c.key || c.name_key)) || ''; }
   function handOf(state, pid) {
     var h = state.players[pid].hand;
     return Array.isArray(h) ? h : [];
   }
-  function hasCard(state, pid, name) {
-    return handOf(state, pid).filter(function (c) { return nn(c.name) === name; });
-  }
   function selfRole(state, pid) { return state.players[pid].identity; }
+  function cardValue(c) {
+    var k = keyOf(c), sub = c && c.sub_type;
+    if (sub === 'dodge') return 1;
+    if (sub === 'strike') return 3;
+    if (sub === 'heal') return 6;
+    if (sub === 'wine') return 4;
+    if (k === 'pendant') return 5;
+    if (k === 'paradox') return 7;
+    if (c && c.category === 'equip') return 6;
+    if (k === 'nightfall' || k === 'barrage') return 8;
+    return 5;
+  }
 
-  // 目标优先级：不同身份的 AI 有不同倾向；只使用公开信息（体力、座次、已亮身份）
   function scoreTarget(state, pid, target, level) {
     if (target < 0 || target === pid) return -999;
     var role = selfRole(state, pid);
     var t = state.players[target];
+    if (state.mode === 'duel' || role === 'duelist') {
+      return (t.maxHp - t.hp) * 3 + (10 - t.hp) + (t.hand === 0 ? 4 : 0);
+    }
     var s = (t.maxHp - t.hp) * 2 + (12 - t.hp);
-    if (role === 'rebel' && target === 0) s += level >= 2 ? 14 : 8;   // 反贼集火主公
-    if (role === 'loyalist' && target === 0) s -= 100;                // 忠臣不打主公
+    if (role === 'rebel' && target === 0) s += level >= 2 ? 14 : 8;
+    if (role === 'loyalist' && target === 0) s -= 100;
     if (role === 'lord' && target === 0) s -= 100;
     if (role === 'traitor') {
       var alive = state.players.filter(function (p) { return !p.dead && p.id !== 0 && p.id !== pid; });
-      if (alive.length === 0 && target === 0) s += 20;                // 单挑主公
+      if (alive.length === 0 && target === 0) s += 20;
       else if (target === 0) s -= 40;
       else s += (t.hp >= 3 ? 6 : 0);
     }
@@ -45,117 +56,90 @@
     if (t.equip && (t.equip.weapon || t.equip.armor)) s += level >= 3 ? 3 : 1;
     return s;
   }
-  function bestTarget(state, pid, level, candidates) {
-    var arr = (candidates || []).filter(function (x) { return x >= 0 && x !== pid; });
-    if (!arr.length) return -1;
-    arr.sort(function (a, b) { return scoreTarget(state, pid, b, level) - scoreTarget(state, pid, a, level); });
-    return arr[0];
+  function bestTargetFrom(state, pid, targets, level) {
+    var copy = (targets || []).filter(function (x) { return x >= 0 && x !== pid; }).slice();
+    if (!copy.length) return -1;
+    copy.sort(function (a, b) { return scoreTarget(state, pid, b, level) - scoreTarget(state, pid, a, level); });
+    return copy[0];
   }
-
-  function valueOfCard(c) {
-    var n = nn(c.name);
-    if (n === '闪') return 1;
-    if (n === '杀') return 3;
-    if (n === '桃') return 6;
-    if (n === '酒') return 4;
-    if (n === '无懈可击') return 5;
-    if (n === '无中生有') return 7;
-    if (c.type === 'equip') return 6;
-    if (['南蛮入侵', '万箭齐发'].indexOf(n) >= 0) return 8;
-    return 5;
+  function matchesAllow(c, allow) {
+    var d = c || {};
+    if (allow === 'dodge') return d.sub_type === 'dodge';
+    if (allow === 'heal') return d.sub_type === 'heal' || d.sub_type === 'wine';
+    if (allow === 'pendant') return d.effect_id === 'EFF_NEGATE_TRICK';
+    if (allow === 'strike') return d.sub_type === 'strike';
+    return false;
   }
-
   function decideRespond(state, pid, level) {
     var allow = state.pending.allow;
-    var h = handOf(state, pid);
-    var map = { dodge: '闪', peach: '桃', wuxie: '无懈可击', slash: '杀' };
-    var want = map[allow];
-    var cards = h.filter(function (c) { return nn(c.name) === want; });
-    if (!cards.length) return { type: 'respond', pid: pid, cardUid: null, allow: allow };
-
-    if (allow === 'slash') {
-      var p = state.players[pid];
-      // 简单 AI 有概率留杀；困难 AI 血少时一定出杀
-      if (level === 1 && rnd() < 0.35) return { type: 'respond', pid: pid, cardUid: null, allow: allow };
-      if (level >= 2 && p.hp >= 4 && rnd() < 0.5) return { type: 'respond', pid: pid, cardUid: null, allow: allow };
+    var cards = handOf(state, pid).filter(function (c) { return matchesAllow(c, allow); });
+    var pass = { type: 'respond', pid: pid, cardUid: null, allow: allow };
+    if (!cards.length) return pass;
+    // Dodge / heal / pendant: always respond. Strike (duel / nightfall): conserve.
+    if (allow === 'strike') {
+      if (level === 1 && rnd() < 0.35) return pass;
+      if (level >= 2 && state.players[pid].hp >= 4 && rnd() < 0.5) return pass;
     }
-    if (allow === 'wuxie' && level >= 2 && state.players[pid].hp >= 3 && rnd() < 0.3) {
-      return { type: 'respond', pid: pid, cardUid: null, allow: allow };
-    }
-    return { type: 'respond', pid: pid, cardUid: cards[0].uid, allow: allow };
+    if (allow === 'pendant' && level >= 2 && rnd() < 0.25) return pass;
+    return { type: 'respond', pid: pid, cardUid: cards[0].card_id || cards[0].uid, allow: allow };
   }
-
-  function decideDiscard(state, pid, level) {
+  function decideDiscard(state, pid) {
     var h = handOf(state, pid).slice();
-    h.sort(function (a, b) { return valueOfCard(a) - valueOfCard(b); });
+    h.sort(function (a, b) { return cardValue(a) - cardValue(b); });
     var c = h[0] || (state.legal[0] && state.legal[0].cardUid);
     if (!c) return { type: 'pass', pid: pid };
-    return { type: 'discard', pid: pid, cardUids: [c.uid] };
+    return { type: 'discard', pid: pid, cardUids: [c.card_id || c.uid] };
   }
-
-  function decideChoose(state, pid, level) {
+  function decideChoose(state, pid) {
     var opts = state.pending.options || [];
     if (!opts.length) return { type: 'choose', pid: pid, option: null };
-    var best = opts[0];
-    var bestScore = -999;
+    var best = opts[0], bestScore = -999;
     for (var i = 0; i < opts.length; i++) {
       var o = opts[i];
-      var s = (o.name === '桃' ? 10 : 0) + (o.name === '无中生有' ? 8 : 0) +
-              (o.type === 'equip' ? 5 : 0) + Math.random();
-      if (o.label && /桃/.test(o.label)) s += 8;
+      var s = (o.key === 'heal' ? 10 : 0) + (o.key === 'paradox' ? 8 : 0) +
+              (o.zone && o.zone.indexOf('equip:') === 0 ? 3 : 0) + rnd();
       if (s > bestScore) { bestScore = s; best = o; }
     }
     return { type: 'choose', pid: pid, option: best };
   }
-
   function decidePlay(state, pid, level) {
     var legal = (state.legal || []).filter(function (a) { return a.type === 'play'; });
     if (!legal.length) return { type: 'pass', pid: pid };
     var me = state.players[pid];
-
     if (level === 1 && rnd() < 0.3) return { type: 'pass', pid: pid };
 
-    // 优先回复体力
+    // Heal when wounded
     if (me.hp <= me.maxHp - 2) {
-      var peach = legal.filter(function (a) { return nn(a.cardName || a.name) === '桃'; });
-      if (peach.length) return peach[0];
+      var heals = legal.filter(function (a) { return a.cardName === 'heal'; });
+      if (heals.length) return heals[0];
     }
-    // 过牌 / 装备
-    var valuable = legal.filter(function (a) {
-      var n = nn(a.cardName || a.name || '');
-      return n === '无中生有' || (state.players[pid].hand || []).some(function (c) {
-        return c.uid === a.cardUid && c.type === 'equip';
-      });
+    // Draw / equip first
+    var value = legal.filter(function (a) {
+      var hc = handOf(state, pid).filter(function (c) { return (c.card_id || c.uid) === a.cardUid; })[0];
+      return a.cardName === 'paradox' || (hc && hc.category === 'equip');
     });
-    if (valuable.length && rnd() < (level >= 2 ? 0.9 : 0.5)) return valuable[0];
+    if (value.length && rnd() < (level >= 2 ? 0.9 : 0.5)) return value[0];
 
     var attacks = legal.filter(function (a) {
-      var n = nn(a.cardName || a.name || '');
-      return ['杀', '决斗', '顺手牵羊', '过河拆桥', '南蛮入侵', '万箭齐发', '借刀杀人', '乐不思蜀', '兵粮寸断'].indexOf(n) >= 0;
+      return ['strike', 'strike_fire', 'strike_thunder', 'duel', 'requisition', 'purge',
+              'nightfall', 'barrage', 'borrowed_blade', 'reverse', 'scorched', 'purify_fire',
+              'chain'].indexOf(a.cardName) >= 0;
     });
     if (!attacks.length) return legal[0];
-
-    // 按目标评分选最优动作
-    var best = null;
-    var bestScore = -999;
+    var best = null, bestScore = -999;
     for (var i = 0; i < attacks.length; i++) {
       var a = attacks[i];
       var ts = (a.targets && a.targets.length) ? a.targets : [-1];
       var sc = -999;
       for (var j = 0; j < ts.length; j++) sc = Math.max(sc, scoreTarget(state, pid, ts[j], level));
-      sc += Math.random() * (level >= 3 ? 1 : 4);
+      sc += rnd() * (level >= 3 ? 1 : 4);
       if (sc > bestScore) { bestScore = sc; best = a; }
     }
     if (!best) return legal[0];
-    var chosen = best.targets && best.targets.length ? bestTargetFrom(state, pid, best.targets, level) : -1;
-    return { type: 'play', pid: pid, cardUid: best.cardUid, targets: chosen >= 0 ? [chosen] : best.targets };
+    var chosen = bestTargetFrom(state, pid, best.targets, level);
+    return { type: 'play', pid: pid, cardUid: best.cardUid,
+             targets: chosen >= 0 ? [chosen] : best.targets };
   }
-  function bestTargetFrom(state, pid, targets, level) {
-    var copy = targets.slice();
-    copy.sort(function (a, b) { return scoreTarget(state, pid, b, level) - scoreTarget(state, pid, a, level); });
-    return copy[0];
-  }
-
   function aiDecide(state, pid, level) {
     level = Math.max(1, Math.min(3, Number(level) || 2));
     try {
@@ -170,12 +154,10 @@
       }
       return { type: 'pass', pid: pid };
     } catch (e) {
-      // 最后防线：任何异常都必须给出可推进的动作
       return { type: 'pass', pid: pid };
     }
   }
-
   AI.aiDecide = aiDecide;
-  AI.levelName = function (n) { return ({ 1: '简单', 2: '普通', 3: '困难' })[n] || '普通'; };
+  AI.levelName = function (n) { return 'level.' + (Number(n) || 2); };
   return AI;
 });

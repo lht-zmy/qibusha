@@ -1,14 +1,9 @@
 /*
- * 七步杀 · 横屏牌桌 DOM 渲染 render.js（增量更新版）
- * ------------------------------------------------------------------
- * 只消费 getState(pid) 快照，不直接访问引擎内部对象。
- * 首次建骨架并保留稳定节点引用（座位 data-pid / 手牌 data-uid），
- * 后续按 diff 更新变化节点；异常时整树 innerHTML 回退，保证不白屏。
- * 对外 API 不变：mount / render / refresh / lastState / esc。
- *
- * 英雄卡：竖版 2:3，CSS 画框 + 真立绘 <img> + DOM 文字，
- * 复用于详情大卡 / 中部出牌展示(3) / 顶部判定区(2)。
- * 座位头像：圆形 object-fit:cover，右上 2 枚勾玉，与竖版卡互不冲突。
+ * Qibusha v2 - UI Renderer (Battle + Menu + Codex + Guide)
+ * ---------------------------------------------------------------------------
+ * Consumes getState(pid) snapshots; never mutates engine internals.
+ * Battle screen keeps incremental DOM diff (stable seat / hand-card nodes).
+ * All Chinese display text comes from lang-zh.json / glossary.json / configs.
  */
 (function (root, factory) {
   var ns = (typeof globalThis !== 'undefined' ? globalThis.QBS : null) || (root && root.QBS) || {};
@@ -20,55 +15,165 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (Render, QBS) {
   'use strict';
 
-  var TRICK_NAMES = {
-    '顺手牵羊': 1, '过河拆桥': 1, '无中生有': 1, '决斗': 1, '南蛮入侵': 1,
-    '万箭齐发': 1, '桃园结义': 1, '五谷丰登': 1, '借刀杀人': 1, '无懈可击': 1,
-    '乐不思蜀': 1, '兵粮寸断': 1,
-    // 锦囊新显示名也归入 trick，避免详情/出牌区用新名反推类型时误判为装备
-    '信仰虹吸': 1, '变量清除': 1, '悖论窃影': 1, '真理交锋': 1, '血色夜幕': 1,
-    '焦土弹雨': 1, '心辉初绽': 1, '丛林之心': 1, '他手之刃': 1, '深蓝吊坠': 1,
-    '终极逆转': 1, '焦土纪元': 1
+  var SUIT_ICON = { spade: '♠', heart: '♥', club: '♣', diamond: '♦' };
+  var RANK_LABEL = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' };
+  var PHASE_CN = { prepare: '准备', judge: '判定', draw: '摸牌', play: '出牌', discard: '弃牌', end: '结束' };
+  var ATTR_LABEL = { normal: '普通', fire: '火焰', thunder: '雷电' };
+  var ATTR_ICON = { normal: '◆', fire: '✦', thunder: '⚡' };
+  var TYPE_CN = { basic: '基本牌', trick: '锦囊牌', equip: '装备牌',
+                  weapon: '武器', armor: '防具', mount_plus: '坐骑 +1', mount_minus: '坐骑 -1' };
+  // Presentation labels (prefer lang-zh.json / main-menu.json; UI-only fallback)
+  var UI_LABELS = {
+    'mode.title': '选择对局模式', 'mode.duel': '单挑', 'mode.identity5': '5 人身份局',
+    'mode.identity8': '8 人身份局',
+    'mode.back': '返回主界面', 'mode.start': '选择武将', 'mode.balance': '单挑平衡模式（禁建议禁 7 位）',
+    'mode.seats': '人数', 'mode.roles': '身份构成', 'mode.selection': '选将', 'mode.duel_hint': '距离恒为 1，先手首回合少摸 1 张',
+    'mode.identity8_hint': '环形最大距离 4，坐骑与武器范围作用放大', 'mode.identity_hint': '主公明置且体力上限 +1',
+    'select.title': '选择武将', 'select.reroll': '重新随机', 'select.banned': '禁用英雄', 'select.must': '必禁',
+    'select.suggest': '建议禁', 'select.lord': '主公技', 'select.enter': '进入对局', 'select.duel_hint': '单挑 5 选 1',
+    'select.identity_hint': '身份局 3 选 1', 'select.confirm': '确认选将',
+    'codex.sg': 'SG 三国', 'codex.no_stats': '六维数据暂缺',
+    'table.duel_hint': '单挑 · 距离恒为 1', 'table.identity8_hint': '8 人身份局 · 环形最大距离 4',
+    'table.identity5_hint': '5 人身份局'
   };
-  var BASIC_NAMES = { '杀': 1, '闪': 1, '桃': 1, '酒': 1 };
-  // 显示名映射：引擎 cardView 无 id 且 displayName 会被 core.js 覆写为原名，
-  // 因此英文 id 与中文 name 双键兜底，UI 只换显示，不改引擎结算字段。
-  var DISPLAY_NAMES = {
-    sha: '开火', shan: '闪避', tao: '药剂', jiu: '酒',
-    '杀': '开火', '闪': '闪避', '桃': '药剂', '酒': '酒',
-    // 锦囊 12 张：英文 id + 中文原名双键；引擎 AI/结算仍按中文原名匹配，此表仅改 UI 显示。
-    wuzhong: '悖论窃影', guohe: '变量清除', shunshou: '信仰虹吸', juedou: '真理交锋',
-    nanman: '血色夜幕', wanjian: '焦土弹雨', taoyuan: '心辉初绽', wugu: '丛林之心',
-    jiedao: '他手之刃', wuxie: '深蓝吊坠', le: '终极逆转', bing: '焦土纪元',
-    '无中生有': '悖论窃影', '过河拆桥': '变量清除', '顺手牵羊': '信仰虹吸', '决斗': '真理交锋',
-    '南蛮入侵': '血色夜幕', '万箭齐发': '焦土弹雨', '桃园结义': '心辉初绽', '五谷丰登': '丛林之心',
-    '借刀杀人': '他手之刃', '无懈可击': '深蓝吊坠', '乐不思蜀': '终极逆转', '兵粮寸断': '焦土纪元'
-  };
-  var BASIC_ART = {
-    sha: 'fire', shan: 'dodge', tao: 'potion', jiu: 'wine',
-    '杀': 'fire', '闪': 'dodge', '桃': 'potion', '酒': 'wine'
-  };
-  // 锦囊插画：值即 src/assets/cards/trick-<值>.jpg 的文件名主体，双键同 DISPLAY_NAMES。
-  var TRICK_ART = {
-    wuzhong: 'wuzhong', guohe: 'guohe', shunshou: 'shunshou', juedou: 'juedou',
-    nanman: 'nanman', wanjian: 'wanjian', taoyuan: 'taoyuan', wugu: 'wugu',
-    jiedao: 'jiedao', wuxie: 'wuxie', le: 'le', bing: 'bing',
-    '无中生有': 'wuzhong', '过河拆桥': 'guohe', '顺手牵羊': 'shunshou', '决斗': 'juedou',
-    '南蛮入侵': 'nanman', '万箭齐发': 'wanjian', '桃园结义': 'taoyuan', '五谷丰登': 'wugu',
-    '借刀杀人': 'jiedao', '无懈可击': 'wuxie', '乐不思蜀': 'le', '兵粮寸断': 'bing'
-  };
+  function uiLabel(key, fallback) {
+    var l = lang();
+    return (l.ui && l.ui[key]) || UI_LABELS[key] || fallback || key;
+  }
+  function heroArtById(id) {
+    if (!id) return 'assets/heroes/s1_cowboy.jpg';
+    // SG 三国杀 40 英雄立绘在 assets/heroes/sg/ 下，其余在 assets/heroes/ 下
+    return String(id).indexOf('sg_') === 0
+      ? 'assets/heroes/sg/' + id + '.jpg'
+      : 'assets/heroes/' + id + '.jpg';
+  }
+  function heroArt(h) { return h && (h.art || heroArtById(h.id || '')); }
+  function heroLangName(hid, fallback) {
+    var l = lang();
+    return (l.heroes && l.heroes[hid] && l.heroes[hid].name) || fallback || hid;
+  }
+  function heroLangTitle(hid, fallback) {
+    var l = lang();
+    return (l.heroes && l.heroes[hid] && l.heroes[hid].title) || fallback || '';
+  }
+  function heroLangQuote(hid, fallback) {
+    var l = lang();
+    return (l.heroes && l.heroes[hid] && l.heroes[hid].quote) || fallback || '';
+  }
+  var RADAR_AXES = [
+    { key: 'draw', label: '过牌' }, { key: 'burst', label: '爆发' },
+    { key: 'heal', label: '回复' }, { key: 'damage', label: '伤害' },
+    { key: 'control', label: '控制' }, { key: 'defense', label: '防御' }
+  ];
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
     });
   }
-  function suitIcon(s) {
-    return ({ spade: '♠', heart: '♥', club: '♣', diamond: '♦' })[s] || '◆';
+  function suitIcon(s) { return SUIT_ICON[s] || '◆'; }
+  function suitClass(s) { return s === 'heart' || s === 'diamond' ? ' red' : ' black'; }
+  function rankLabel(c) { return c && (c.rank_label || RANK_LABEL[c.rank] || String(c.rank || '')); }
+  function lang() { return (QBS.Core && QBS.Core.Data && QBS.Core.Data.lang) || {}; }
+  function tCard(nameKey) { var l = lang(); return (l.cards && l.cards[nameKey]) || ''; }
+  function tEffect(nameKey) { var l = lang(); return (l.card_effects && l.card_effects[nameKey]) || ''; }
+  function tSkill(sid, field) { var l = lang(); return (l.skills && l.skills[sid] && l.skills[sid][field || 'name']) || sid; }
+  function heroMeta() { return QBS.HERO_META || {}; }
+  function glossary() { return QBS.GLOSSARY || { entries: [] }; }
+  function tutorialCfg() { return QBS.TUTORIAL || {}; }
+  function menuCfg() { return QBS.MAIN_MENU || {}; }
+  function storageGet(key, dflt) {
+    try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : dflt; } catch (e) { return dflt; }
   }
-  function suitClass(s) { return s === 'heart' || s === 'diamond' ? ' red' : ''; }
-  function phaseName(phase) {
-    return ({ prepare: '准备', judge: '判定', draw: '摸牌', play: '出牌', discard: '弃牌', end: '结束' })[phase] || phase;
+  function storageSet(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
   }
+  function settings() { return storageGet('qbs.settings', {}); }
+  function learnedMap() { return storageGet('qbs.learned', {}); }
+  var artFailed = Object.create(null);
+  function baseKey(c) { return String((c && c.name_key) || '').replace(/^card\./, ''); }
+  function baseArtUrl(key) { return 'assets/cards/art/cardbase-' + key + '.jpg'; }
+  function baseArtHtml(key, cls) {
+    if (!key || artFailed[key]) return '<div class="card-base-fallback' + (key ? '' : ' no-art') + '"></div>';
+    return '<img class="card-base-img ' + (cls || '') + '" src="' + baseArtUrl(key) +
+      '" alt="" onerror="QBS.Render.onBaseArtError(this,\'' + key + '\')">';
+  }
+  Render.onBaseArtError = function (img, key) {
+    if (!img || !img.dataset) return;
+    if (!img.dataset.triedPng) {
+      img.dataset.triedPng = '1';
+      img.src = baseArtUrl(key).replace(/\.jpg$/, '.png');
+      return;
+    }
+    img.style.display = 'none';
+    artFailed[key] = true;
+    var host = img.closest && img.closest('.card,.tall-card');
+    if (host) host.classList.add('no-art');
+  };
+  Render.artFailed = artFailed;
+  var glossaryByKey = null;
+  function glossaryEntry(c) {
+    if (!c) return null;
+    if (!glossaryByKey) {
+      glossaryByKey = Object.create(null);
+      (glossary().entries || []).forEach(function (e) {
+        glossaryByKey[e.key] = e;
+        if (!glossaryByKey[e.name_key]) glossaryByKey[e.name_key] = e;
+      });
+    }
+    return glossaryByKey[c.card_id || c.uid] || glossaryByKey[c.name_key] || null;
+  }
+  function displayName(c) {
+    if (!c) return '';
+    var e = glossaryEntry(c);
+    return c.displayName || tCard(c.name_key) || (e && e['本作名']) || c.name || '';
+  }
+  function aliasText(c) {
+    var e = glossaryEntry(c);
+    var orig = e ? e['原名'] : '';
+    var cur = displayName(c);
+    if (!orig || orig === cur) return '';
+    return cur + '（原：' + orig + '）';
+  }
+  function showAliasFor(c) {
+    var e = glossaryEntry(c);
+    if (!e || !e['原名']) return false;
+    var cfg = tutorialCfg().layer1 && tutorialCfg().layer1.showAlias;
+    var key = (cfg && cfg.setting_key) || 'always_show_alias';
+    if (settings()[key]) return true;
+    if (!cfg || cfg.enabled === false) return false;
+    return !learnedMap()[c.card_id || c.uid];
+  }
+  Render.markLearned = function (uid) {
+    if (!uid) return;
+    var map = learnedMap();
+    if (map[uid]) return;
+    map[uid] = true;
+    storageSet('qbs.learned', map);
+  };
+  Render.settings = settings;
+  Render.saveSettings = function (s) { storageSet('qbs.settings', s); };
+  Render.glossaryEntry = glossaryEntry;
+  Render.displayName = displayName;
+  Render.aliasText = aliasText;
+
+  function catClass(c) {
+    var st = c && (c.sub_type || c.type);
+    if (st === 'weapon') return 'cat-weapon';
+    if (st === 'armor') return 'cat-armor';
+    if (st === 'mount_plus' || st === 'mount_minus') return 'cat-mount';
+    if (c && c.category === 'trick') return 'cat-trick';
+    return 'cat-basic';
+  }
+  function attrClass(c) {
+    if (!c || c.sub_type !== 'strike') return '';
+    return c.damage_type === 'fire' ? 'attr-strike_fire' :
+           (c.damage_type === 'thunder' ? 'attr-strike_thunder' : 'attr-strike');
+  }
+  function typeLabel(c) {
+    return TYPE_CN[c && (c.sub_type || c.type)] || (c && c.category === 'equip' ? '装备牌' : '基本牌');
+  }
+  function phaseName(phase) { return PHASE_CN[phase] || phase || ''; }
   function turnText(state) {
     var p = state.players && state.players[state.current];
     return '第' + state.round + '轮 · ' + phaseName(state.phase) + ' · ' + ((p && p.heroName) || '');
@@ -77,30 +182,6 @@
     var m = /^s(\d)_/.exec(String(id || ''));
     return m && Number(m[1]) >= 1 && Number(m[1]) <= 7 ? 's' + m[1] : 's1';
   }
-  function inferTypeByName(name) {
-    var n = String(name || '').replace(/[\s「」【】]/g, '');
-    if (BASIC_NAMES[n]) return 'basic';
-    if (TRICK_NAMES[n]) return 'trick';
-    return 'equip';
-  }
-  function typeName(type) {
-    return ({ basic: '基本牌', trick: '锦囊牌', equip: '装备牌' })[type] || '卡牌';
-  }
-  function cardLabel(c) {
-    if (!c) return '';
-    return DISPLAY_NAMES[c.id] || DISPLAY_NAMES[c.name] || c.displayName || c.name || '';
-  }
-  function cardArtKey(c) {
-    if (!c) return '';
-    return BASIC_ART[c.id] || BASIC_ART[c.name] || TRICK_ART[c.id] || TRICK_ART[c.name] || '';
-  }
-  function cardArt(c) {
-    if (!c) return '';
-    var basicKey = BASIC_ART[c.id] || BASIC_ART[c.name];
-    if (basicKey) return 'assets/cards/basic-' + basicKey + '.jpg';
-    var trickKey = TRICK_ART[c.id] || TRICK_ART[c.name];
-    return trickKey ? 'assets/cards/trick-' + trickKey + '.jpg' : '';
-  }
   function hpHtml(p) {
     var full = Math.max(0, Math.min(p.maxHp, p.hp));
     var out = '<span class="hp-hearts" aria-label="体力 ' + p.hp + '/' + p.maxHp + '">';
@@ -108,21 +189,18 @@
     out += '</span><span class="hp-num">' + p.hp + '/' + p.maxHp + '</span>';
     return out;
   }
-  function jadeRowHtml() {
-    // 右上 2 枚勾玉是参考图的装饰挂件，与体力无关（T15 §4）。
-    return '<span class="jade-row"><i></i><i></i></span>';
-  }
+  function jadeRowHtml() { return '<span class="jade-row"><i></i><i></i></span>'; }
   function heroArtHtml(p, cls) {
     var id = esc(p.heroId || '');
     var name = esc(p.heroName || p.name || '?');
     return '<div class="' + cls + '">' +
-      '<img class="hero-img" src="assets/heroes/' + id + '.jpg" alt="' + name +
+      '<img class="hero-img" src="' + esc(heroArtById(id)) + '" alt="' + name +
       '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
       '<div class="hero-placeholder" style="display:none">' + name.slice(0, 2) + '</div>' +
       '</div>';
   }
   function tinyCardHtml(c, label) {
-    var name = (c && typeof c === 'object') ? (c.name || c.displayName || '有') : (c ? '有' : '');
+    var name = c ? displayName(c) : '';
     if (!name) return '<span class="equip-slot">' + label + '—</span>';
     return '<span class="equip-slot" title="' + esc(name) + '">' + label + esc(name) + '</span>';
   }
@@ -132,19 +210,22 @@
       (e.horsePlus ? '<span class="equip-slot">+马</span>' : '') +
       (e.horseMinus ? '<span class="equip-slot">-马</span>' : '');
   }
+  function cardKeyOf(c) { return c && (c.displayName || c.name_key || c.name || ''); }
   function markHtml(p) {
     return (p.chained ? '<span class="mark">横置</span>' : '') +
       (p.flipped ? '<span class="mark">翻面</span>' : '') +
-      (p.judge || []).map(function (c) { return '<span class="mark judge">' + esc(c.name) + '</span>'; }).join('');
+      (p.judge || []).map(function (c) {
+        return '<span class="mark judge">' + esc(cardKeyOf(c)) + '</span>';
+      }).join('');
   }
   function equipKey(p) {
     var e = p.equip || {};
-    function k(c) { return !c ? '-' : (typeof c === 'object' ? (c.name || c.uid || 'o') : 'y'); }
+    function k(c) { return !c ? '-' : (typeof c === 'object' ? cardKeyOf(c) : 'y'); }
     return k(e.weapon) + '|' + k(e.armor) + '|' + (e.horsePlus ? 1 : 0) + '|' + (e.horseMinus ? 1 : 0);
   }
   function markKey(p) {
     return (p.chained ? 'c' : '') + (p.flipped ? 'f' : '') + '|' +
-      (p.judge || []).map(function (c) { return c.name; }).join(',');
+      (p.judge || []).map(cardKeyOf).join(',');
   }
   function handCountText(p) {
     return '手牌 ' + (Array.isArray(p.hand) ? p.hand.length + '张' : p.hand + '张');
@@ -165,11 +246,16 @@
     if (!pend || pend.pid !== state.self) return set;
     if (pend.type !== 'play' && pend.type !== 'respond' && pend.type !== 'discard') return set;
     var ok = {};
-    (state.legal || []).forEach(function (a) {
-      if (a.cardUid) ok[a.cardUid] = 1;
-    });
+    (state.legal || []).forEach(function (a) { if (a.cardUid) ok[a.cardUid] = 1; });
     hand.forEach(function (c) { if (!ok[c.uid]) set[c.uid] = 1; });
     return set;
+  }
+  function strikeExhausted(state) {
+    if (!state || !state.pending || state.pending.type !== 'play' || state.pending.pid !== state.self) return false;
+    var hasStrike = (state.legal || []).some(function (a) {
+      return a.type === 'play' && (a.cardName === 'strike' || a.cardName === 'strike_fire' || a.cardName === 'strike_thunder');
+    });
+    return !hasStrike;
   }
   function seatClasses(p, state, idx, legalT) {
     var ui = QBS.UIState || {};
@@ -182,11 +268,10 @@
     var identCls = p.identity ? 'ident-' + esc(p.identity) : 'ident-unknown';
     return '<div class="' + seatClasses(p, state, idx, legalT) + '" data-pid="' + p.id + '">' +
       '<div class="seat-avatar">' +
-        '<img class="hero-img" src="assets/heroes/' + esc(p.heroId || '') + '.jpg" alt="' + esc(p.heroName || p.name || '?') +
+        '<img class="hero-img" src="' + esc(heroArtById(p.heroId || '')) + '" alt="' + esc(p.heroName || p.name || '?') +
           '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
         '<div class="hero-placeholder" style="display:none">' + esc((p.heroName || p.name || '?').slice(0, 2)) + '</div>' +
-        '<div class="identity-ring ' + identCls + '"></div>' +
-        jadeRowHtml() +
+        '<div class="identity-ring ' + identCls + '"></div>' + jadeRowHtml() +
       '</div>' +
       '<div class="seat-info">' +
         '<div class="seat-title">' + esc(p.heroName) + '</div>' +
@@ -201,7 +286,7 @@
     '</div>';
   }
 
-  /* ---------- 竖版 2:3 卡：英雄 / 游戏卡 ---------- */
+  /* ---------- 竖版英雄 / 游戏卡 ---------- */
   function jadeTopHtml(count) {
     var n = Math.max(1, Math.min(6, Number(count) || 1));
     var s = '';
@@ -212,33 +297,38 @@
     var skills = Array.isArray(p.skills) ? p.skills : [];
     var s0 = skills[0] || { name: '武将技能', text: '暂无技能描述' };
     var s1 = skills[1] || null;
-    var hp = p.hp == null ? 1 : p.hp;
     return '<div class="tall-card hero-card hero-card--' + variant + '" data-season="' + seasonOf(p.heroId) + '">' +
-      '<span class="hero-faction">' + esc(String(seasonOf(p.heroId)).slice(1)) + '</span>' +
-      jadeTopHtml(hp) +
+      '<span class="hero-faction">' + esc(String(seasonOf(p.heroId)).slice(1)) + '</span>' + jadeTopHtml(p.hp || 1) +
       '<div class="title-ribbon">' + esc(p.title || p.heroName || p.name || '武将') + '</div>' +
       heroArtHtml(p, 'hero-art') +
       '<div class="skill-panel">' +
         '<div class="skill-name">' + esc(s0.name) + '</div>' +
-        '<div class="skill-text">' + esc(s0.text || '暂无技能描述') + '</div>' +
+        '<div class="skill-text">' + esc(s0.text || '') + '</div>' +
         (s1 ? '<div class="skill-text">' + esc(s1.name) + ' · ' + esc(s1.text || '') + '</div>' : '') +
       '</div>' +
     '</div>';
   }
   function tallGameHtml(c, variant) {
-    var name = c ? cardLabel(c) : '判定';
-    var type = c ? (c.type || inferTypeByName(name)) : 'basic';
-    var meta = c ? (c.suit ? suitIcon(c.suit) + ' ' : '') + (c.rank || '') : '';
-    var desc = c ? (c.effect || c.desc || '暂无规则描述') : '等待判定牌';
-    return '<div class="tall-card game-card hero-card--' + variant + ' type-' + esc(type) + '">' +
-      '<span class="hero-faction">' + esc(typeName(type).slice(0, 1)) + '</span>' +
-      jadeTopHtml(2) +
-      '<div class="title-ribbon">' + esc(typeName(type)) + '</div>' +
+    var name = c ? displayName(c) : '判定';
+    var meta = c ? (c.suit ? suitIcon(c.suit) + ' ' : '') + rankLabel(c) : '';
+    var desc = c ? (c.effect || c.desc || tEffect(c.name_key) || '') : '等待判定牌';
+    var alias = (variant === 'detail' && c && showAliasFor(c)) ? aliasText(c) : '';
+    var key = baseKey(c);
+    var cls = 'tall-card game-card hero-card--' + variant + ' ' + catClass(c) + ' ' + attrClass(c) +
+              (artFailed[key] ? ' no-art' : '');
+    var overlay = '<span class="game-name">' + esc(name) + '</span>' +
+      '<span class="game-suit' + suitClass(c && c.suit) + '">' + suitIcon(c && c.suit) + '</span>' +
+      '<span class="game-rank' + suitClass(c && c.suit) + '">' + esc(rankLabel(c)) + '</span>' +
+      '<div class="game-effect">' + esc(meta) + ' · ' + esc(desc) + '</div>' +
+      (alias ? '<div class="card-alias">' + esc(alias) + '</div>' : '');
+    var fallback = '<span class="hero-faction">' + esc(typeLabel(c).slice(0, 1)) + '</span>' + jadeTopHtml(2) +
+      '<div class="title-ribbon">' + esc(typeLabel(c)) + '</div>' +
       '<div class="hero-art"><div class="card-glyph">' + esc(name) + '</div></div>' +
-      '<div class="skill-panel">' +
-        '<div class="card-meta-line">' + esc(meta) + '</div>' +
-        '<div class="skill-text">' + esc(desc) + '</div>' +
-      '</div>' +
+      '<div class="skill-panel"><div class="card-meta-line">' + esc(meta) + '</div>' +
+      '<div class="skill-text">' + esc(desc) + '</div></div>';
+    return '<div class="' + cls + '" data-name-key="' + esc(c && c.name_key) + '">' +
+      baseArtHtml(key, 'base-fill') +
+      (artFailed[key] ? fallback : '') + overlay +
     '</div>';
   }
   function judgeHtml(state) {
@@ -251,54 +341,84 @@
     return out;
   }
   function playHtml(state) {
-    var names = [];
-    (state.log || []).forEach(function (l) {
-      var m = /打出「([^」]+)」/.exec(String(l.text || ''));
-      if (m) names.push(m[1]);
-    });
-    names = names.slice(-3);
     var top = state.discardTop;
-    if (top && names.length && top.displayName) names[names.length - 1] = top.displayName;
-    var out = '';
-    for (var i = 0; i < 3; i++) {
-      if (names[i]) {
-        var rawName = names[i];
-        out += tallGameHtml({
-          name: rawName, displayName: DISPLAY_NAMES[rawName] || rawName, type: inferTypeByName(rawName),
-          suit: 'spade', rank: 'A', effect: '本回合出牌'
-        }, 'play');
-      } else {
-        out += '<div class="card-slot play-slot"><div class="slot-art"></div></div>';
-      }
-    }
+    var out = top ? tallGameHtml(top, 'play') : '<div class="card-slot play-slot"><div class="slot-art"></div></div>';
+    for (var i = 1; i < 3; i++) out += '<div class="card-slot play-slot"><div class="slot-art"></div></div>';
     return out;
   }
 
-  /* ---------- 手牌卡面 ---------- */
-  function cardInnerHtml(c) {
-    var art = cardArt(c);
-    var artKey = cardArtKey(c);
-    var img = art
-      ? '<div class="card-art"><img class="art-' + artKey + '" src="' + art + '" alt="" onerror="this.style.display=\'none\'"></div>'
-      : '<div class="card-art card-art-fallback"></div>';
-    return img +
-      '<span class="card-badge" aria-hidden="true"></span>' +
-      '<span class="card-suit' + suitClass(c.suit) + '">' + suitIcon(c.suit) + '</span>' +
-      '<span class="card-name">' + esc(cardLabel(c)) + '</span>' +
-      '<span class="card-rank' + suitClass(c.suit) + '">' + esc(c.rank || '') + '</span>' +
-      (c.type === 'equip' ? '<span class="card-range">范围' + esc(c.range || 1) + '</span>' : '');
+  /* ---------- 深墨蓝宝石手牌 ---------- */
+  function cardInnerHtml(c, exhausted) {
+    var key = baseKey(c);
+    var art = baseArtHtml(key, 'hand-base');
+    if (!key || artFailed[key]) {
+      art += '<div class="card-art"><div class="card-art-fallback">' + esc(ATTR_ICON[c && c.damage_type] || '◆') + '</div></div>';
+    }
+    var badge = '';
+    if (c && c.slot === 'weapon') badge = '<span class="card-range" title="攻击范围">' + esc(c.range || 1) + '</span>';
+    else if (c && c.sub_type === 'armor') badge = '<span class="card-armor-badge" title="防具">盾</span>';
+    else if (c && c.sub_type === 'mount_plus') badge = '<span class="card-mount-badge">↑+1</span>';
+    else if (c && c.sub_type === 'mount_minus') badge = '<span class="card-mount-badge">↓-1</span>';
+    else if (c && c.sub_type === 'strike') badge = '<span class="card-element">' + esc(ATTR_ICON[c.damage_type] || '◆') + '</span>';
+    var alias = (c && showAliasFor(c)) ? '<span class="card-alias">' + esc(aliasText(c)) + '</span>' : '';
+    return art +
+      (artFailed[key] || !key ? '<span class="card-badge" aria-hidden="true"></span>' : '') +
+      '<span class="card-suit' + suitClass(c && c.suit) + '">' + suitIcon(c && c.suit) + '</span>' +
+      '<span class="card-name">' + esc(displayName(c)) + '</span>' +
+      '<span class="card-rank' + suitClass(c && c.suit) + '">' + esc(rankLabel(c)) + '</span>' +
+      (artFailed[key] || !key ? '<span class="card-effect-slot">' + esc((c && c.effect) || tEffect(c && c.name_key) || '') + '</span>' : '') +
+      badge + alias +
+      (exhausted && c && c.sub_type === 'strike' ? '<span class="card-strike-lock">禁</span>' : '');
   }
-  function cardKey(c) {
-    return [c.type, c.name, c.displayName, c.suit, c.rank, c.range].join('|');
+  function cardKey(c, exhausted) {
+    return [c.card_id, c.name_key, c.suit, c.rank, showAliasFor(c) ? 'A' : 'N',
+      artFailed[baseKey(c)] ? 'F' : '', exhausted ? 'X' : ''].join('|');
   }
-  function cardClasses(c, ui, disabled) {
+  function cardClasses(c, ui, disabled, exhausted) {
     var selected = ui.selectedUid === c.uid || (ui.selectedDiscard || []).indexOf(c.uid) >= 0;
-    return ['card', 'hand-card', 'type-' + esc(c.type), selected ? 'selected' : '', disabled ? 'disabled' : ''].join(' ');
+    var key = baseKey(c);
+    return ['card', 'hand-card', catClass(c), attrClass(c),
+      (!key || artFailed[key]) ? 'no-art' : '',
+      c.rarity === 'legend' ? 'rarity-legend' : '',
+      selected ? 'selected' : '', disabled ? 'disabled' : '',
+      exhausted && c.sub_type === 'strike' ? 'strike-exhausted' : ''].join(' ');
   }
-  function handCardHtml(c, ui, disabled) {
-    return '<button class="' + cardClasses(c, ui, disabled) + '" data-uid="' + esc(c.uid) + '" type="button">' +
-      cardInnerHtml(c) + '</button>';
+  function handCardHtml(c, ui, disabled, exhausted) {
+    return '<button class="' + cardClasses(c, ui, disabled, exhausted) + '" data-uid="' + esc(c.uid) + '" type="button">' +
+      cardInnerHtml(c, exhausted) + '</button>';
   }
+  function unavailableReason(c, state) {
+    if (!c) return '无可用牌';
+    if (!state || !state.pending || state.pending.pid !== state.self) return '不在你的行动时机';
+    if (state.pending.type === 'respond') {
+      var okR = (state.legal || []).some(function (a) { return a.type === 'respond' && a.cardUid === c.uid; });
+      return okR ? '' : '不能用于此次响应';
+    }
+    if (state.pending.type !== 'play') return '不在出牌阶段';
+    var ok = (state.legal || []).some(function (a) { return a.type === 'play' && a.cardUid === c.uid; });
+    if (ok) return '';
+    if (c.sub_type === 'strike') return '本回合已使用过【开火】或没有合法目标';
+    if (c.sub_type === 'heal') return '体力已满';
+    if (c.sub_type === 'wine') return '本回合已使用过【酒】';
+    if (c.sub_type === 'dodge' || c.effect_id === 'EFF_NEGATE_TRICK') return '此牌只能在响应时打出';
+    return '没有合法目标或本回合不可使用';
+  }
+  function zoomHtml(c, state) {
+    if (!c) return '';
+    var reason = unavailableReason(c, state);
+    var alias = aliasText(c);
+    var meta = [typeLabel(c), c.suit ? suitIcon(c.suit) : '', rankLabel(c),
+      c.damage_type && c.damage_type !== 'none' ? ATTR_LABEL[c.damage_type] + '属性' : '',
+      c.slot === 'weapon' ? '攻击范围 ' + (c.range || 1) : ''].filter(Boolean).join(' · ');
+    return '<div class="zoom-title">' + esc(displayName(c)) + '</div>' +
+      (alias ? '<div class="zoom-alias">' + esc(alias) + '</div>' : '') +
+      '<div class="zoom-meta">' + esc(meta) + '</div>' +
+      '<div class="zoom-effect">' + esc(c.effect || tEffect(c.name_key) || '') + '</div>' +
+      '<div class="zoom-status' + (reason ? ' bad' : '') + '">' + (reason ? '不可使用：' + esc(reason) : '当前可用') + '</div>' +
+      '<div class="zoom-hint">松手收起</div>';
+  }
+  Render.zoomHtml = zoomHtml;
+  Render.unavailableReason = unavailableReason;
 
   function skillBarHtml(state, ui) {
     var me = state.players && state.players[state.self];
@@ -309,12 +429,11 @@
     var out = '';
     for (var i = 0; i < 4; i++) {
       var sk = skills[i];
-      if (!sk) {
-        out += '<button class="skill-btn disabled" type="button" tabindex="-1">—</button>';
-      } else {
+      if (!sk) out += '<button class="skill-btn disabled" type="button" tabindex="-1">—</button>';
+      else {
         var usable = canUse && !!allowed[sk.id];
         out += '<button class="skill-btn' + (usable ? ' available' : ' disabled') + '" data-act="skill" data-skill-id="' + esc(sk.id) +
-          '" title="' + esc(sk.name + ' · ' + (sk.text || '')) + '" type="button"><span>' + esc(sk.name.slice(0, 3)) + '</span></button>';
+          '" title="' + esc(sk.name + ' · ' + (sk.text || '')) + '" type="button"><span>' + esc((sk.name || '').slice(0, 3)) + '</span></button>';
       }
     }
     return out;
@@ -370,7 +489,7 @@
   function detailKey(ui, state) {
     if (!ui.detail) return '';
     var p = state.pending;
-    return [ui.detail.uid, ui.detail.heroId, ui.detail.name, p && p.type, p && p.pid, state.self].join('|');
+    return [ui.detail.uid, ui.detail.heroId, ui.detail.name_key, p && p.type, p && p.pid, state.self].join('|');
   }
   function logHtml(state) {
     return (state.log || []).slice(-8).map(function (l) {
@@ -378,23 +497,35 @@
     }).join('');
   }
 
+  function modeHintText(state) {
+    if (state.mode === 'duel') return uiLabel('table.duel_hint');
+    if (state.mode === 'identity8') return uiLabel('table.identity8_hint');
+    if (state.mode === 'identity5') return uiLabel('table.identity5_hint');
+    return '';
+  }
   function buildFullHtml(state) {
     var ui = QBS.UIState || {};
-    var offsets = [1, 2, 3, 4].map(function (k) { return (state.self + k) % 5; });
+    var seatCount = state.playerCount || state.seatCount || 5;
+    var offsets = [];
+    for (var k = 1; k < seatCount; k++) offsets.push((state.self + k) % seatCount);
     var seatOf = {};
     offsets.forEach(function (pid, i) { seatOf[pid] = i + 1; });
-    var others = offsets.map(function (pid) { return state.players[pid]; });
+    var others = offsets.map(function (pid) { return state.players[pid]; }).filter(Boolean);
     var me = state.players[state.self];
     var hand = Array.isArray(me.hand) ? me.hand : [];
     var legalT = legalTargetSet(state, ui);
     var dis = disabledSet(state, ui, hand);
+    var ex = strikeExhausted(state);
+    var tblCls = 'table mode-' + esc(state.mode || 'identity5') + ' seats-' + seatCount;
     return '<div class="qbs-app">' +
-      '<div class="table" data-role="table">' +
+      '<div class="' + tblCls + '" data-role="table">' +
         '<header class="topbar">' +
           '<span class="logo">七步杀</span>' +
           '<span class="turn-info" data-role="turn-info">' + esc(turnText(state)) + '</span>' +
           '<button class="icon-btn" data-act="settings" aria-label="设置">⚙</button>' +
         '</header>' +
+        '<div class="mode-hint">' + esc(modeHintText(state)) + '</div>' +
+        '<div class="drop-target" data-role="drop-target"></div>' +
         '<section class="judge-zone" data-role="judge-zone">' +
           '<div class="judge-slots" data-role="judge-slots">' + judgeHtml(state) + '</div>' +
           '<span class="zone-label">判定区</span>' +
@@ -415,7 +546,7 @@
         '<section class="hand-zone" data-role="hand">' +
           '<div class="hand-label" data-role="hand-label">手牌 ' + hand.length + '</div>' +
           '<div class="hand-fan" data-role="hand-scroll">' +
-            hand.map(function (c) { return handCardHtml(c, ui, dis[c.uid]); }).join('') +
+            hand.map(function (c) { return handCardHtml(c, ui, dis[c.uid], ex); }).join('') +
             '<div class="fan-extra" data-role="fan-extra" style="display:none"></div>' +
           '</div>' +
         '</section>' +
@@ -423,6 +554,9 @@
         '<div class="action-stage" data-role="action-slot">' + actionBarHtml(state, ui) + '</div>' +
         turnControlHtml(state) +
       '</div>' +
+      '<div class="zoom-backdrop" data-role="zoom-backdrop"></div>' +
+      '<div class="zoom-panel" data-role="zoom-panel"></div>' +
+      '<div class="gesture-toast" data-role="gesture-toast"></div>' +
       '<div class="detail-overlay" data-role="detail" data-act="close-detail">' +
         '<div class="detail-card" data-role="detail-card"></div>' +
       '</div>' +
@@ -438,6 +572,7 @@
   var handCache = {};
   var leaving = {};
   var timers = [];
+  var currentScreen = 'menu';
 
   function clearTimers() {
     timers.forEach(function (t) { try { clearTimeout(t); } catch (e) {} });
@@ -458,6 +593,7 @@
       app: app,
       topInfo: q('[data-role="turn-info"]'),
       table: q('[data-role="table"]'),
+      dropTarget: q('[data-role="drop-target"]'),
       judgeZone: q('[data-role="judge-zone"]'),
       judgeSlots: q('[data-role="judge-slots"]'),
       playZone: q('[data-role="play-zone"]'),
@@ -477,7 +613,10 @@
       actionSlot: q('[data-role="action-slot"]'),
       logList: q('[data-role="log-list"]'),
       detailOverlay: q('[data-role="detail"]'),
-      detailCard: q('[data-role="detail-card"]')
+      detailCard: q('[data-role="detail-card"]'),
+      zoomBackdrop: q('[data-role="zoom-backdrop"]'),
+      zoomPanel: q('[data-role="zoom-panel"]'),
+      gestureToast: q('[data-role="gesture-toast"]')
     } : null;
   }
   function seedCaches() {
@@ -506,12 +645,11 @@
     if (!node) return;
     var cls = seatClasses(p, state, idx, legalT);
     if (node.className !== cls) node.className = cls;
-
     var frame = node.querySelector('.seat-avatar');
     if (frame) {
       var img = frame.querySelector('.hero-img');
       var ph = frame.querySelector('.hero-placeholder');
-      var src = 'assets/heroes/' + (p.heroId || '') + '.jpg';
+      var src = heroArtById(p.heroId || '');
       if (img && img.getAttribute('src') !== src) {
         img.setAttribute('src', src);
         img.alt = p.heroName || p.name || '?';
@@ -550,7 +688,6 @@
     }
     seatCache[String(p.id)] = { node: node };
   }
-
   function syncSeats(others, seatOf, state, legalT) {
     var host = refs.seatsTop;
     if (!host) return;
@@ -563,7 +700,6 @@
     }
     others.forEach(function (p, i) { updateSeat(host.children[i], p, state, seatOf[p.id], legalT); });
   }
-
   function syncSelf(me, state, legalT) {
     var pid = String(me.id);
     var node = refs.selfSeat;
@@ -579,43 +715,28 @@
     }
     updateSeat(node, me, state, 0, legalT);
   }
-
   function runEnter(node) {
     if (firstPaint || !node || !node.animate) return;
-    try {
-      node.animate([
-        { opacity: 0, filter: 'brightness(1.25)' },
-        { opacity: 1, filter: 'brightness(1)' }
-      ], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    } catch (e) { /* 动效失败不影响渲染 */ }
+    try { node.animate([{ opacity: 0, filter: 'brightness(1.25)' }, { opacity: 1, filter: 'brightness(1)' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' }); } catch (e) {}
   }
   function runLeave(node, done) {
     var finished = false;
-    function finish() {
-      if (finished) return;
-      finished = true;
-      done();
-    }
+    function finish() { if (finished) return; finished = true; done(); }
     if (node && node.animate) {
       try {
-        var a = node.animate([
-          { opacity: 1, filter: 'brightness(1)' },
-          { opacity: 0, filter: 'brightness(1.25)' }
-        ], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+        var a = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
         if (a) a.onfinish = finish;
-      } catch (e) { /* fall through */ }
+      } catch (e) {}
     }
     later(finish, 240);
   }
-
-  function syncHand(hand, ui, dis) {
+  function syncHand(hand, ui, dis, exhausted) {
     var scroll = refs.handScroll;
     if (!scroll) return;
     Object.keys(leaving).forEach(function (uid) {
       var n = leaving[uid];
       if (n && n.parentNode === scroll) scroll.appendChild(n);
     });
-
     var ANGLE = { 1: 0, 2: 10, 3: 16, 4: 22, 5: 28, 6: 32, 7: 36, 8: 40, 9: 42, 10: 44 };
     var DROP = { 1: 0, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 7: 28, 8: 32, 9: 38, 10: 44 };
     var keep = {};
@@ -638,23 +759,18 @@
       var node = entry && entry.node;
       var isNew = !node || !node.isConnected || node.parentNode !== scroll;
       if (isNew) {
-        if (leaving[uid]) {
-          if (leaving[uid].parentNode === scroll) scroll.removeChild(leaving[uid]);
-          delete leaving[uid];
-        }
+        if (leaving[uid]) { if (leaving[uid].parentNode === scroll) scroll.removeChild(leaving[uid]); delete leaving[uid]; }
         node = document.createElement('button');
         node.setAttribute('type', 'button');
         node.setAttribute('data-uid', String(c.uid));
-        node.innerHTML = cardInnerHtml(c);
-        handCache[uid] = { node: node, key: cardKey(c) };
+        node.innerHTML = cardInnerHtml(c, exhausted);
+        handCache[uid] = { node: node, key: cardKey(c, exhausted) };
         entry = handCache[uid];
       }
-      var cls = cardClasses(c, ui, dis[uid]);
+      var cls = cardClasses(c, ui, dis[uid], exhausted);
       if (node.className !== cls) node.className = cls;
-      var key = cardKey(c);
-      if (entry.key !== key) { node.innerHTML = cardInnerHtml(c); entry.key = key; }
-
-      // T15 §3：cx=800+u*dx, cy=724+K*u², rot=u*dθ；选中由 CSS --lift 抬起 20px
+      var key = cardKey(c, exhausted);
+      if (entry.key !== key) { node.innerHTML = cardInnerHtml(c, exhausted); entry.key = key; }
       if (i < n) {
         var u = i - uMax;
         var cx = 800 + u * dx;
@@ -664,15 +780,12 @@
         node.style.setProperty('--cy', cy.toFixed(2) + 'px');
         node.style.setProperty('--rot', rot.toFixed(2) + 'deg');
         node.style.setProperty('--fan-scale', String(fanScale));
-        node.style.zIndex = cls.indexOf('selected') >= 0 ? '60' : String(10 + i);
+        if (!node.classList.contains('is-dragging')) node.style.zIndex = cls.indexOf('selected') >= 0 ? '60' : String(10 + i);
         node.style.display = '';
-      } else {
-        node.style.display = 'none';
-      }
+      } else node.style.display = 'none';
       ordered.push(node);
       if (isNew) runEnter(node);
     });
-
     Object.keys(handCache).forEach(function (uid) {
       if (keep[uid]) return;
       var entry = handCache[uid];
@@ -686,19 +799,14 @@
         if (node.parentNode === scroll) scroll.removeChild(node);
       });
     });
-
     var cursor = null;
     for (var i = ordered.length - 1; i >= 0; i--) {
       var node2 = ordered[i];
-      if (cursor) {
-        if (node2.nextSibling !== cursor) scroll.insertBefore(node2, cursor);
-      } else if (scroll.firstChild !== node2) {
-        scroll.insertBefore(node2, scroll.firstChild);
-      }
+      if (cursor) { if (node2.nextSibling !== cursor) scroll.insertBefore(node2, cursor); }
+      else if (scroll.firstChild !== node2) scroll.insertBefore(node2, scroll.firstChild);
       cursor = node2;
     }
   }
-
   function syncLog(state) {
     var host = refs.logList;
     if (!host) return;
@@ -706,21 +814,8 @@
     var want = lines.map(function (l) { return '[' + l.t + '] ' + l.text; });
     var have = Array.prototype.map.call(host.children, function (n) { return n.textContent; });
     if (want.join('\n') === have.join('\n')) return;
-    var i = 0;
-    while (i < want.length && i < have.length && want[i] === have[i]) i++;
-    if (i === have.length && i < want.length) {
-      want.slice(i).forEach(function (text) {
-        var line = document.createElement('div');
-        line.className = 'log-line';
-        line.textContent = text;
-        host.appendChild(line);
-      });
-      while (host.children.length > 8) host.removeChild(host.firstChild);
-    } else {
-      setHtml(host, logHtml(state));
-    }
+    setHtml(host, logHtml(state));
   }
-
   function syncDetail(state, ui) {
     var overlay = refs.detailOverlay;
     var card = refs.detailCard;
@@ -733,25 +828,27 @@
     var show = !!ui.detail;
     if (overlay.classList.contains('show') !== show) overlay.classList.toggle('show', show);
   }
-
   function renderIncremental(state, ui) {
-    var offsets = [1, 2, 3, 4].map(function (k) { return (state.self + k) % 5; });
+    var seatCount = state.playerCount || state.seatCount || 5;
+    var offsets = [];
+    for (var k = 1; k < seatCount; k++) offsets.push((state.self + k) % seatCount);
     var seatOf = {};
     offsets.forEach(function (pid, i) { seatOf[pid] = i + 1; });
-    var others = offsets.map(function (pid) { return state.players[pid]; });
+    var others = offsets.map(function (pid) { return state.players[pid]; }).filter(Boolean);
     var me = state.players[state.self];
     var hand = Array.isArray(me.hand) ? me.hand : [];
     var legalT = legalTargetSet(state, ui);
     var dis = disabledSet(state, ui, hand);
-
+    var ex = strikeExhausted(state);
+    var wantCls = 'table mode-' + (state.mode || 'identity5') + ' seats-' + seatCount;
+    if (refs.table.className !== wantCls) refs.table.className = wantCls;
     setText(refs.topInfo, turnText(state));
     setText(refs.deckNum, state.deckCount);
     setText(refs.discardNum, state.discardCount);
     setText(refs.handLabel, '手牌 ' + hand.length);
-
-    var jk = (state.current + '|' + (state.players[state.current].judge || []).map(function (c) { return c.name; }).join(','));
+    var jk = (state.current + '|' + (state.players[state.current].judge || []).map(cardKeyOf).join(','));
     if (refs.judgeSlots.__qbsKey !== jk) { setHtml(refs.judgeSlots, judgeHtml(state)); refs.judgeSlots.__qbsKey = jk; }
-    var pk = (state.log || []).slice(-6).map(function (l) { return l.text; }).join('|') + '|' + (state.discardTop && state.discardTop.name);
+    var pk = (state.log || []).slice(-4).map(function (l) { return l.text; }).join('|') + '|' + cardKeyOf(state.discardTop);
     if (refs.playSlots.__qbsKey !== pk) { setHtml(refs.playSlots, playHtml(state)); refs.playSlots.__qbsKey = pk; }
     var sk = (state.self + '|' + (state.pending && state.pending.type + state.pending.pid) + '|' +
       (state.legal || []).filter(function (a) { return a.type === 'skill'; }).map(function (a) { return a.skillId; }).join(','));
@@ -767,13 +864,366 @@
       refs.turnControl = freshT;
       refs.turnRing = q('[data-role="turn-ring"]');
     }
-
     syncSeats(others, seatOf, state, legalT);
     syncSelf(me, state, legalT);
-    syncHand(hand, ui, dis);
+    syncHand(hand, ui, dis, ex);
     syncLog(state);
     syncDetail(state, ui);
   }
+
+  /* =============================================================
+     主界面 / 英雄图鉴 / 新手引导三层（全部数据驱动）
+     ============================================================= */
+  var uiCache = { screen: 'menu', codexIndex: 0, codexSeason: 'ALL', codexQuery: '', codexSort: 'default',
+                  codexLightbox: false, bannerIndex: 0, guideStage: 1, guideMode: null, filter: {} };
+  Render.ui = uiCache;
+
+  function heroList() {
+    return (QBS.Core && QBS.Core.listHeroes) ? QBS.Core.listHeroes() : (QBS.HEROES || []).slice();
+  }
+  function heroBase(heroId) {
+    return heroList().filter(function (h) { return h.id === heroId; })[0] || {};
+  }
+  function heroMetaById(heroId) {
+    return (heroMeta().heroes || []).filter(function (h) { return h.hero_id === heroId; })[0] || null;
+  }
+  function seasonAccent(season) {
+    return String(season || '').toLowerCase() === 'sg' ? 'var(--copper)' :
+           'var(--faction-' + String(season || 'S1').toLowerCase() + ')';
+  }
+  function seasonLabel(season) {
+    return String(season || '').toLowerCase() === 'sg' ? uiLabel('codex.sg') : String(season || '');
+  }
+  function radarSvg(stats) {
+    var cx = 84, cy = 84, maxR = 60;
+    var out = '<svg width="168" height="168" viewBox="0 0 168 168">';
+    [20, 40, 60].forEach(function (r) {
+      var pts = RADAR_AXES.map(function (_, i) {
+        var a = -Math.PI / 2 + i * Math.PI / 3;
+        return (cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1);
+      }).join(' ');
+      out += '<polygon points="' + pts + '" fill="none" stroke="var(--radar-grid)" stroke-width="1"/>';
+    });
+    RADAR_AXES.forEach(function (_, i) {
+      var a = -Math.PI / 2 + i * Math.PI / 3;
+      out += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + 60 * Math.cos(a)).toFixed(1) +
+             '" y2="' + (cy + 60 * Math.sin(a)).toFixed(1) + '" stroke="var(--radar-grid)" stroke-width="1"/>';
+    });
+    var poly = RADAR_AXES.map(function (ax, i) {
+      var a = -Math.PI / 2 + i * Math.PI / 3;
+      var v = Math.max(0, Math.min(10, Number((stats || {})[ax.key] || 0)));
+      return (cx + (v / 10) * maxR * Math.cos(a)).toFixed(1) + ',' + (cy + (v / 10) * maxR * Math.sin(a)).toFixed(1);
+    });
+    out += '<polygon points="' + poly.join(' ') + '" fill="var(--radar-fill)" stroke="var(--copper)" stroke-width="2"/>';
+    RADAR_AXES.forEach(function (ax, i) {
+      var a = -Math.PI / 2 + i * Math.PI / 3;
+      var v = Math.max(0, Math.min(10, Number((stats || {})[ax.key] || 0)));
+      out += '<circle cx="' + (cx + (v / 10) * maxR * Math.cos(a)).toFixed(1) + '" cy="' + (cy + (v / 10) * maxR * Math.sin(a)).toFixed(1) +
+             '" r="3" fill="var(--copper-light)"/>';
+    });
+    return out + '</svg>';
+  }
+  function renderMenu() {
+    currentScreen = 'menu';
+    if (!rootEl) return;
+    var cfg = menuCfg();
+    var items = (cfg.bottom_banner && cfg.bottom_banner.items) || [];
+    var idx = uiCache.bannerIndex % Math.max(1, items.length);
+    var item = items[idx] || { title: '', text: '' };
+    var entries = (cfg.center_right && cfg.center_right.entries) || [];
+    var top = cfg.top_bar || [];
+    function topById(id) { return top.filter(function (x) { return x.id === id; })[0] || {}; }
+    var root = QBS.UIState || {};
+    var html = '<div class="screen screen-menu">' +
+      '<div class="menu-topbar"></div>' +
+      '<img class="menu-avatar" src="assets/heroes/s1_cowboy.jpg" alt="">' +
+      '<div class="menu-nameplate paper-panel cut8">' + esc(root.playerName || '七步之内') + '</div>' +
+      '<div class="menu-stat coins"><i class="stat-icon"></i><span>' + esc(topById('coins').label || '金币') + ' ' + (root.coins || 1200) + '</span></div>' +
+      '<div class="menu-stat gems"><i class="stat-icon diamond"></i><span>' + esc(topById('gem_points').label || '宝石积分') + ' ' + (root.gems || 0) + '</span></div>' +
+      '<button class="menu-settings" data-act="settings" aria-label="设置">⚙</button>' +
+      '<button class="menu-primary" data-act="menu-start">' + esc((cfg.center_left && cfg.center_left.label) || '开始对局') + '</button>' +
+      '<div class="menu-primary-sub">' + esc((cfg.center_left && cfg.center_left.sublabel) || '') + '</div>' +
+      '<div class="menu-entries">' + entries.map(function (e) {
+        return '<div class="menu-entry' + (e.enabled ? '' : ' disabled') + '" data-act="menu-entry" data-entry-id="' + esc(e.id) + '" data-enabled="' + (e.enabled ? '1' : '0') + '">' +
+          '<div class="menu-entry-icon"><i></i></div>' +
+          '<div class="menu-entry-text"><span class="menu-entry-title">' + esc(e.label) + '</span>' +
+          '<span class="menu-entry-sub">' + esc(e.sublabel || '') + '</span></div>' +
+          (e.enabled ? '' : '<span class="menu-entry-tag">待开放</span>') +
+          '<span class="menu-entry-arrow">›</span></div>';
+      }).join('') + '</div>' +
+      '<div class="menu-banner" data-act="menu-banner">' +
+        '<div class="menu-banner-tab">' + esc(item.title) + '</div>' +
+        '<div class="menu-banner-body"><span class="menu-banner-title">' + esc(item.title) + '</span>' +
+        '<span class="menu-banner-text">' + esc(item.text) + '</span></div>' +
+        '<button class="menu-banner-next" data-act="menu-banner-next">›</button>' +
+      '</div>' +
+      '<div class="menu-banner-dots">' + items.map(function (_, i) { return '<i class="' + (i === idx ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+    '</div>';
+    rootEl.innerHTML = html;
+    refs = null; firstPaint = true; clearTimers();
+    if (cfg.bottom_banner && cfg.bottom_banner.auto_rotate && items.length > 1) {
+      later(function () {
+        if (currentScreen === 'menu') { uiCache.bannerIndex = (uiCache.bannerIndex + 1) % items.length; renderMenu(); }
+      }, 5000);
+    }
+  }
+  Render.renderMenu = renderMenu;
+
+  function roleText(role) {
+    var l = lang();
+    return (l.identities && l.identities[role]) || (l.roles && l.roles[role]) || role;
+  }
+  function renderModes() {
+    currentScreen = 'modes';
+    if (!rootEl) return;
+    var core = QBS.Core || {};
+    var modes = core.MODES || {};
+    var order = ['duel', 'identity5', 'identity8'];
+    var hints = {
+      duel: uiLabel('mode.duel_hint'),
+      identity5: uiLabel('mode.identity_hint'),
+      identity8: uiLabel('mode.identity8_hint')
+    };
+    var balance = uiCache.duelBalance ? ' checked' : '';
+    var html = '<div class="screen screen-modes">' +
+      '<button class="copper-btn mode-back" data-act="modes-back">‹ ' + esc(uiLabel('mode.back')) + '</button>' +
+      '<h2 style="position:absolute;left:220px;top:36px;margin:0;color:var(--text-light);font:700 30px/1.2 \'Noto Serif CJK SC\',serif;z-index:2">' + esc(uiLabel('mode.title')) + '</h2>' +
+      '<div class="mode-cards">' + order.map(function (id) {
+        var m = modes[id] || {};
+        var roles = (m.roles || []).map(roleText).join(' · ');
+        var title = uiLabel('mode.' + id);
+        return '<div class="mode-card" data-act="mode-pick" data-mode="' + esc(id) + '">' +
+          '<div class="mode-seats">' + esc((m.seats || '') + ' ' + uiLabel('mode.seats')) + '</div>' +
+          '<h2>' + esc(title) + '</h2>' +
+          '<div class="mode-roles">' + esc(uiLabel('mode.roles')) + '：' + esc(roles) + '</div>' +
+          '<div class="mode-roles">' + esc(uiLabel('mode.selection')) + '：' + esc(m.selection || 3) + ' 选 1</div>' +
+          (id === 'duel' ? '<label class="mode-balance" data-act="mode-balance-stop"><input type="checkbox" data-field="duel-balance"' + balance + '> ' + esc(uiLabel('mode.balance')) + '</label>' : '') +
+          '<div class="mode-note">' + esc(hints[id] || '') + '</div>' +
+          '<button class="copper-btn mode-go" data-act="mode-pick" data-mode="' + esc(id) + '">' + esc(uiLabel('mode.start')) + '</button>' +
+        '</div>';
+      }).join('') + '</div>' +
+    '</div>';
+    rootEl.innerHTML = html;
+    refs = null; firstPaint = true; clearTimers();
+  }
+  Render.renderModes = renderModes;
+
+  function renderSelection() {
+    currentScreen = 'select';
+    if (!rootEl) return;
+    var core = QBS.Core || {};
+    var mode = uiCache.mode || 'identity5';
+    var pool = uiCache.selectionPool || core.getSelectionPool({ mode: mode, duelBalance: uiCache.duelBalance });
+    var heroes = core.listHeroes ? core.listHeroes() : [];
+    var byId = {};
+    heroes.forEach(function (h) { byId[h.id] = h; });
+    var reasons = core.banReasons ? core.banReasons() : {};
+    var offers = pool.offers || [];
+    var minW = offers.length >= 5 ? 240 : 300;
+    var candidates = offers.map(function (hid) {
+      var h = byId[hid] || {};
+      var nm = heroLangName(hid, h.name);
+      var skills = (h.skills || []).map(function (sid) {
+        var lord = core.isLordSkill && core.isLordSkill(sid);
+        return '<div class="' + (lord ? 'lord-off' : '') + '">' + esc(tSkill(sid)) + (lord ? ' [' + esc(uiLabel('select.lord')) + ']' : '') + '</div>';
+      }).join('');
+      return '<div class="select-card" data-act="select-hero" data-hero-id="' + esc(hid) + '" style="width:' + minW + 'px">' +
+        '<img src="' + esc(heroArt(h)) + '" alt="' + esc(nm) + '" onerror="this.style.display=\'none\'">' +
+        '<div class="sel-name">' + esc(nm) + '</div>' +
+        '<div class="sel-meta">' + esc(heroLangTitle(hid, h.title) || h.faction || '') + ' · ' + esc(h.faction || '') + ' · 体力 ' + esc(h.hp) + '</div>' +
+        '<div class="sel-skills">' + skills + '</div>' +
+        '<button class="copper-btn" data-act="select-hero" data-hero-id="' + esc(hid) + '">' + esc(uiLabel('select.confirm')) + '</button>' +
+      '</div>';
+    }).join('');
+    var banned = pool.banned || [];
+    var bannedHtml = banned.map(function (hid) {
+      var nm = heroLangName(hid, (byId[hid] || {}).name);
+      var tag = (pool.mustBan || []).indexOf(hid) >= 0 ? uiLabel('select.must') : uiLabel('select.suggest');
+      return '<span class="ban-chip"><b>[' + esc(tag) + ']</b> ' + esc(nm) + '：' + esc(reasons[hid] || '') + '</span>';
+    }).join('');
+    var html = '<div class="screen screen-select">' +
+      '<div class="select-head">' +
+        '<button class="copper-btn codex-back" data-act="select-back" style="width:100px">‹</button>' +
+        '<h2>' + esc(uiLabel('select.title')) + '</h2>' +
+        '<span class="select-sub">' + esc(mode === 'duel' ? uiLabel('select.duel_hint') : uiLabel('select.identity_hint')) +
+          (uiCache.duelBalance && mode === 'duel' ? ' · ' + esc(uiLabel('mode.balance')) : '') + '</span>' +
+        '<button class="paper-btn" data-act="select-reroll" style="min-height:56px;padding:0 20px">' + esc(uiLabel('select.reroll')) + '</button>' +
+      '</div>' +
+      '<div class="select-candidates">' + candidates + '</div>' +
+      '<div class="select-banned"><h3>' + esc(uiLabel('select.banned')) + '（' + banned.length + '）</h3><div class="select-banned-list">' + bannedHtml + '</div></div>' +
+    '</div>';
+    rootEl.innerHTML = html;
+    refs = null; firstPaint = true; clearTimers();
+  }
+  Render.renderSelection = renderSelection;
+
+  function filteredHeroes() {
+    var arr = heroList();
+    if (uiCache.codexSeason && uiCache.codexSeason !== 'ALL') {
+      arr = arr.filter(function (h) { return String(h.season).toLowerCase() === String(uiCache.codexSeason).toLowerCase(); });
+    }
+    var q = String(uiCache.codexQuery || '').trim();
+    if (q) {
+      arr = arr.filter(function (h) {
+        return String(heroLangName(h.id, h.name) || '').indexOf(q) >= 0 ||
+               String(heroLangTitle(h.id, h.title) || '').indexOf(q) >= 0 ||
+               String(h.faction || '').indexOf(q) >= 0;
+      });
+    }
+    if (uiCache.codexSort === 'hp') arr.sort(function (a, b) { return b.hp - a.hp; });
+    else if (uiCache.codexSort === 'rating') {
+      var ord = { 'S+': 4, S: 3, A: 2, B: 1 };
+      arr.sort(function (a, b) { return (ord[b.rating] || 0) - (ord[a.rating] || 0); });
+    }
+    return arr;
+  }
+  function renderCodex() {
+    currentScreen = 'codex';
+    if (!rootEl) return;
+    var all = heroList(); // 82 heroes
+    var arr = filteredHeroes();
+    if (!arr.length) {
+      rootEl.innerHTML = '<div class="screen screen-codex">' +
+        '<div class="codex-bar"><button class="copper-btn codex-back" data-act="codex-back">‹</button>' +
+        '<div class="codex-title">英雄图鉴</div></div>' +
+        '<div class="codex-left"></div><div class="codex-right"><div class="codex-empty paper-panel">没有匹配的英雄</div></div></div>';
+      return;
+    }
+    if (uiCache.codexIndex >= arr.length) uiCache.codexIndex = 0;
+    if (uiCache.codexIndex < 0) uiCache.codexIndex = arr.length - 1;
+    var h = arr[uiCache.codexIndex];
+    var meta = heroMetaById(h.id);
+    var owned = true;
+    var name = heroLangName(h.id, h.name);
+    var title = heroLangTitle(h.id, h.title);
+    var quote = heroLangQuote(h.id, h.quote);
+    var skills = (h.skills || []).map(function (sid) {
+      return { name: tSkill(sid), text: tSkill(sid, 'text'), lord: !!(QBS.Core && QBS.Core.isLordSkill && QBS.Core.isLordSkill(sid)) };
+    });
+    var seasons = ['ALL'];
+    all.forEach(function (x) {
+      var s = String(x.season || '').toUpperCase();
+      if (seasons.indexOf(s) < 0) seasons.push(s);
+    });
+    var mastery = storageGet('qbs.mastery', {})[h.id] || 0;
+    var art = heroArt(h);
+    var radar = meta && meta.stats ? radarSvg(meta.stats) : '<div class="codex-no-stats">' + esc(uiLabel('codex.no_stats')) + '</div>';
+    var html = '<div class="screen screen-codex">' +
+      '<div class="codex-bar">' +
+        '<button class="copper-btn codex-back" data-act="codex-back">‹</button>' +
+        '<div class="codex-title">英雄图鉴</div>' +
+        '<select class="codex-select" data-act="codex-season">' + seasons.map(function (s) {
+          return '<option value="' + esc(s) + '"' + (s.toLowerCase() === String(uiCache.codexSeason || 'ALL').toLowerCase() ? ' selected' : '') + '>' +
+                 (s === 'ALL' ? '全部赛季' : esc(seasonLabel(s))) + '</option>';
+        }).join('') + '</select>' +
+        '<input class="codex-search" data-act="codex-search" type="search" placeholder="搜索英雄 / 势力" value="' + esc(uiCache.codexQuery) + '">' +
+        '<select class="codex-select" data-act="codex-sort">' +
+          [['default', '默认顺序'], ['hp', '体力降序'], ['rating', '评级降序']].map(function (p) {
+            return '<option value="' + p[0] + '"' + (p[0] === uiCache.codexSort ? ' selected' : '') + '>' + p[1] + '</option>';
+          }).join('') + '</select>' +
+      '</div>' +
+      '<div class="codex-left">' +
+        '<div class="codex-art-frame switching" data-act="codex-art" style="--season-accent:' + seasonAccent(h.season) + '">' +
+          '<img src="' + esc(art) + '" alt="' + esc(name) + '" onerror="this.style.display=\'none\'">' +
+        '</div>' +
+        '<button class="codex-arrow prev" data-act="codex-prev">‹</button>' +
+        '<button class="codex-arrow next" data-act="codex-next">›</button>' +
+        '<div class="codex-page">' + String(uiCache.codexIndex + 1).padStart(2, '0') + ' / ' + String(arr.length).padStart(2, '0') + ' · ' + esc(seasonLabel(h.season)) + '</div>' +
+      '</div>' +
+      '<div class="codex-right" style="--season-accent:' + seasonAccent(h.season) + '">' +
+        '<div class="codex-name">' + esc(name) + '</div>' +
+        '<div class="codex-hp">' + Array.apply(null, { length: h.hp }).map(function () { return '<i></i>'; }).join('') + '<span>' + h.hp + '/' + h.hp + '</span></div>' +
+        '<div class="codex-faction" style="border-left:3px solid ' + seasonAccent(h.season) + '">' + esc(h.faction || '') + '</div>' +
+        (quote ? '<div class="codex-quote">「' + esc(quote) + '」</div>' : '') +
+        '<div class="codex-divider d1"></div>' +
+        '<div class="codex-skills">' + skills.map(function (sk) {
+          return '<div class="codex-skill"><div class="codex-skill-name">' + esc(sk.name) +
+            (sk.lord ? ' <span class="lord-tag">' + esc(uiLabel('select.lord')) + '</span>' : '') + '</div>' +
+            '<div class="codex-skill-text">' + esc(sk.text) + '</div></div>';
+        }).join('') + '</div>' +
+        '<div class="codex-divider d2"></div>' +
+        '<div class="codex-radar">' + radar + '</div>' +
+        '<div class="codex-rating"><div class="codex-rating-label">综合评级</div><div class="codex-rating-val">' + esc(h.rating || (meta && meta.rating) || '—') + '</div></div>' +
+        '<div class="codex-mastery"><div class="codex-mastery-label">熟练度</div><div class="codex-mastery-bar">' +
+          Array.apply(null, { length: 20 }).map(function (_, i) { return '<i class="' + (i < mastery ? 'on' : '') + '"></i>'; }).join('') +
+        '</div></div>' +
+        '<button class="copper-btn codex-buy-btn" data-act="codex-brief" data-hero-id="' + esc(h.id) + '">技能速读</button>' +
+      '</div>' +
+      '<div class="codex-lightbox' + (uiCache.codexLightbox ? ' show' : '') + '" data-act="codex-lightbox-close">' +
+        '<img src="' + esc(art) + '" alt="' + esc(name) + '">' +
+        '<button class="copper-btn codex-lightbox-close" data-act="codex-lightbox-close">×</button>' +
+        '<div class="codex-lightbox-name">' + esc(name) + '</div>' +
+      '</div>' +
+    '</div>';
+    rootEl.innerHTML = html;
+    refs = null; firstPaint = true; clearTimers();
+  }
+  Render.renderCodex = renderCodex;
+
+  function renderSkillBrief(heroId) {
+    currentScreen = 'guide-brief';
+    if (!rootEl) return;
+    var briefs = (tutorialCfg().layer3 && tutorialCfg().layer3.skill_briefs) || [];
+    var b = briefs.filter(function (x) { return x.hero_id === heroId; })[0] || briefs[0];
+    if (!b) { renderCodex(); return; }
+    var note = (tutorialCfg().layer3 && tutorialCfg().layer3.top_note) || '可跳过 · 可在图鉴回看';
+    var html = '<div class="screen screen-guide">' +
+      '<div class="paper-panel cut8 guide-panel">' +
+        '<div class="guide-top-note">' + esc(note) + '</div>' +
+        '<div class="guide-art"><img src="' + esc(b.art || ('assets/heroes/' + b.hero_id + '.jpg')) + '" alt=""></div>' +
+        '<div class="guide-hp">' + Array.apply(null, { length: b.hp || 3 }).map(function () { return '<i></i>'; }).join('') +
+          '<span>' + (b.hp || 3) + '/' + (b.hp || 3) + '</span></div>' +
+        '<div class="guide-faction">' + esc(b.faction || '') + '</div>' +
+        '<div class="guide-vline"></div>' +
+        (b.lines || []).slice(0, 3).map(function (l, i) {
+          return '<div class="guide-skill-row" style="top:' + (60 + i * 160) + 'px"><h4>' + esc(l.skill_name) + '</h4><p>' + esc(l.line_text) + '</p></div>';
+        }).join('') +
+        '<div class="guide-reminder"><b>本局提醒</b><span>' + esc(b.reminder || '') + '</span></div>' +
+        '<button class="paper-btn guide-skip-btn" data-act="guide-brief-skip">跳过</button>' +
+        '<button class="copper-btn guide-start-btn" data-act="guide-brief-done">开始对局</button>' +
+        '<button class="copper-btn guide-close-btn" data-act="guide-brief-done">×</button>' +
+      '</div>' +
+    '</div>';
+    rootEl.innerHTML = html;
+    refs = null; firstPaint = true;
+  }
+  Render.renderSkillBrief = renderSkillBrief;
+
+  function renderGuideStages() {
+    currentScreen = 'guide-stages';
+    if (!rootEl) return;
+    var cfg = tutorialCfg().layer2 || {};
+    var stages = cfg.stages || [];
+    var html = '<div class="screen screen-guide">' +
+      '<div class="paper-panel cut8 guide-stages">' +
+        '<h2>阶梯教学 · ' + stages.length + ' 关</h2>' +
+        stages.map(function (s, i) {
+          return '<div class="guide-stage-item" data-act="guide-stage" data-stage="' + (i + 1) + '">' +
+            '<b>' + String(s.stage).padStart(2, '0') + '</b><span>' + esc(s.title) + ' · ' + esc(s.new_concept) + '</span>' +
+            '<small>' + esc(s.hint || '') + '</small></div>';
+        }).join('') +
+        '<button class="paper-btn" data-act="codex-back" style="margin-top:20px;min-height:56px;width:200px">返回主界面</button>' +
+      '</div></div>';
+    rootEl.innerHTML = html;
+    refs = null; firstPaint = true;
+  }
+  Render.renderGuideStages = renderGuideStages;
+
+  function guideHudHtml(stageNum) {
+    var cfg = tutorialCfg().layer2 || {};
+    var stages = cfg.stages || [];
+    var s = stages[Number(stageNum) - 1] || stages[0];
+    if (!s) return '';
+    return '<div class="guide-bar">' +
+      '<span class="guide-stage">第 ' + s.stage + '/' + (cfg.total_stages || stages.length) + ' 关 · ' + esc(s.title) + '</span>' +
+      '<span class="guide-objective">' + esc(s.objective) + '</span>' +
+      '<button class="copper-btn guide-skip" data-act="guide-skip">跳过引导</button>' +
+      '</div>' +
+      '<div class="guide-tip"><h3>' + esc(s.title) + '</h3><p>' + esc(s.hint || '') + '</p>' +
+      '<p>' + esc(s.new_concept || '') + '</p>' +
+      '<button class="paper-btn" data-act="guide-next">下一关 ›</button></div>';
+  }
+  Render.hud = function () { return uiCache.guideMode ? guideHudHtml(uiCache.guideStage) : ''; };
 
   Render.mount = function (el) {
     if (rootEl !== el) {
@@ -786,9 +1236,12 @@
     }
     QBS.UIState = QBS.UIState || { selectedUid: null, targetPid: null, singleTarget: false, selectedDiscard: [], detail: null, pendingSelectUid: null };
   };
+  Render.setScreen = function (name) { currentScreen = name; };
+  Render.screen = function () { return currentScreen; };
   Render.render = function (state) {
     if (!rootEl || !state) return;
     lastState = state;
+    currentScreen = 'battle';
     var ui = QBS.UIState || (QBS.UIState = { selectedUid: null, targetPid: null, singleTarget: false, selectedDiscard: [], detail: null, pendingSelectUid: null });
     try {
       if (degraded) {
@@ -808,14 +1261,17 @@
       firstPaint = false;
     } catch (e) {
       degraded = true;
-      try {
-        clearTimers();
-        rootEl.innerHTML = buildFullHtml(state);
-        captureRefs();
-      } catch (e2) { /* 保底：不抛错 */ }
-      if (typeof console !== 'undefined' && console.warn) {
-        console.warn('[QBS Render] 增量更新异常，已回退整树重建：', e && e.message);
-      }
+      try { clearTimers(); rootEl.innerHTML = buildFullHtml(state); captureRefs(); } catch (e2) {}
+      if (typeof console !== 'undefined' && console.warn) console.warn('[QBS Render] 增量更新异常，已回退整树重建：', e && e.message);
+    }
+    var hud = Render.hud();
+    if (hud) {
+      var host = rootEl.querySelector('[data-role="guide-hud"]');
+      if (!host) { host = document.createElement('div'); host.setAttribute('data-role', 'guide-hud'); rootEl.appendChild(host); }
+      host.innerHTML = hud;
+    } else {
+      var old = rootEl.querySelector('[data-role="guide-hud"]');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
     }
   };
   Render.refresh = function () { if (lastState) Render.render(lastState); };
