@@ -42,7 +42,7 @@ BLOCK = r'''
   }
 
   @Override
-  protected void onResume() {
+  public void onResume() {
     super.onResume();
     qbsApplyImmersive();
   }
@@ -58,6 +58,7 @@ REQUIRED = [
     'WindowInsetsController',
     'LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES',
     'SYSTEM_UI_FLAG_IMMERSIVE_STICKY',
+    'public void onResume()',
     'onWindowFocusChanged',
 ]
 
