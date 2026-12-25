@@ -84,6 +84,88 @@
     ],
     "second_pool_max_tier": "epic"
   },
+  "starter_pack": {
+    "one_pack_two_steps": true,
+    "cardface_count": 1,
+    "cardback_count": 1,
+    "pending_days": 7,
+    "remind_before_days": 3,
+    "eligible_tiers": [
+      "common",
+      "fine"
+    ]
+  },
+  "checkin": {
+    "cycle_days": 7,
+    "makeup_max_per_week": 2,
+    "makeup_free": true,
+    "pending_days": 7,
+    "remind_before_days": 3,
+    "daily": [
+      {
+        "day": 1,
+        "reward_type": "progress",
+        "label": "签到进度 +1"
+      },
+      {
+        "day": 2,
+        "reward_type": "progress",
+        "label": "签到进度 +1"
+      },
+      {
+        "day": 3,
+        "reward_type": "cosmetic",
+        "cosmetic_type": "cardback",
+        "tier": "common",
+        "pool": "plain",
+        "label": "素面卡背 1"
+      },
+      {
+        "day": 4,
+        "reward_type": "progress",
+        "label": "签到进度 +1"
+      },
+      {
+        "day": 5,
+        "reward_type": "cosmetic",
+        "cosmetic_type": "cardface",
+        "tier": "common",
+        "pool": "plain",
+        "label": "素面卡面 1"
+      },
+      {
+        "day": 6,
+        "reward_type": "progress",
+        "label": "签到进度 +1"
+      },
+      {
+        "day": 7,
+        "reward_type": "progress",
+        "label": "签到进度 +1"
+      }
+    ],
+    "monthly": [
+      {
+        "days": 10,
+        "reward_type": "progress",
+        "label": "累计天数进度 +1"
+      },
+      {
+        "days": 20,
+        "reward_type": "cosmetic_choice",
+        "cosmetic_tier": "fine",
+        "count": 1,
+        "label": "精制自选 1"
+      },
+      {
+        "days": 28,
+        "reward_type": "avatar_frame",
+        "avatar_frame_id": "AF_DILIGENT",
+        "name": "勤勉",
+        "label": "头像框「勤勉」"
+      }
+    ]
+  },
   "achievement_coins": {
     "bronze": 100,
     "silver": 200,

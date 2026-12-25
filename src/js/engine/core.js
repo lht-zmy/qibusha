@@ -225,6 +225,7 @@
   }
   function promptText(key, allow) {
     if (!key) return '';
+    if (typeof key === 'object') return key; // 结构化 prompt 透传给 DisplayResolver
     var ui = Data.lang.ui || {};
     if (allow && ui['prompt.' + allow]) return ui['prompt.' + allow];
     if (String(key).indexOf('response.') === 0) {
@@ -603,11 +604,13 @@
       var baseHp = (h && Number(h.hp)) || 3;
       var role = modeCfg.roles[i];
       var maxHp = baseHp + (role === 'lord' ? 1 : 0);
+      var displayName = h ? heroText(h.id, 'name') : ('角色' + (i + 1));
       g.players.push({
         id: i,
-        name: h ? heroText(h.id, 'name') : 'P' + i,
+        name: displayName,
+        displayName: displayName,
         heroId: h ? h.id : 'fallback_' + i,
-        heroName: h ? heroText(h.id, 'name') : 'P' + i,
+        heroName: displayName,
         heroTitle: h ? heroText(h.id, 'title') : '',
         role: role,
         hp: maxHp,
@@ -809,6 +812,8 @@
                   maskListeners: !!(meta && meta.maskListeners) };
       trigger(TIMING.BEFORE_HP_CHANGE, ctx);
       var before = p.hp;
+      g.hpBefore = g.hpBefore || {};
+      g.hpBefore[pid] = before;
       p.hp = Math.max(0, Math.min(p.maxHp, p.hp + ctx.delta));
       var actual = p.hp - before;
       if (actual !== 0) {
@@ -906,7 +911,9 @@
                           value: ctx.amount, by: ctx.by,
                           extra: ctx.is_transmitted ? 'transmitted' : null });
       emit('damage', { pid: target, source: ctx.source, amount: ctx.amount,
-                       damage_type: ctx.damage_type, card: cardView(card), is_transmitted: ctx.is_transmitted });
+                       damage_type: ctx.damage_type, card: cardView(card), is_transmitted: ctx.is_transmitted,
+                       delta: { before: (g.hpBefore && g.hpBefore[target] != null ? g.hpBefore[target] : g.players[target].hp),
+                                after: g.players[target].hp, maxHp: g.players[target].maxHp } });
       // Source's "dealing damage" skills gate on is_transmitted inside dispatch.
       trigger(TIMING.ON_DAMAGE, ctx);
 
@@ -1172,8 +1179,9 @@
       promptChoice: function (pid, options, prompt, cb) {
         var id = ++g._cbId;
         g._cb[id] = cb;
+        var safePrompt = prompt || { key: 'prompt.choose', params: {} };
         var frame = pushResp({
-          pid: pid, allow: 'choose', prompt: prompt || 'choose', options: options,
+          pid: pid, allow: 'choose', prompt: safePrompt, options: options,
           onDone: function (choice) { if (cb) cb(choice); }
         });
         g.pending = { type: 'choose', pid: pid, prompt: prompt, options: options, cbId: id };

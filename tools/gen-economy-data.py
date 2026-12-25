@@ -76,6 +76,56 @@ FORBIDDEN_SOURCE_KEYS = (
     'share_reward', 'tutorial', 'daily_task', 'weekly_task', 'mission',
     'season_settlement', 'season_reward', 'gift_pack', 'bundle', 'coins_from_',
 )
+# 允许的渠道模型字段（它们是布尔/配置键，不是产币字段）
+CHANNEL_KEY_WHITELIST = {'checkin_eligible', 'checkin'}
+VALID_CHANNELS = {'starter', 'shop', 'checkin', 'achievement', 'mastery', 'event'}
+CARD_FACE_ART_DIR = os.path.join(SRC, 'assets', 'cardfaces')
+SET_ART = {
+    'CF_SUWEN_RED': 'suwen_red', 'CF_SUWEN_ORANGE': 'suwen_orange',
+    'CF_SUWEN_YELLOW': 'suwen_yellow', 'CF_SUWEN_GREEN': 'suwen_green',
+    'CF_SUWEN_CYAN': 'suwen_cyan', 'CF_SUWEN_BLUE': 'suwen_blue',
+    'CF_SUWEN_PURPLE': 'suwen_purple', 'CF_SUWEN_INK': 'suwen_ink',
+    'CF_SEASON_S1': 'season_s1', 'CF_SEASON_S2': 'season_s2',
+    'CF_SEASON_S3': 'season_s3', 'CF_SEASON_S5': 'season_s5',
+    'CF_SEASON_S6': 'season_s6', 'CF_SEASON_S7': 'season_s7',
+}
+RED_CATS = {
+    'strike': 'suwen_red_strike', 'dodge': 'suwen_red_dodge',
+    'potion': 'suwen_red_potion', 'trick_normal': 'suwen_red_trick',
+    'trick_delay': 'suwen_red_delay', 'weapon': 'suwen_red_weapon',
+    'armor': 'suwen_red_armor', 'mount': 'suwen_red_mount',
+}
+
+
+def channel_fields(primary, starter_eligible=False, checkin_eligible=False,
+                   secondary=None, secondary_price=None, achievement_id=None):
+    """§8 统一归属字段，所有 cosmetic / hero 条目必带。"""
+    return {
+        'primary_channel': primary,
+        'secondary_channel': secondary,
+        'secondary_price_coins': secondary_price,
+        'starter_eligible': bool(starter_eligible),
+        'checkin_eligible': bool(checkin_eligible),
+        'achievement_id': achievement_id,
+    }
+
+
+def upgraded_art_manifest(cid):
+    """复现 tools/apply_cardface_art.py 写入的 112 处新卡面插画路径。"""
+    if cid not in SET_ART:
+        return None
+    if cid == 'CF_SUWEN_RED':
+        rels = {}
+        for cat, key in RED_CATS.items():
+            rel = 'assets/cardfaces/' + key + '.jpg'
+            if not os.path.isfile(os.path.join(SRC, rel)):
+                return None
+            rels[cat] = rel
+        return rels
+    rel = 'assets/cardfaces/' + SET_ART[cid] + '.jpg'
+    if not os.path.isfile(os.path.join(SRC, rel)):
+        return None
+    return {cat: rel for cat in CATEGORIES}
 
 
 def load_json(path):
@@ -149,6 +199,39 @@ def build_economy():
             'remind_before_days': 3,
             'first_pool_tiers': ['common', 'fine'],
             'second_pool_max_tier': 'epic',
+        },
+        'starter_pack': {
+            'one_pack_two_steps': True,
+            'cardface_count': 1,
+            'cardback_count': 1,
+            'pending_days': 7,
+            'remind_before_days': 3,
+            'eligible_tiers': ['common', 'fine'],
+        },
+        'checkin': {
+            'cycle_days': 7,
+            'makeup_max_per_week': 2,
+            'makeup_free': True,
+            'pending_days': 7,
+            'remind_before_days': 3,
+            'daily': [
+                {'day': 1, 'reward_type': 'progress', 'label': '签到进度 +1'},
+                {'day': 2, 'reward_type': 'progress', 'label': '签到进度 +1'},
+                {'day': 3, 'reward_type': 'cosmetic', 'cosmetic_type': 'cardback',
+                 'tier': 'common', 'pool': 'plain', 'label': '素面卡背 1'},
+                {'day': 4, 'reward_type': 'progress', 'label': '签到进度 +1'},
+                {'day': 5, 'reward_type': 'cosmetic', 'cosmetic_type': 'cardface',
+                 'tier': 'common', 'pool': 'plain', 'label': '素面卡面 1'},
+                {'day': 6, 'reward_type': 'progress', 'label': '签到进度 +1'},
+                {'day': 7, 'reward_type': 'progress', 'label': '签到进度 +1'},
+            ],
+            'monthly': [
+                {'days': 10, 'reward_type': 'progress', 'label': '累计天数进度 +1'},
+                {'days': 20, 'reward_type': 'cosmetic_choice', 'cosmetic_tier': 'fine',
+                 'count': 1, 'label': '精制自选 1'},
+                {'days': 28, 'reward_type': 'avatar_frame', 'avatar_frame_id': 'AF_DILIGENT',
+                 'name': '勤勉', 'label': '头像框「勤勉」'},
+            ],
         },
         'achievement_coins': dict(ACHIEVEMENT_COINS),
         'studio': {
@@ -305,14 +388,16 @@ def palette(primary, secondary, frame, accent):
     return {'primary': primary, 'secondary': secondary, 'frame': frame, 'accent': accent}
 
 
-def make_art_manifest():
-    manifest = dict(CATEGORY_ART)
+def make_art_manifest(cid):
+    """保留 tools/apply_cardface_art.py 落地的 8 独立 / 1 共用 / 回退通用三态。"""
+    upgraded = upgraded_art_manifest(cid)
+    manifest = dict(upgraded if upgraded else CATEGORY_ART)
     manifest['art_rect'] = dict(ART_RECT)
     return manifest
 
 
 def make_cardface(cid, name, tier, source, price_coins, motion_level, frame_style, pal,
-                  unlock_rule=None, extra=None):
+                  unlock_rule=None, extra=None, channels=None):
     entry = {
         'cosmetic_id': cid,
         'type': 'cardface',
@@ -324,20 +409,22 @@ def make_cardface(cid, name, tier, source, price_coins, motion_level, frame_styl
         'frame_style': frame_style,
         'art_rect': dict(ART_RECT),
         'palette': dict(pal),
-        'art_manifest': make_art_manifest(),
+        'art_manifest': make_art_manifest(cid),
     }
     entry['art_manifest']['palette'] = dict(pal)
     entry['art_manifest']['frame_style'] = frame_style
     entry['art_manifest']['motion_level'] = motion_level
     if unlock_rule is not None:
         entry['unlock_rule'] = dict(unlock_rule)
+    if channels:
+        entry.update(channels)
     if extra:
         entry.update(extra)
     return entry
 
 
 def make_cardback(cid, name, tier, source, price_coins, motion_level, frame_style, pal,
-                  unlock_rule=None):
+                  unlock_rule=None, channels=None):
     entry = {
         'cosmetic_id': cid,
         'type': 'cardback',
@@ -349,6 +436,7 @@ def make_cardback(cid, name, tier, source, price_coins, motion_level, frame_styl
         'frame_style': frame_style,
         'art_rect': dict(ART_RECT),
         'palette': dict(pal),
+        'art': 'assets/cardbacks/' + cid + '.jpg',
         'art_manifest': {
             'back': 'vector:' + cid,
             'art_rect': dict(ART_RECT),
@@ -356,62 +444,76 @@ def make_cardback(cid, name, tier, source, price_coins, motion_level, frame_styl
     }
     if unlock_rule is not None:
         entry['unlock_rule'] = dict(unlock_rule)
+    if channels:
+        entry.update(channels)
     return entry
 
 
 def build_cosmetics():
     items = []
-    # 卡面 common 8 + fine 6 = 14（首局自选包池）
+    shop_channels = channel_fields('shop', starter_eligible=True, checkin_eligible=True)
+    ach_channels = lambda aid: channel_fields('achievement', achievement_id=aid)
+    mastery_channels = channel_fields('mastery')
+
+    # 卡面 common 8 + fine 6 = 14（首局自选包池 + 签到素面/精制池 + 商城静态出售）
     for cid, name, primary, secondary, frame, accent in COMMON_FACES:
         items.append(make_cardface(
             cid, name, 'common', 'shop', 600, 'L0', 'matte_flat',
-            palette(primary, secondary, frame, accent), {'type': 'shop'}))
+            palette(primary, secondary, frame, accent), {'type': 'shop'},
+            channels=shop_channels))
     for season in FREE_SEASONS:
         primary, secondary, frame, accent = FINE_FACE_PALETTE[season]
         items.append(make_cardface(
             'CF_SEASON_' + season, '赛季·' + SEASON_NAMES[season],
             'fine', 'shop', 1500, 'L1', 'gilded_gradient',
-            palette(primary, secondary, frame, accent), {'type': 'shop'}))
+            palette(primary, secondary, frame, accent), {'type': 'shop'},
+            channels=shop_channels))
     # 卡面 rare 10（L2 扫光，成就解锁）
     for cid, name, aid, primary, secondary, frame, accent in RARE_FACES:
         items.append(make_cardface(
             cid, name, 'rare', 'achievement', None, 'L2', 'embossed_sweep',
             palette(primary, secondary, frame, accent),
-            {'type': 'achievement', 'achievement_id': aid}))
+            {'type': 'achievement', 'achievement_id': aid},
+            channels=ach_channels(aid)))
     # 卡面 epic 6（L3 插画内流动，成就解锁）
     for cid, name, aid, primary, secondary, frame, accent in EPIC_FACES:
         items.append(make_cardface(
             cid, name, 'epic', 'achievement', None, 'L3', 'gilded_relief_flow',
             palette(primary, secondary, frame, accent),
-            {'type': 'achievement', 'achievement_id': aid}))
+            {'type': 'achievement', 'achievement_id': aid},
+            channels=ach_channels(aid)))
     # 卡面 legend 3（L4 呼吸 + L5 出牌释放，成就解锁）
     for cid, name, aid, primary, secondary, frame, accent in LEGEND_FACES:
         items.append(make_cardface(
             cid, name, 'legend', 'achievement', None, 'L5', 'royal_breath_release',
             palette(primary, secondary, frame, accent),
             {'type': 'achievement', 'achievement_id': aid},
-            {'motion_stack': ['L4', 'L5']}))
+            {'motion_stack': ['L4', 'L5']}, channels=ach_channels(aid)))
 
-    # 卡背 common 6（600 金币，静态）
+    # 卡背 common 8（600 金币，静态；含新增素面·绿 / 素面·墨）
     plain_backs = [
         ('CB_PLAIN_RED', '素面·赤', '#B83A32', '#4A1B19', '#8A6A3B', '#F0C674'),
         ('CB_PLAIN_ORANGE', '素面·橙', '#C86A28', '#4A2A16', '#8A6A3B', '#F5C97A'),
         ('CB_PLAIN_YELLOW', '素面·黄', '#C7A030', '#443716', '#8A6A3B', '#F7E09B'),
+        ('CB_PLAIN_GREEN', '素面·绿', '#3C8A56', '#173A26', '#8A6A3B', '#A8E0B4'),
         ('CB_PLAIN_CYAN', '素面·青', '#2C8F96', '#143A3E', '#8A6A3B', '#9BE4E8'),
         ('CB_PLAIN_BLUE', '素面·蓝', '#2F5FA8', '#152B4A', '#8A6A3B', '#9CC4F5'),
         ('CB_PLAIN_PURPLE', '素面·紫', '#7844A0', '#2E1B42', '#8A6A3B', '#D3A9F2'),
+        ('CB_PLAIN_INK', '素面·墨', '#4A5266', '#1B2030', '#8A6A3B', '#CBD2E0'),
     ]
     for cid, name, primary, secondary, frame, accent in plain_backs:
         items.append(make_cardback(
             cid, name, 'common', 'shop', 600, 'L0', 'matte_flat',
-            palette(primary, secondary, frame, accent), {'type': 'shop'}))
+            palette(primary, secondary, frame, accent), {'type': 'shop'},
+            channels=shop_channels))
     # 卡背 fine 6（赛季主题，1500 金币，静态烫金）
     for season in FREE_SEASONS:
         primary, secondary, frame, accent = FINE_FACE_PALETTE[season]
         items.append(make_cardback(
             'CB_SEASON_' + season, '赛季·' + SEASON_NAMES[season],
             'fine', 'shop', 1500, 'L1', 'gilded_gradient',
-            palette(primary, secondary, frame, accent), {'type': 'shop'}))
+            palette(primary, secondary, frame, accent), {'type': 'shop'},
+            channels=shop_channels))
     # 卡背 rare 4（英雄熟练度 10 级解锁，L1/L2）
     mastery_backs = [
         ('CB_MASTERY_GOLD', '熟炼·鎏金', 'L2', '#C9A15A', '#3A2A16', '#E0BE78', '#FFF0BC'),
@@ -424,7 +526,14 @@ def build_cosmetics():
             cid, name, 'rare', 'mastery', None, motion,
             'mastery_breath' if motion == 'L2' else 'mastery_relief',
             palette(primary, secondary, frame, accent),
-            {'type': 'mastery', 'level': 10}))
+            {'type': 'mastery', 'level': 10}, channels=mastery_channels))
+    # 卡背 legend 1（传说「七芒归一」，仅成就/极难活动，金币永不可买）
+    items.append(make_cardback(
+        'CB_LEGEND_SEVEN', '七芒归一', 'legend', 'achievement', None, 'L5',
+        'royal_breath_release',
+        palette('#D4AF5A', '#241A2E', '#F0D58C', '#FFF2C8'),
+        {'type': 'achievement', 'achievement_id': None},
+        channels=ach_channels(None)))
 
     # 「专精·{赛季}」成就卡面模板：6 季共享 1 个 cosmetic_id，按赛季动态命名
     variants = []
@@ -441,6 +550,12 @@ def build_cosmetics():
             'motion_level': 'L2',
             'palette': palette(primary, secondary, frame, accent),
             'unlock_rule': {'type': 'achievement', 'achievement_id': 'ACH_SEASON_MASTER'},
+            'primary_channel': 'achievement',
+            'secondary_channel': None,
+            'secondary_price_coins': None,
+            'starter_eligible': False,
+            'checkin_eligible': False,
+            'achievement_id': 'ACH_SEASON_MASTER',
         })
     templates = {
         'CF_ZHUANJING_{season}': {
@@ -454,12 +569,20 @@ def build_cosmetics():
             'variants': variants,
         }
     }
+    avatar_frames = [{
+        'avatar_frame_id': 'AF_DILIGENT',
+        'name': '勤勉',
+        'tier': 'common',
+        'unlock_rule': {'type': 'checkin', 'monthly_days': 28},
+        **channel_fields('checkin', checkin_eligible=True),
+    }]
     return {
         'version': '2.0',
         'art_rect': dict(ART_RECT),
         'categories': list(CATEGORIES),
         'category_art': dict(CATEGORY_ART),
         'cosmetics': items,
+        'avatar_frames': avatar_frames,
         'achievement_templates': templates,
     }
 
@@ -477,6 +600,13 @@ def build_hero_pricing():
     sg_data_rating = {h['name']: h['rating'] for h in sg_data['heroes']}
     heroes_by_id = {h['id']: h for h in heroes_all}
 
+    # 六赛季各标记 1 名选贤席位候选（is_free_slot=true 共 6 名）；
+    # 选贤仍可从该赛季 7 名中任选，标记仅表示 6 个免费席配额，不锁死购买。
+    free_slot_candidates = set()
+    for season in FREE_SEASONS:
+        first_in_season = next(h['hero_id'] for h in meta['heroes'] if h['season'] == season)
+        free_slot_candidates.add(first_in_season)
+
     heroes = []
     seen = set()
     for h in meta['heroes']:
@@ -485,15 +615,21 @@ def build_hero_pricing():
         seen.add(hid)
         price = h['price']
         tier = PRICE_TIER_BY_VALUE[price]
-        heroes.append({
+        entry = {
             'hero_id': hid,
             'price': price,
             'price_tier': tier,
-            'is_free_slot': False,
+            'is_free_slot': hid in free_slot_candidates,
             'season': h['season'],
             'rating': h['rating'],
             'source': 'hero-meta',
-        })
+            'owned_at_start': False,
+        }
+        if hid in free_slot_candidates:
+            entry.update(channel_fields('starter', secondary='shop', secondary_price=price))
+        else:
+            entry.update(channel_fields('shop'))
+        heroes.append(entry)
 
     sg_entries = [h for h in heroes_all if h['id'].startswith('sg_')]
     assert len(sg_entries) == 40, 'SG40 英雄数不是 40: %d' % len(sg_entries)
@@ -504,18 +640,23 @@ def build_hero_pricing():
         seen.add(hid)
         rating = sg_data_rating.get(h['name']) or h.get('rating')
         assert rating in RATING_PRICE, '未知 SG40 评级: %s %s' % (hid, rating)
-        price = RATING_PRICE[rating]
-        heroes.append({
+        entry = {
             'hero_id': hid,
-            'price': price,
-            'price_tier': PRICE_TIER_BY_VALUE[price],
+            'price': 0,
+            'price_tier': 'starter',
             'is_free_slot': False,
             'season': 'SG40',
             'rating': rating,
             'source': 'sg40-spec',
-        })
+            'owned_at_start': True,
+        }
+        entry.update(channel_fields('starter'))
+        heroes.append(entry)
 
     assert len(heroes) == 82, '英雄定价总数不是 82: %d' % len(heroes)
+    assert sum(1 for h in heroes if h['is_free_slot']) == 6, '选贤席位标记不是 6'
+    assert sum(1 for h in heroes if h['season'] == 'SG40' and h['price'] == 0) == 40, 'SG40 不全为 0 价'
+    assert sum(1 for h in heroes if h['primary_channel'] == 'shop') == 36, '商城可买英雄不是 36'
     return {
         'version': '2.0',
         'source': ['src/js/data/hero-meta.json', 'src/js/data/sg40-spec.json'],
@@ -542,8 +683,14 @@ def validate_generated(economy, achievements, cosmetics, hero_pricing):
                 if kl == 'recharge':
                     if v is not False:
                         err('recharge 必须为 false: %s' % path)
+                elif kl in CHANNEL_KEY_WHITELIST:
+                    pass
+                elif path == 'economy' and kl == 'checkin':
+                    pass
                 elif any(bad in kl for bad in FORBIDDEN_SOURCE_KEYS):
                     err('发现禁止的产币/付费字段: %s.%s' % (path, k))
+                if path == 'economy.checkin' and kl in ('coins', 'points'):
+                    err('签到奖励表禁止 coins/points 字段: %s.%s' % (path, k))
                 scan_forbidden(v, path + '.' + str(k))
         elif isinstance(obj, list):
             for i, v in enumerate(obj):
@@ -552,6 +699,36 @@ def validate_generated(economy, achievements, cosmetics, hero_pricing):
     for name, doc in (('economy', economy), ('achievement', achievements),
                       ('cosmetic', cosmetics), ('hero-pricing', hero_pricing)):
         scan_forbidden(doc, name)
+
+    def check_channels(obj, label, expected_primary=None):
+        if not isinstance(obj, dict):
+            err('条目非对象: %s' % label)
+            return
+        for k in ('primary_channel', 'secondary_channel', 'secondary_price_coins',
+                  'starter_eligible', 'checkin_eligible', 'achievement_id'):
+            if k not in obj:
+                err('缺渠道字段 %s: %s' % (k, label))
+        if obj.get('primary_channel') not in VALID_CHANNELS:
+            err('非法 primary_channel: %s' % label)
+        if obj.get('secondary_channel') not in (None, 'shop'):
+            err('非法 secondary_channel: %s' % label)
+        if expected_primary and obj.get('primary_channel') != expected_primary:
+            err('primary_channel 不匹配 %s: %s' % (expected_primary, label))
+
+    def check_cosmetic_channels(c):
+        cid = c['cosmetic_id']
+        check_channels(c, cid)
+        primary = c['primary_channel']
+        if primary in ('achievement', 'mastery'):
+            if c['starter_eligible'] or c['checkin_eligible'] or c['secondary_channel'] is not None:
+                err('成就/熟练度专属不得进首发礼/签到/补充渠道: %s' % cid)
+            if c['secondary_price_coins'] is not None or c['price_coins'] is not None:
+                err('成就/熟练度专属不可购买: %s' % cid)
+        if c['tier'] in ('rare', 'epic', 'legend') and c['price_coins'] is not None:
+            err('高稀有带特效外观 price_coins 必须为空: %s' % cid)
+        if primary == 'achievement' and c['achievement_id'] is None and c['type'] == 'cardface':
+            err('成就卡面缺 achievement_id: %s' % cid)
+
 
     # 2) 成就
     achs = achievements['achievements']
@@ -591,55 +768,80 @@ def validate_generated(economy, achievements, cosmetics, hero_pricing):
              for t in ('common', 'fine', 'rare', 'epic', 'legend')}
     if len(cardfaces) != 33 or tiers != {'common': 8, 'fine': 6, 'rare': 10, 'epic': 6, 'legend': 3}:
         err('卡面分级数量不符: total=%d %s' % (len(cardfaces), tiers))
-    if len(cardbacks) != 16:
-        err('卡背数不是 16: %d' % len(cardbacks))
     back_tiers = {t: sum(1 for c in cardbacks if c['tier'] == t)
-                  for t in ('common', 'fine', 'rare')}
-    if back_tiers != {'common': 6, 'fine': 6, 'rare': 4}:
-        err('卡背分级数量不符: %s' % back_tiers)
+                  for t in ('common', 'fine', 'rare', 'legend')}
+    if len(cardbacks) != 19 or back_tiers != {'common': 8, 'fine': 6, 'rare': 4, 'legend': 1}:
+        err('卡背分级数量不符: total=%d %s' % (len(cardbacks), back_tiers))
+    for cid in ('CB_PLAIN_GREEN', 'CB_PLAIN_INK', 'CB_LEGEND_SEVEN'):
+        if cid not in cosmetic_by_id:
+            err('缺新增卡背: %s' % cid)
 
     allowed_motion = {
         'common': {'L0', 'L1'}, 'fine': {'L0', 'L1'}, 'rare': {'L2'},
         'epic': {'L3'}, 'legend': {'L4', 'L5'},
     }
-    pool = 0
+    starter_faces = starter_backs = 0
     for c in cosmetics['cosmetics']:
-        tier, source = c['tier'], c['source']
+        cid, tier, source = c['cosmetic_id'], c['tier'], c['source']
+        check_cosmetic_channels(c)
         if tier in ('rare', 'epic', 'legend') and (source == 'shop' or c['price_coins'] is not None):
-            err('金币买到动效/高稀有外观: %s' % c['cosmetic_id'])
+            err('金币买到动效/高稀有外观: %s' % cid)
         if source == 'shop':
             expected = economy['cosmetics']['common_price'] if tier == 'common' else economy['cosmetics']['fine_price']
             if tier not in ('common', 'fine') or c['price_coins'] != expected:
-                err('商城价格或档位不符: %s' % c['cosmetic_id'])
+                err('商城价格或档位不符: %s' % cid)
         else:
             if c['price_coins'] is not None:
-                err('非商城外观 price_coins 必须为 null: %s' % c['cosmetic_id'])
+                err('非商城外观 price_coins 必须为 null: %s' % cid)
             if c.get('unlock_rule', {}).get('type') not in ('achievement', 'mastery'):
-                err('非商城外观缺少合法 unlock_rule: %s' % c['cosmetic_id'])
+                err('非商城外观缺少合法 unlock_rule: %s' % cid)
         valid_motion = allowed_motion.get(tier, set())
         if c['type'] == 'cardback' and tier == 'rare':
             valid_motion = {'L1', 'L2'}
         if c['motion_level'] not in valid_motion:
-            err('tier/motion_level 强校验失败: %s' % c['cosmetic_id'])
+            err('tier/motion_level 强校验失败: %s' % cid)
         if c['art_rect'] != ART_RECT:
-            err('art_rect 不一致: %s' % c['cosmetic_id'])
+            err('art_rect 不一致: %s' % cid)
+        if c['starter_eligible'] and tier not in economy['starter_pack']['eligible_tiers']:
+            err('首发礼池含高稀有外观: %s' % cid)
+        if c['checkin_eligible'] and tier not in economy['starter_pack']['eligible_tiers']:
+            err('签到池含高稀有外观: %s' % cid)
+        if c['starter_eligible']:
+            if c['type'] == 'cardface':
+                starter_faces += 1
+            else:
+                starter_backs += 1
         if c['type'] == 'cardface':
-            if source == 'shop' and tier in economy['pack']['first_pool_tiers']:
-                pool += 1
             am = c['art_manifest']
             if set(k for k in am if k in CATEGORIES) != set(CATEGORIES):
-                err('art_manifest 缺少 8 品类: %s' % c['cosmetic_id'])
-            for cat, rel in CATEGORY_ART.items():
-                if am.get(cat) != rel or not os.path.isfile(os.path.join(SRC, rel)):
-                    err('art_manifest 路径不存在或不匹配: %s.%s' % (c['cosmetic_id'], cat))
+                err('art_manifest 缺少 8 品类: %s' % cid)
+            upgraded = upgraded_art_manifest(cid)
+            for cat in CATEGORIES:
+                rel = am.get(cat)
+                allowed = (upgraded[cat],) if upgraded else (CATEGORY_ART[cat],)
+                if rel not in allowed or not os.path.isfile(os.path.join(SRC, rel)):
+                    err('art_manifest 路径不存在或形态不符: %s.%s' % (cid, cat))
             if am.get('art_rect') != ART_RECT:
-                err('art_manifest.art_rect 不一致: %s' % c['cosmetic_id'])
+                err('art_manifest.art_rect 不一致: %s' % cid)
         else:
             am = c['art_manifest']
-            if am.get('back') != 'vector:' + c['cosmetic_id'] or am.get('art_rect') != ART_RECT:
-                err('cardback art_manifest 不合法: %s' % c['cosmetic_id'])
-    if pool != 14:
-        err('首局自选包池不是 14 套: %d' % pool)
+            if am.get('back') != 'vector:' + cid or am.get('art_rect') != ART_RECT:
+                err('cardback art_manifest 不合法: %s' % cid)
+    if starter_faces != 14 or starter_backs != 14:
+        err('starter_eligible 卡面/卡背不是 14/14: %d/%d' % (starter_faces, starter_backs))
+
+    # 签到奖励表无任何 coins/points 字段（仅外观 / 头像框 / 进度）
+    checkin = economy['checkin']
+    for group in ('daily', 'monthly'):
+        for row in checkin[group]:
+            if 'coins' in row or 'points' in row:
+                err('签到奖励表含货币字段: %s' % row)
+            if row['reward_type'] in ('cosmetic', 'cosmetic_choice') and row.get('tier', row.get('cosmetic_tier')) not in ('common', 'fine'):
+                err('签到发放高稀有外观: %s' % row)
+    for af in cosmetics.get('avatar_frames', []):
+        check_channels(af, af['avatar_frame_id'])
+        if af['primary_channel'] != 'checkin':
+            err('头像框主渠道不是 checkin: %s' % af['avatar_frame_id'])
 
     # 4) 英雄定价
     hp_list = hero_pricing['heroes']
@@ -647,13 +849,25 @@ def validate_generated(economy, achievements, cosmetics, hero_pricing):
     if len(hp_list) != 82 or len(hp_map) != 82:
         err('英雄定价不是 82 条且不重复: total=%d unique=%d' % (len(hp_list), len(hp_map)))
     meta = load_json(os.path.join(DATA, 'hero-meta.json'))
-    for h in meta['heroes']:
-        e = hp_map.get(h['hero_id'])
-        if not e or e['price'] != h['price'] or e['price_tier'] != PRICE_TIER_BY_VALUE[h['price']] or e['is_free_slot'] is not False:
-            err('hero-meta 价格不一致: %s' % h['hero_id'])
+    free_slot_count = 0
+    shop_hero_count = 0
     for h in hp_list:
-        if h['price'] != PRICE_BY_TIER.get(h['price_tier']) or h['is_free_slot'] is not False:
-            err('英雄定价档位不一致: %s' % h['hero_id'])
+        check_channels(h, h['hero_id'])
+        if h['is_free_slot']:
+            free_slot_count += 1
+        if h['primary_channel'] == 'shop':
+            shop_hero_count += 1
+        if h['season'] == 'SG40':
+            if h['price'] != 0 or h['primary_channel'] != 'starter' or not h['owned_at_start']:
+                err('SG40 未开局拥有或非 0 价: %s' % h['hero_id'])
+        else:
+            e = next((x for x in meta['heroes'] if x['hero_id'] == h['hero_id']), None)
+            if not e or h['price'] != e['price'] or h['price_tier'] != PRICE_TIER_BY_VALUE[e['price']]:
+                err('hero-meta 价格不一致: %s' % h['hero_id'])
+    if free_slot_count != 6:
+        err('is_free_slot 数量不是 6: %d' % free_slot_count)
+    if shop_hero_count != 36:
+        err('商城可买英雄不是 36: %d' % shop_hero_count)
 
     if errors:
         raise RuntimeError('生成结果校验失败:\n' + '\n'.join(errors))

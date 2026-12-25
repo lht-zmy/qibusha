@@ -1,0 +1,280 @@
+{
+  "version": "1.0",
+  "size": "360x504",
+  "aspect": "5:7",
+  "play_motion_positions": [
+    "deck_top",
+    "opening_reveal",
+    "flip_or_play_once"
+  ],
+  "max_concurrent_motion": 2,
+  "low_end_static": true,
+  "items": [
+    {
+      "cosmetic_id": "CB_PLAIN_RED",
+      "file": "CB_PLAIN_RED.jpg",
+      "art": "assets/cardbacks/CB_PLAIN_RED.jpg",
+      "emblem": "八芒罗盘",
+      "motion": "B0",
+      "tier": "common",
+      "palette": {
+        "primary": "#B83A32",
+        "secondary": "#4A1B19",
+        "frame": "#8A6A3B",
+        "accent": "#F0C674"
+      }
+    },
+    {
+      "cosmetic_id": "CB_PLAIN_ORANGE",
+      "file": "CB_PLAIN_ORANGE.jpg",
+      "art": "assets/cardbacks/CB_PLAIN_ORANGE.jpg",
+      "emblem": "六角蜂巢",
+      "motion": "B0",
+      "tier": "common",
+      "palette": {
+        "primary": "#C86A28",
+        "secondary": "#4A2A16",
+        "frame": "#8A6A3B",
+        "accent": "#F5C97A"
+      }
+    },
+    {
+      "cosmetic_id": "CB_PLAIN_YELLOW",
+      "file": "CB_PLAIN_YELLOW.jpg",
+      "art": "assets/cardbacks/CB_PLAIN_YELLOW.jpg",
+      "emblem": "方孔铜钱结",
+      "motion": "B0",
+      "tier": "common",
+      "palette": {
+        "primary": "#C7A030",
+        "secondary": "#443716",
+        "frame": "#8A6A3B",
+        "accent": "#F7E09B"
+      }
+    },
+    {
+      "cosmetic_id": "CB_PLAIN_GREEN",
+      "file": "CB_PLAIN_GREEN.jpg",
+      "art": "assets/cardbacks/CB_PLAIN_GREEN.jpg",
+      "emblem": "双藤盘结",
+      "motion": "B0",
+      "tier": "common",
+      "palette": {
+        "primary": "#3C8A56",
+        "secondary": "#173A26",
+        "frame": "#8A6A3B",
+        "accent": "#A8E0B4"
+      }
+    },
+    {
+      "cosmetic_id": "CB_PLAIN_CYAN",
+      "file": "CB_PLAIN_CYAN.jpg",
+      "art": "assets/cardbacks/CB_PLAIN_CYAN.jpg",
+      "emblem": "冰裂团花",
+      "motion": "B0",
+      "tier": "common",
+      "palette": {
+        "primary": "#2C8F96",
+        "secondary": "#143A3E",
+        "frame": "#8A6A3B",
+        "accent": "#9BE4E8"
+      }
+    },
+    {
+      "cosmetic_id": "CB_PLAIN_BLUE",
+      "file": "CB_PLAIN_BLUE.jpg",
+      "art": "assets/cardbacks/CB_PLAIN_BLUE.jpg",
+      "emblem": "深海漩涡",
+      "motion": "B0",
+      "tier": "common",
+      "palette": {
+        "primary": "#2F5FA8",
+        "secondary": "#152B4A",
+        "frame": "#8A6A3B",
+        "accent": "#9CC4F5"
+      }
+    },
+    {
+      "cosmetic_id": "CB_PLAIN_PURPLE",
+      "file": "CB_PLAIN_PURPLE.jpg",
+      "art": "assets/cardbacks/CB_PLAIN_PURPLE.jpg",
+      "emblem": "云母折线",
+      "motion": "B0",
+      "tier": "common",
+      "palette": {
+        "primary": "#7844A0",
+        "secondary": "#2E1B42",
+        "frame": "#8A6A3B",
+        "accent": "#D3A9F2"
+      }
+    },
+    {
+      "cosmetic_id": "CB_PLAIN_INK",
+      "file": "CB_PLAIN_INK.jpg",
+      "art": "assets/cardbacks/CB_PLAIN_INK.jpg",
+      "emblem": "玄铁锤痕十字",
+      "motion": "B0",
+      "tier": "common",
+      "palette": {
+        "primary": "#4A5266",
+        "secondary": "#1B2030",
+        "frame": "#8A6A3B",
+        "accent": "#CBD2E0"
+      }
+    },
+    {
+      "cosmetic_id": "CB_SEASON_S1",
+      "file": "CB_SEASON_S1.jpg",
+      "art": "assets/cardbacks/CB_SEASON_S1.jpg",
+      "emblem": "马蹄铁+六发弹巢",
+      "motion": "B1",
+      "tier": "fine",
+      "palette": {
+        "primary": "#B8783A",
+        "secondary": "#3A2416",
+        "frame": "#C9A15A",
+        "accent": "#F5D89A"
+      }
+    },
+    {
+      "cosmetic_id": "CB_SEASON_S2",
+      "file": "CB_SEASON_S2.jpg",
+      "art": "assets/cardbacks/CB_SEASON_S2.jpg",
+      "emblem": "太阳石+藤冠",
+      "motion": "B1",
+      "tier": "fine",
+      "palette": {
+        "primary": "#3C8A56",
+        "secondary": "#173A26",
+        "frame": "#C9A15A",
+        "accent": "#A8E0B4"
+      }
+    },
+    {
+      "cosmetic_id": "CB_SEASON_S3",
+      "file": "CB_SEASON_S3.jpg",
+      "art": "assets/cardbacks/CB_SEASON_S3.jpg",
+      "emblem": "七芒圣徽+彩窗",
+      "motion": "B1",
+      "tier": "fine",
+      "palette": {
+        "primary": "#8C6BB0",
+        "secondary": "#2F2242",
+        "frame": "#D4B16A",
+        "accent": "#E8D3F5"
+      }
+    },
+    {
+      "cosmetic_id": "CB_SEASON_S5",
+      "file": "CB_SEASON_S5.jpg",
+      "art": "assets/cardbacks/CB_SEASON_S5.jpg",
+      "emblem": "逆流沙漏",
+      "motion": "B1",
+      "tier": "fine",
+      "palette": {
+        "primary": "#3B7FA8",
+        "secondary": "#162C40",
+        "frame": "#C9A15A",
+        "accent": "#9CC4F5"
+      }
+    },
+    {
+      "cosmetic_id": "CB_SEASON_S6",
+      "file": "CB_SEASON_S6.jpg",
+      "art": "assets/cardbacks/CB_SEASON_S6.jpg",
+      "emblem": "六边全息把位",
+      "motion": "B1",
+      "tier": "fine",
+      "palette": {
+        "primary": "#2C8F96",
+        "secondary": "#122C3A",
+        "frame": "#C9A15A",
+        "accent": "#9BE4E8"
+      }
+    },
+    {
+      "cosmetic_id": "CB_SEASON_S7",
+      "file": "CB_SEASON_S7.jpg",
+      "art": "assets/cardbacks/CB_SEASON_S7.jpg",
+      "emblem": "锚+罗盘玫瑰",
+      "motion": "B1",
+      "tier": "fine",
+      "palette": {
+        "primary": "#2F5FA8",
+        "secondary": "#13243E",
+        "frame": "#C9A15A",
+        "accent": "#9CC4F5"
+      }
+    },
+    {
+      "cosmetic_id": "CB_MASTERY_GOLD",
+      "file": "CB_MASTERY_GOLD.jpg",
+      "art": "assets/cardbacks/CB_MASTERY_GOLD.jpg",
+      "emblem": "鎏金云纹方印",
+      "motion": "B2",
+      "tier": "rare",
+      "palette": {
+        "primary": "#C9A15A",
+        "secondary": "#3A2A16",
+        "frame": "#E0BE78",
+        "accent": "#FFF0BC"
+      }
+    },
+    {
+      "cosmetic_id": "CB_MASTERY_IRON",
+      "file": "CB_MASTERY_IRON.jpg",
+      "art": "assets/cardbacks/CB_MASTERY_IRON.jpg",
+      "emblem": "冷铁锻打十字",
+      "motion": "B2",
+      "tier": "rare",
+      "palette": {
+        "primary": "#6E7482",
+        "secondary": "#22262E",
+        "frame": "#C9A15A",
+        "accent": "#C6CEDB"
+      }
+    },
+    {
+      "cosmetic_id": "CB_MASTERY_AZURE",
+      "file": "CB_MASTERY_AZURE.jpg",
+      "art": "assets/cardbacks/CB_MASTERY_AZURE.jpg",
+      "emblem": "掐丝珐琅花窗",
+      "motion": "B2",
+      "tier": "rare",
+      "palette": {
+        "primary": "#3B7FA8",
+        "secondary": "#162C40",
+        "frame": "#C9A15A",
+        "accent": "#9CC4F5"
+      }
+    },
+    {
+      "cosmetic_id": "CB_MASTERY_CRIMSON",
+      "file": "CB_MASTERY_CRIMSON.jpg",
+      "art": "assets/cardbacks/CB_MASTERY_CRIMSON.jpg",
+      "emblem": "赤铜双环回旋",
+      "motion": "B2",
+      "tier": "rare",
+      "palette": {
+        "primary": "#B84A3A",
+        "secondary": "#3A1918",
+        "frame": "#C9A15A",
+        "accent": "#F5C088"
+      }
+    },
+    {
+      "cosmetic_id": "CB_LEGEND_SEVEN",
+      "file": "CB_LEGEND_SEVEN.jpg",
+      "art": "assets/cardbacks/CB_LEGEND_SEVEN.jpg",
+      "emblem": "七芒归一",
+      "motion": "B3+B4",
+      "tier": "legend",
+      "palette": {
+        "primary": "#D4AF5A",
+        "secondary": "#241A2E",
+        "frame": "#F0D58C",
+        "accent": "#FFF2C8"
+      }
+    }
+  ]
+}

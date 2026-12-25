@@ -499,6 +499,7 @@
     awakenTimer = setTimeout(function () { node.classList.remove('show'); }, 1500);
   };
   UX.cancelFlow = cancelFlow;
+  UX.hasFlow = function () { return !!flow; };
   UX.enqueueInquiry = function (item) {
     inquiryQueue.push(item);
     pumpInquiry();

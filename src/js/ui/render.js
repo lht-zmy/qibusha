@@ -136,12 +136,24 @@
   function cardbackVars(cb) {
     if (!cb || !cb.palette) return '';
     var p = cb.palette;
+    // --cb-art 在 rebuild.css 中消费，相对路径按 /css/ 解析，故用 ../assets/
+    var art = (typeof cb.art === 'string' && /^assets\/cardbacks\/[a-z0-9_]+\.jpg$/i.test(cb.art))
+      ? ';--cb-art:url(\'../' + esc(cb.art) + '\')' : '';
     return '--cb-primary:' + esc(p.primary || '#8A6A3B') + ';--cb-secondary:' + esc(p.secondary || '#2B1D12') +
-      ';--cb-frame:' + esc(p.frame || '#C9A45C') + ';--cb-accent:' + esc(p.accent || '#F0C674') + ';';
+      ';--cb-frame:' + esc(p.frame || '#C9A45C') + ';--cb-accent:' + esc(p.accent || '#F0C674') + art + ';';
+  }
+  function activeBack() {
+    return equippedAppearance(activeHeroId()).cardback;
   }
   function activeBackVars() {
-    var cb = equippedAppearance(activeHeroId()).cardback;
+    var cb = activeBack();
     return cb ? cardbackVars(cb) : '';
+  }
+  function deckMotionClass() {
+    var cb = activeBack();
+    var fx = QBS.CardbackFX;
+    if (!cb || !fx || !fx.shouldPlay('deck_top', cb)) return '';
+    return ' play-motion cb-m' + fx.motionClass(cb);
   }
   function cardfaceLayerHtml(c) {
     var L = QBS.Ledger;
@@ -440,14 +452,18 @@
     else if (c && c.sub_type === 'mount_plus') badge = '<span class="card-mount-badge">↑+1</span>';
     else if (c && c.sub_type === 'mount_minus') badge = '<span class="card-mount-badge">↓-1</span>';
     else if (c && c.sub_type === 'strike') badge = '<span class="card-element">' + esc(ATTR_ICON[c.damage_type] || '◆') + '</span>';
-    var alias = (c && showAliasFor(c)) ? '<span class="card-alias">' + esc(aliasText(c)) + '</span>' : '';
-    return art + cardfaceLayerHtml(c) +
+    var markKeys = Object.keys((c && c.markers) || {});
+    var markHtml = markKeys.length ? '<span class="card-markers">' +
+      markKeys.slice(0, 2).map(function (m) { return '<i title="' + esc(m) + '">' + esc(m.slice(0, 2)) + '</i>'; }).join('') +
+      (markKeys.length > 2 ? '<em>+' + (markKeys.length - 2) + '</em>' : '') + '</span>' : '';
+    // 牌面只保留四层：花色点数 / 状态标记 / 插画 / 牌名；效果文本与原名只在长按放大层显示
+    return art + cardfaceLayerHtml(c) + markHtml +
       (artFailed[key] || !key ? '<span class="card-badge" aria-hidden="true"></span>' : '') +
       '<span class="card-suit' + suitClass(c && c.suit) + '">' + suitIcon(c && c.suit) + '</span>' +
-      '<span class="card-name">' + esc(displayName(c)) + '</span>' +
+      '<span class="card-name' + (displayName(c).length > 6 ? ' is-long-name' : '') +
+        (displayName(c).length > 8 ? ' is-extra-long' : '') + '">' + esc(displayName(c)) + '</span>' +
       '<span class="card-rank' + suitClass(c && c.suit) + '">' + esc(rankLabel(c)) + '</span>' +
-      '<span class="card-effect-slot">' + esc((c && c.effect) || tEffect(c && c.name_key) || '') + '</span>' +
-      badge + alias +
+      badge +
       (exhausted && c && c.sub_type === 'strike' ? '<span class="card-strike-lock">禁</span>' : '');
   }
   function cardKey(c, exhausted) {
@@ -631,7 +647,7 @@
       lead = '【' + srcCardName + '】' + attr + '即将对你生效';
       copy = needName ? '，是否使用【' + needName + '】？' : '，是否不使用？';
     } else {
-      lead = pend.prompt || '响应询问';
+      lead = QBS.DisplayResolver ? QBS.DisplayResolver.text(pend.prompt, {}, state) : '响应询问';
       copy = needName ? '（可用【' + needName + '】）' : '';
     }
     var full = lead + copy;
@@ -662,18 +678,38 @@
   function actionBarHtml(state, ui) {
     var pend = state.pending;
     if (state.gameOver) return '<div class="action-bar"><span class="hint">对局结束</span></div>';
-    if (!pend || pend.pid !== state.self) return '<div class="action-bar"><span class="hint">等待其他角色行动…</span></div>';
+    if (!pend || pend.pid !== state.self) return ''; // 他人回合：操作区整块隐藏，等待信息由 StatusPill 承担
     if (pend.type === 'respond') return respondBarHtml(state, pend);
     if (pend.type === 'discard') {
       var n = (ui.selectedDiscard || []).length;
       return '<div class="action-bar"><span class="hint">请弃牌 ' + (pend.need || 0) + ' 张（已选 ' + n + '）</span></div>';
     }
     if (pend.type === 'choose') {
+      var D = QBS.DisplayResolver;
       var opts = pend.options || [];
-      return '<div class="action-bar choose-bar"><span class="hint">' + esc(pend.prompt || '请选择') + '</span>' +
-        opts.map(function (o, i) {
-          return '<button class="btn choose-opt" data-act="choose" data-index="' + i + '">' + esc(o.label || o.name || ('选项' + (i + 1))) + '</button>';
-        }).join('') + '</div>';
+      var promptCopy;
+      try {
+        promptCopy = D ? D.prompt(pend.prompt, {}, state) : '请选择';
+      } catch (e) {
+        console.warn('[DisplayResolver] choose prompt skipped: ' + e.message);
+        return '';
+      }
+      var btns = [];
+      for (var i = 0; i < opts.length; i++) {
+        var parsed = D ? D.option(opts[i], state) : { ok: false, text: '' };
+        if (!parsed.ok) {
+          console.warn('[DisplayResolver] choose option skipped index=' + i);
+          continue;
+        }
+        var label = D ? D.annotate(parsed.text, parsed.key) : esc(parsed.text);
+        btns.push('<button class="btn choose-opt" data-act="choose" data-index="' + i + '">' + label + '</button>');
+      }
+      if (!btns.length) {
+        console.warn('[DisplayResolver] choose block skipped: no renderable option');
+        return '';
+      }
+      return '<div class="action-bar choose-bar"><span class="hint">' + esc(promptCopy) + '</span>' +
+        '<div class="qbs-choose-opts">' + btns.join('') + '</div></div>';
     }
     if (!ui.selectedUid) return '<div class="action-bar"><span class="hint">点选手牌，或拖到目标出牌</span></div>';
     var selectedAction = (state.legal || []).filter(function (a) { return a.type === 'play' && a.cardUid === ui.selectedUid; })[0];
@@ -750,7 +786,7 @@
         '<div class="table-center" data-role="table-center">' +
           '<div class="pile-stack deck' + (activeBackVars() ? ' has-cardback' : '') + '"' +
             (activeBackVars() ? ' style="' + activeBackVars() + '"' : '') +
-            ' data-role="deck"><i class="pile-diamond"></i><b>' + state.deckCount + '</b><span class="pile-label">牌堆</span></div>' +
+            ' data-role="deck"><i class="pile-diamond' + deckMotionClass() + '"></i><b>' + state.deckCount + '</b><span class="pile-label">牌堆</span></div>' +
           '<div class="pile-stack discard" data-role="discard"><i class="pile-diamond"></i><b>' + state.discardCount + '</b><span class="pile-label">弃牌堆</span></div>' +
         '</div>' +
         '<section class="play-zone" data-role="play-zone">' +
@@ -1094,7 +1130,8 @@
     var respStage = isResponseStage(state);
     var ak = state.round + '|' + state.current + '|' + (state.gameOver ? 'over' : (state.pending && state.pending.type + state.pending.pid)) + '|' + ui.selectedUid +
       '|' + ui.targetPid + '|' + (ui.selectedDiscard || []).join(',') +
-      '|' + (state.pending && (state.pending.allow + ':' + (state.pending.chainDepth || 0) + ':' + (state.pending.prompt || ''))) + '|' + legalResp +
+      '|' + (state.pending && (state.pending.allow + ':' + (state.pending.chainDepth || 0) + ':' +
+        (typeof state.pending.prompt === 'string' ? state.pending.prompt : JSON.stringify(state.pending.prompt || {})))) + '|' + legalResp +
       '|resp:' + (respStage ? 1 : 0);
     if (refs.actionSlot.__qbsKey !== ak || refs.actionSlot.classList.contains('is-response') !== respStage) {
       setHtml(refs.actionSlot, actionBarHtml(state, ui));
@@ -1146,10 +1183,10 @@
   function seasonLabel(season) {
     return String(season || '').toLowerCase() === 'sg' ? uiLabel('codex.sg') : String(season || '');
   }
-  function radarSvg(stats) {
-    var cx = 84, cy = 84, maxR = 60;
-    var out = '<svg width="168" height="168" viewBox="0 0 168 168">';
-    [20, 40, 60].forEach(function (r) {
+  function radarSvg(stats, compareStats) {
+    var cx = 110, cy = 94, maxR = 54;
+    var out = '<svg width="220" height="190" viewBox="0 0 220 190" class="codex-radar-svg">';
+    [18, 36, 54].forEach(function (r) {
       var pts = RADAR_AXES.map(function (_, i) {
         var a = -Math.PI / 2 + i * Math.PI / 3;
         return (cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1);
@@ -1158,22 +1195,59 @@
     });
     RADAR_AXES.forEach(function (_, i) {
       var a = -Math.PI / 2 + i * Math.PI / 3;
-      out += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + 60 * Math.cos(a)).toFixed(1) +
-             '" y2="' + (cy + 60 * Math.sin(a)).toFixed(1) + '" stroke="var(--radar-grid)" stroke-width="1"/>';
+      out += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + maxR * Math.cos(a)).toFixed(1) +
+             '" y2="' + (cy + maxR * Math.sin(a)).toFixed(1) + '" stroke="var(--radar-grid)" stroke-width="1"/>';
     });
-    var poly = RADAR_AXES.map(function (ax, i) {
-      var a = -Math.PI / 2 + i * Math.PI / 3;
-      var v = Math.max(0, Math.min(10, Number((stats || {})[ax.key] || 0)));
-      return (cx + (v / 10) * maxR * Math.cos(a)).toFixed(1) + ',' + (cy + (v / 10) * maxR * Math.sin(a)).toFixed(1);
-    });
-    out += '<polygon points="' + poly.join(' ') + '" fill="var(--radar-fill)" stroke="var(--copper)" stroke-width="2"/>';
+    function axisPoly(s) {
+      return RADAR_AXES.map(function (ax, i) {
+        var a = -Math.PI / 2 + i * Math.PI / 3;
+        var v = Math.max(0, Math.min(10, Number((s || {})[ax.key] || 0)));
+        return (cx + (v / 10) * maxR * Math.cos(a)).toFixed(1) + ',' + (cy + (v / 10) * maxR * Math.sin(a)).toFixed(1);
+      }).join(' ');
+    }
+    if (compareStats) {
+      out += '<polygon points="' + axisPoly(compareStats) + '" fill="rgba(62,107,94,.28)" stroke="#3E6B5E" stroke-width="2"/>';
+    }
+    out += '<polygon points="' + axisPoly(stats) + '" fill="var(--radar-fill)" stroke="#C9A227" stroke-width="2"/>';
     RADAR_AXES.forEach(function (ax, i) {
       var a = -Math.PI / 2 + i * Math.PI / 3;
-      var v = Math.max(0, Math.min(10, Number((stats || {})[ax.key] || 0)));
+      var v = Number((stats || {})[ax.key] || 0);
+      var cv = compareStats ? Number(compareStats[ax.key] || 0) : null;
       out += '<circle cx="' + (cx + (v / 10) * maxR * Math.cos(a)).toFixed(1) + '" cy="' + (cy + (v / 10) * maxR * Math.sin(a)).toFixed(1) +
-             '" r="3" fill="var(--copper-light)"/>';
+             '" r="2.8" fill="#E8C86A"/>';
+      var lx = cx + (maxR + 22) * Math.cos(a), ly = cy + (maxR + 22) * Math.sin(a);
+      var txt = ax.label + ' ' + v + (cv == null ? '' : '/' + cv);
+      var anchor = Math.abs(Math.cos(a)) < 0.2 ? 'middle' : (Math.cos(a) > 0 ? 'start' : 'end');
+      out += '<text x="' + lx.toFixed(1) + '" y="' + (ly + 4).toFixed(1) + '" text-anchor="' + anchor +
+             '" font-size="11" fill="#E8C86A">' + esc(txt) + '</text>';
     });
     return out + '</svg>';
+  }
+  var RATING_WEIGHTS = { damage: 0.25, burst: 0.2, draw: 0.15, control: 0.15, defense: 0.15, heal: 0.1 };
+  function ratingFormulaHtml(stats, rating) {
+    if (!stats) return '';
+    var score = 0, parts = [];
+    RADAR_AXES.forEach(function (ax) {
+      var v = Number(stats[ax.key] || 0), w = RATING_WEIGHTS[ax.key] || 0;
+      score += v * w;
+      parts.push(ax.label + ' ' + v + '×' + w + '=' + (v * w).toFixed(2));
+    });
+    return '<div class="codex-rating-info"><b>评级 ' + esc(rating || '—') + '（' + score.toFixed(2) + ' 分）</b>' +
+      '<div>公式：伤害×0.25 + 爆发×0.2 + 过牌×0.15 + 控制×0.15 + 防御×0.15 + 回复×0.1</div>' +
+      '<div>各维贡献：' + esc(parts.join('，')) + '</div></div>';
+  }
+  function skillTagsHtml(sid) {
+    var spec = (QBS.SKILLS_SPEC && QBS.SKILLS_SPEC.skills &&
+      QBS.SKILLS_SPEC.skills.filter(function (x) { return x.skill_id === sid || x.id === sid; })[0]) || {};
+    var typeMap = { active: '主动技', passive: '锁定技', locked: '锁定技', limited: '限定技', awakening: '觉醒技', trigger: '触发技' };
+    var t = typeMap[spec.type] || (spec.trigger ? '触发技' : '主动技');
+    var phase = spec.phase || (spec.trigger ? '任意阶段' : '出牌阶段');
+    var freq = spec.limit_domain === 'once_per_game' ? '每局 1 次'
+      : (spec.limit_domain === 'once_per_turn' ? '每阶段 1 次' : '常驻');
+    var cost = spec.cost && /discard/.test(spec.cost) ? '弃 1 张牌'
+      : (spec.cost && /hp|life/.test(spec.cost) ? '失去 1 点体力' : '无');
+    return '<div class="codex-skill-tags"><span>' + esc(t) + '</span><span>' + esc(phase) +
+      '</span><span>' + esc(freq) + '</span><span>代价：' + esc(cost) + '</span></div>';
   }
   function renderMenu() {
     currentScreen = 'menu';
@@ -1213,7 +1287,7 @@
         '<button class="menu-banner-next" data-act="menu-banner-next">›</button>' +
       '</div>' +
       '<div class="menu-banner-dots">' + items.map(function (_, i) { return '<i class="' + (i === idx ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
-      '<div class="menu-version">七步杀 · 最终试玩版 v1.0.7</div>' +
+      '<div class="menu-version">七步杀 · 最终试玩版 v1.0.8</div>' +
     '</div>';
     rootEl.innerHTML = html;
     refs = null; firstPaint = true; clearTimers();
@@ -1341,7 +1415,7 @@
     if (!arr.length) {
       rootEl.innerHTML = '<div class="screen screen-codex">' +
         '<div class="codex-bar"><button class="copper-btn codex-back" data-act="codex-back">‹</button>' +
-        '<div class="codex-title">英雄图鉴</div></div>' +
+        '<div class="codex-title">学堂 › 英雄图鉴</div></div>' +
         '<div class="codex-left"></div><div class="codex-right"><div class="codex-empty paper-panel">没有匹配的英雄</div></div></div>';
       return;
     }
@@ -1354,7 +1428,8 @@
     var title = heroLangTitle(h.id, h.title);
     var quote = heroLangQuote(h.id, h.quote);
     var skills = (h.skills || []).map(function (sid) {
-      return { name: tSkill(sid), text: tSkill(sid, 'text'), lord: !!(QBS.Core && QBS.Core.isLordSkill && QBS.Core.isLordSkill(sid)) };
+      return { sid: sid, name: tSkill(sid), text: tSkill(sid, 'text'),
+               lord: !!(QBS.Core && QBS.Core.isLordSkill && QBS.Core.isLordSkill(sid)) };
     });
     var seasons = ['ALL'];
     all.forEach(function (x) {
@@ -1363,11 +1438,16 @@
     });
     var mastery = storageGet('qbs.mastery', {})[h.id] || 0;
     var art = heroArt(h);
-    var radar = meta && meta.stats ? radarSvg(meta.stats) : '<div class="codex-no-stats">' + esc(uiLabel('codex.no_stats')) + '</div>';
+    var compareHero = uiCache.codexCompareId && heroList().filter(function (x) { return x.id === uiCache.codexCompareId; })[0];
+    var compareStats = compareHero && heroMetaById(compareHero.id) && heroMetaById(compareHero.id).stats;
+    var radar = meta && meta.stats ? radarSvg(meta.stats, compareStats) : '<div class="codex-no-stats">' + esc(uiLabel('codex.no_stats')) + '</div>';
+    var rating = h.rating || (meta && meta.rating) || '—';
+    var basis = (meta && meta.rating_basis) || h.rating_basis || '';
+    var mastered = storageGet('qbs.skill_lessons', {}) || {};
     var html = '<div class="screen screen-codex">' +
       '<div class="codex-bar">' +
         '<button class="copper-btn codex-back" data-act="codex-back">‹</button>' +
-        '<div class="codex-title">英雄图鉴</div>' +
+        '<div class="codex-title">学堂 › 英雄图鉴 › ' + esc(name) + '</div>' +
         '<select class="codex-select" data-act="codex-season">' + seasons.map(function (s) {
           return '<option value="' + esc(s) + '"' + (s.toLowerCase() === String(uiCache.codexSeason || 'ALL').toLowerCase() ? ' selected' : '') + '>' +
                  (s === 'ALL' ? '全部赛季' : esc(seasonLabel(s))) + '</option>';
@@ -1392,14 +1472,32 @@
         '<div class="codex-faction" style="border-left:3px solid ' + seasonAccent(h.season) + '">' + esc(h.faction || '') + '</div>' +
         (quote ? '<div class="codex-quote">「' + esc(quote) + '」</div>' : '') +
         '<div class="codex-divider d1"></div>' +
-        '<div class="codex-skills">' + skills.map(function (sk) {
-          return '<div class="codex-skill" data-act="skill-modal-open" data-hero-id="' + esc(h.id) + '" data-skill-index="' + i + '"><div class="codex-skill-name">' + esc(sk.name) +
-            (sk.lord ? ' <span class="lord-tag">' + esc(uiLabel('select.lord')) + '</span>' : '') + '</div>' +
-            '<div class="codex-skill-text">' + esc(sk.text) + '</div></div>';
+        '<div class="codex-skills">' + skills.map(function (sk, i) {
+          var done = !!(mastered[h.id] && mastered[h.id][sk.sid]);
+          return '<div class="codex-skill" data-act="skill-modal-open" data-hero-id="' + esc(h.id) + '" data-skill-index="' + i + '">' +
+            '<div class="codex-skill-name">' + esc(sk.name) +
+              (sk.lord ? ' <span class="lord-tag">' + esc(uiLabel('select.lord')) + '</span>' : '') +
+              (done ? ' <span class="codex-skill-done">✓</span>' : '') + '</div>' +
+            skillTagsHtml(sk.sid) +
+            '<div class="codex-skill-text">' + esc(sk.text) + '</div>' +
+            '<button class="codex-sandbox-btn" data-act="codex-sandbox" data-hero-id="' + esc(h.id) + '" data-skill-index="' + i + '">看它怎么用 ▶</button>' +
+            '</div>';
         }).join('') + '</div>' +
         '<div class="codex-divider d2"></div>' +
+        (basis ? '<div class="codex-positioning">' + esc(basis) + '</div>' : '') +
         '<div class="codex-radar">' + radar + '</div>' +
-        '<div class="codex-rating"><div class="codex-rating-label">综合评级</div><div class="codex-rating-val">' + esc(h.rating || (meta && meta.rating) || '—') + '</div></div>' +
+        '<div class="codex-compare-row"><span>对比英雄</span><select class="codex-select" data-act="codex-compare">' +
+          '<option value="">不对比</option>' +
+          heroList().filter(function (x) {
+            var m = heroMetaById(x.id);
+            return m && m.stats && x.id !== h.id;
+          }).map(function (x) {
+            return '<option value="' + esc(x.id) + '"' + (uiCache.codexCompareId === x.id ? ' selected' : '') + '>' +
+              esc(heroLangName(x.id, x.name)) + '</option>';
+          }).join('') + '</select></div>' +
+        '<div class="codex-rating"><div class="codex-rating-label">综合评级</div><div class="codex-rating-val">' + esc(rating) +
+          '</div><button class="codex-info-btn" data-act="codex-rating-info" title="评级公式">ⓘ</button></div>' +
+        (uiCache.codexRatingInfo ? ratingFormulaHtml(meta && meta.stats, rating) : '') +
         '<div class="codex-mastery"><div class="codex-mastery-label">熟练度</div><div class="codex-mastery-bar">' +
           Array.apply(null, { length: 20 }).map(function (_, i) { return '<i class="' + (i < mastery ? 'on' : '') + '"></i>'; }).join('') +
         '</div></div>' +
@@ -1495,8 +1593,101 @@
   };
   Render.setScreen = function (name) { currentScreen = name; };
   Render.screen = function () { return currentScreen; };
+  function renderStatusPill(state) {
+    var d = document;
+    var host = d.getElementById('qbs-status-pill');
+    var waiting = !!(state && state.current != null && state.current !== state.self &&
+      !(state.pending && state.pending.pid === state.self));
+    if (!waiting) {
+      if (host && host.parentNode) host.parentNode.removeChild(host);
+      return;
+    }
+    var name = QBS.DisplayResolver ? QBS.DisplayResolver.player(state.current, state) : ('角色' + (state.current + 1));
+    var act = state.phase === 'draw' ? '摸牌' : (state.phase === 'play' ? '出牌' : '行动');
+    if (!host) {
+      host = d.createElement('div');
+      host.id = 'qbs-status-pill';
+      host.className = 'qbs-status-pill';
+      (d.getElementById('stage') || d.body).appendChild(host);
+    }
+    host.innerHTML = '<i class="qbs-status-spin"></i><span>等待 ' + esc(name) + ' ' + act + '</span>';
+  }
+  /*__DEBUG_START__*/
+  function renderDebugActions(state) {
+    var D = QBS.DisplayResolver;
+    var host = document.getElementById('qbs-debug-actions');
+    var on = !!(D && !D.RELEASE && D.debug && D.debug.showLegalActions);
+    var targets = Object.create(null);
+    if (on) {
+      var addPid = function (pid) { if (pid != null) targets[pid] = true; };
+      (state.legal || []).forEach(function (a) {
+        (a.targets || []).forEach(addPid);
+      });
+      var opts = state.pending && state.pending.options ? state.pending.options : [];
+      opts.forEach(function (o) {
+        var pid = o.victim != null ? o.victim : (o.params && o.params.target != null ? o.params.target : o.pid);
+        if (pid != null) addPid(pid);
+      });
+    }
+    var pids = Object.keys(targets);
+    function clearMarks() {
+      if (host && host.parentNode) host.parentNode.removeChild(host);
+      Array.prototype.forEach.call(document.querySelectorAll('.is-debug-target'), function (n) {
+        n.classList.remove('is-debug-target');
+      });
+    }
+    if (!on || !pids.length) { clearMarks(); return; }
+    var names = [];
+    for (var i = 0; i < pids.length; i++) {
+      try { names.push(D.player(Number(pids[i]), state)); }
+      catch (e) { console.warn('[DisplayResolver] debug target skipped: ' + e.message); }
+    }
+    if (!names.length) { clearMarks(); return; }
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'qbs-debug-actions';
+      host.className = 'qbs-debug-actions';
+      (document.getElementById('stage') || document.body).appendChild(host);
+    }
+    host.textContent = '可选目标：' + names.join('、');
+    pids.forEach(function (pid) {
+      var seat = document.querySelector('.seat[data-pid="' + pid + '"]');
+      if (seat) seat.classList.add('is-debug-target');
+    });
+  }
+  function runUiSelfCheck() {
+    var D = QBS.DisplayResolver;
+    var on = !!(D && !D.RELEASE && D.debug && D.debug.showBounds);
+    var marked = document.querySelectorAll('.qbs-bounds-mark');
+    Array.prototype.forEach.call(marked, function (n) {
+      n.classList.remove('qbs-bounds-mark');
+      n.style.outline = ''; n.style.outlineOffset = '';
+    });
+    if (!on) return;
+    var nodes = document.querySelectorAll('#app .seat, #app .action-bar, #app .table-center, #app .hand-card, #app .pile-stack');
+    Array.prototype.forEach.call(nodes, function (n) {
+      var r = n.getBoundingClientRect();
+      n.classList.add('qbs-bounds-mark');
+      n.style.outline = '1px solid #E05252';
+      n.style.outlineOffset = '-1px';
+      n.setAttribute('data-bounds', (n.className || n.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#app div'), function (n) {
+      var st = getComputedStyle(n);
+      var m = /rgba?\([^)]*,\s*([\d.]+)\s*\)/.exec(st.backgroundColor || '');
+      var alpha = m ? Number(m[1]) : 0;
+      var r = n.getBoundingClientRect();
+      var visible = Number(st.opacity) > 0.05 && st.visibility !== 'hidden' && st.display !== 'none';
+      if (visible && alpha > 0.05 && n.children.length === 0 && !String(n.textContent || '').trim() && r.width > 200 && r.height > 40) {
+        console.warn('[ghost-panel] node=' + (n.className || n.id || n.tagName) + ' size=' + Math.round(r.width) + 'x' + Math.round(r.height));
+      }
+    });
+  }
+  /*__DEBUG_END__*/
+
   Render.render = function (state) {
     if (!rootEl || !state) return;
+    if (QBS.DisplayResolver && QBS.DisplayResolver.setContext) QBS.DisplayResolver.setContext(state);
     lastState = state;
     currentScreen = 'battle';
     var ui = QBS.UIState || (QBS.UIState = { selectedUid: null, targetPid: null, singleTarget: false, selectedDiscard: [], detail: null, pendingSelectUid: null });
@@ -1521,6 +1712,11 @@
       try { clearTimers(); rootEl.innerHTML = buildFullHtml(state); captureRefs(); } catch (e2) {}
       if (typeof console !== 'undefined' && console.warn) console.warn('[QBS Render] 增量更新异常，已回退整树重建：', e && e.message);
     }
+    renderStatusPill(state);
+    /*__DEBUG_START__*/
+    renderDebugActions(state);
+    runUiSelfCheck();
+    /*__DEBUG_END__*/
     var hud = Render.hud();
     if (hud) {
       var host = rootEl.querySelector('[data-role="guide-hud"]');

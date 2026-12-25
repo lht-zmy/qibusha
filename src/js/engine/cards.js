@@ -457,12 +457,20 @@
   // -------------------------------------------------------------------------
   function zoneOptions(g, target) {
     var p = g.players[target], opts = [];
-    p.hand.forEach(function (c) { opts.push({ zone: 'hand', uid: c.card_id, key: def(c).key, label: def(c).key }); });
+    // 不生成 label 字符串，交由 DisplayResolver 按模板与命名参数解析
+    p.hand.forEach(function (c) {
+      opts.push({ zone: 'hand', uid: c.card_id, key: def(c).key,
+                  action: 'action.discard', params: { card: c.name_key || def(c).key } });
+    });
     for (var slot in p.equip) {
       if (p.equip[slot]) opts.push({ zone: 'equip:' + slot, uid: p.equip[slot].card_id,
-                                     key: def(p.equip[slot]).key, label: def(p.equip[slot]).key });
+                                     key: def(p.equip[slot]).key,
+                                     action: 'action.discard', params: { card: p.equip[slot].name_key || def(p.equip[slot]).key } });
     }
-    p.judge.forEach(function (c) { opts.push({ zone: 'judge', uid: c.card_id, key: def(c).key, label: def(c).key }); });
+    p.judge.forEach(function (c) {
+      opts.push({ zone: 'judge', uid: c.card_id, key: def(c).key,
+                  action: 'action.discard', params: { card: c.name_key || def(c).key } });
+    });
     return opts;
   }
   function takeCard(g, api, target, choice, toPid) {
@@ -490,7 +498,7 @@
         if (!alive(g, t)) break;
         var opts = zoneOptions(g, t);
         if (!opts.length) break;
-        api.promptChoice(actor, opts, 'trick.purge', function (choice) {
+        api.promptChoice(actor, opts, { key: 'prompt.purge', params: {} }, function (choice) {
           takeCard(g, api, t, choice || pickOne(opts, api), null);
         });
         break;
@@ -585,8 +593,11 @@
           }
           var id = order[idx];
           if (!alive(g, id)) { jungleStep(idx + 1); return; }
-          var options = pool.map(function (x) { return { uid: x.card_id, key: def(x).key, label: def(x).key }; });
-          api.promptChoice(id, options, 'trick.jungle_heart', function (choice) {
+          var options = pool.map(function (x) {
+            return { uid: x.card_id, key: def(x).key,
+                     template: '【{card}】', params: { card: x.name_key || def(x).key } };
+          });
+          api.promptChoice(id, options, { key: 'prompt.jungle_heart', params: {} }, function (choice) {
             var picked = null;
             for (var z = 0; z < pool.length; z++) {
               if (pool[z].card_id === (choice && choice.uid)) { picked = pool.splice(z, 1)[0]; break; }
@@ -605,9 +616,12 @@
         for (var v = 0; v < g.players.length; v++) {
           if (v !== actor && v !== t && alive(g, v) && api.distance(t, v) <= api.attackRange(t)) victims.push(v);
         }
-        var choices = victims.map(function (vid) { return { kind: 'strike', victim: vid, label: 'strike:P' + vid }; });
-        choices.push({ kind: 'give', label: 'give_weapon' });
-        api.promptChoice(t, choices, 'trick.borrowed_blade', function (choice) {
+        var choices = victims.map(function (vid) {
+          return { kind: 'strike', victim: vid,
+                   action: 'action.strike', params: { target: vid, card: '开火' } };
+        });
+        choices.push({ kind: 'give', action: 'action.give_weapon', params: { target: actor } });
+        api.promptChoice(t, choices, { key: 'prompt.borrowed_blade', params: {} }, function (choice) {
           if (!choice || choice.kind === 'give') {
             var w = g.players[t].equip.weapon;
             g.players[t].equip.weapon = null;
@@ -635,9 +649,12 @@
       }
       case 'EFF_CHAIN': {
         var all = g.players.filter(function (p) { return !p.dead; }).map(function (p) { return p.id; });
-        var opt1 = all.map(function (id) { return { mode: 'chain', pid: id, label: 'chain:P' + id }; })
-          .concat(all.map(function (id) { return { mode: 'reforge', pid: id, label: 'reforge:P' + id }; }));
-        api.promptChoice(actor, opt1, 'trick.chain', function (choice) {
+        var opt1 = all.map(function (id) {
+          return { mode: 'chain', pid: id, action: 'action.chain', params: { target: id } };
+        }).concat(all.map(function (id) {
+          return { mode: 'reforge', pid: id, action: 'action.reforge', params: { target: id } };
+        }));
+        api.promptChoice(actor, opt1, { key: 'prompt.chain', params: {} }, function (choice) {
           if (choice) {
             if (choice.mode === 'chain') api.setChained(choice.pid, true);
             else { api.setChained(choice.pid, false); api.draw(actor, 1); }
@@ -650,15 +667,18 @@
         var hand = handOf(g, actor);
         if (!hand.length) break;
         api.promptChoice(actor, hand.map(function (c) {
-          return { uid: c.card_id, suit: c.suit, label: def(c).key + ':' + c.suit };
-        }), 'trick.purify_fire', function (choice) {
+          return { uid: c.card_id, suit: c.suit,
+                   template: '【{card}】', params: { card: c.name_key || def(c).key } };
+        }), { key: 'prompt.purify_fire', params: {} }, function (choice) {
           if (!choice) return;
           var shown = findInHand(g, actor, function (c) { return c.card_id === choice.uid; });
           if (!shown) return;
           var match = findInHand(g, t, function (c) { return c.suit === shown.suit; });
           if (!match) return;
-          api.promptChoice(t, [{ uid: match.card_id, label: 'discard' }, { uid: null, label: 'take_fire' }],
-            'trick.purify_fire_def', function (ans) {
+          api.promptChoice(t, [
+            { uid: match.card_id, action: 'action.discard', params: { card: match.name_key || def(match).key } },
+            { uid: null, action: 'action.take_fire', params: {} }
+          ], { key: 'prompt.purify_fire_def', params: {} }, function (ans) {
               if (ans && ans.uid) removeHand(g, api, t, match);
               else dealTrickDamage(g, api, t, 1, actor, card, 'fire');
             });

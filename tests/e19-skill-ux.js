@@ -1,7 +1,7 @@
 /*
  * E19-FIX-SKILL-UX · 技能交互层专项实测
  * 只写测试证据，不修改 src/，不 git commit。
- * 前置：静态服务 http://127.0.0.1:4173/
+ * 内置静态服务自动启停，跑完即关
  * 运行：node tests/e19-skill-ux.js
  */
 'use strict';
@@ -11,7 +11,7 @@ const path = require('path');
 const { chromium } = require('C:/Users/Administrator/.workbuddy/binaries/node/versions/24.14.0/node_modules/playwright-core');
 
 const OUT = path.join(__dirname, 'results', 'font-audit-after');
-const BASE = process.env.QBS_URL || 'http://127.0.0.1:4173/';
+let BASE = process.env.QBS_URL || 'http://127.0.0.1:4173/';
 const EDGE = process.env.QBS_EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const report = { task: 'E19-FIX-SKILL-UX', capturedAt: new Date().toISOString(), assertions: [], screenshots: [], errors: [] };
 let browser;
@@ -39,6 +39,8 @@ async function openGame(page, opts) {
 }
 
 async function main() {
+  const srv = await require('./lib/qbs-server').start({ port: 4173 });
+  BASE = srv.base;
   browser = await chromium.launch({ executablePath: EDGE, headless: true });
   const page = await makePage({ width: 844, height: 390 });
 
@@ -307,6 +309,7 @@ async function main() {
 
   await browser.close();
   browser = null;
+  srv.stop();
   const lines = [];
   lines.push('');
   lines.push('## E19-FIX-SKILL-UX 技能交互层专项实测');

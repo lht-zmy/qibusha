@@ -1,7 +1,7 @@
 /*
  * 七步杀 v1.0.5 · 五轮真实浏览器试玩
  * 运行：node tests/rebuild-playtest.js
- * 依赖：playwright-core + 本机 Microsoft Edge；服务默认 http://127.0.0.1:4173/
+ * 依赖：playwright-core + 本机 Microsoft Edge；内置静态服务自动启停，跑完即关
  */
 'use strict';
 
@@ -11,7 +11,7 @@ const { chromium } = require('C:/Users/Administrator/.workbuddy/binaries/node/ve
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(__dirname, 'results');
-const BASE = process.env.QBS_URL || 'http://127.0.0.1:4173/';
+let BASE = process.env.QBS_URL || 'http://127.0.0.1:4173/';
 const EDGE = process.env.QBS_EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const report = { version: '1.0.5', base: BASE, rounds: [], failures: [], resourceErrors: [], pageErrors: [] };
 fs.mkdirSync(OUT, { recursive: true });
@@ -384,6 +384,9 @@ async function r5() {
 }
 
 (async () => {
+  const srv = await require('./lib/qbs-server').start({ port: 4173 });
+  BASE = srv.base;
+  report.base = BASE;
   const started = Date.now();
   browser = await chromium.launch({ executablePath: EDGE, headless: true });
   const only = (process.env.QBS_ROUNDS || '').split(',').filter(Boolean).map(x => x.trim().toUpperCase());
@@ -401,6 +404,7 @@ async function r5() {
     }
   }
   await browser.close();
+  srv.stop();
   report.elapsedMs = Date.now() - started;
   report.summary = {
     pass: report.rounds.reduce((n, r) => n + r.pass, 0),

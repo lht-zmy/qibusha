@@ -53,7 +53,6 @@ const FREE_SEASONS = ['S1', 'S2', 'S3', 'S5', 'S6', 'S7'];
 const ACH_COINS = { bronze: 100, silver: 200, gold: 400, legend: 800 };
 const PRICE_BY_TIER = { normal: 1800, elite: 3200, legend: 6800 };
 const PRICE_TIER_BY_VALUE = { 1800: 'normal', 3200: 'elite', 6800: 'legend' };
-const RATING_PRICE = { 'S+': 6800, S: 3200, A: 1800, B: 1800 };
 const VALID_CONDITIONS = new Set([
   'TOTAL_GAMES', 'TOTAL_WINS', 'WINS_BY_IDENTITY', 'WIN_STREAK',
   'DAMAGE_IN_TURN', 'CARDS_PLAYED_IN_GAME', 'GAMES_WITHOUT_DAMAGE',
@@ -76,10 +75,12 @@ const FACE_NAMES = [
 ];
 const FORBIDDEN_KEYS = [
   'recharge', 'topup', 'top_up', 'iap', 'in_app', 'payment', 'paid',
-  'signin', 'sign_in', 'checkin', 'check_in', 'advert', 'ad_reward',
+  'signin', 'sign_in', 'check_in', 'advert', 'ad_reward',
   'share_reward', 'tutorial', 'daily_task', 'weekly_task', 'mission',
   'season_settlement', 'season_reward', 'gift_pack', 'bundle', 'coins_from_',
 ];
+const ALLOWED_CHECKIN_KEYS = new Set(['checkin', 'checkin_eligible']);
+const VALID_CHANNELS = new Set(['starter', 'shop', 'checkin', 'achievement', 'mastery', 'event']);
 
 // 1) 四份 JSON 可解析
 let economy, achievements, cosmetics, heroPricing;
@@ -148,7 +149,33 @@ eq(economy.studio.templates.map(t => t.id), ['tpl_gem', 'tpl_season', 'tpl_bronz
 ok(economy.studio.mode === 'online_ai' && economy.studio.cost_currency === 'points',
   '卡背立绘走积分在线 AI 生图');
 
-// 3) 任何充值/任务/教学/签到/广告/分享/赛季结算产币字段均禁止
+// 2b) 首发外观礼一次开包两步 + 签到无货币配置
+eq(economy.starter_pack, {
+  one_pack_two_steps: true, cardface_count: 1, cardback_count: 1,
+  pending_days: 7, remind_before_days: 3, eligible_tiers: ['common', 'fine'],
+}, 'starter_pack 一次开包两步');
+ok(economy.checkin && economy.checkin.cycle_days === 7, '签到七日循环');
+eq(economy.checkin.daily.map(d => d.day), [1, 2, 3, 4, 5, 6, 7], '签到 D1..D7');
+eq(economy.checkin.daily[2].reward_type, 'cosmetic', 'D3 外观奖励');
+eq(economy.checkin.daily[2].cosmetic_type, 'cardback', 'D3 素面卡背');
+eq(economy.checkin.daily[4].reward_type, 'cosmetic', 'D5 外观奖励');
+eq(economy.checkin.daily[4].cosmetic_type, 'cardface', 'D5 素面卡面');
+eq(economy.checkin.monthly.map(m => m.days), [10, 20, 28], '月度累计 10/20/28 天');
+eq(economy.checkin.monthly[1].reward_type, 'cosmetic_choice', '月度 20 天精制自选');
+eq(economy.checkin.monthly[2].avatar_frame_id, 'AF_DILIGENT', '28 天头像框勤勉');
+eq(economy.checkin.makeup_max_per_week, 2, '每周补签上限 2 次');
+eq(economy.checkin.makeup_free, true, '补签不消耗货币');
+function scanNoCurrency(obj, label) {
+  if (Array.isArray(obj)) { obj.forEach((v, i) => scanNoCurrency(v, label + '[' + i + ']')); return; }
+  if (!obj || typeof obj !== 'object') return;
+  for (const k of Object.keys(obj)) {
+    ok(k !== 'coins' && k !== 'points', '签到奖励表无 coins/points 字段: ' + label + '.' + k);
+    scanNoCurrency(obj[k], label + '.' + k);
+  }
+}
+scanNoCurrency(economy.checkin, 'economy.checkin');
+
+// 3) 任何充值/任务/教学/广告/分享/赛季结算产币字段均禁止（签到为非货币外观渠道，例外放行）
 function scanForbidden(obj, label) {
   if (Array.isArray(obj)) { obj.forEach((v, i) => scanForbidden(v, label + '[' + i + ']')); return; }
   if (!obj || typeof obj !== 'object') return;
@@ -157,7 +184,7 @@ function scanForbidden(obj, label) {
     const path = label + '.' + k;
     if (kl === 'recharge') {
       ok(obj[k] === false, 'recharge 必须为 false: ' + path);
-    } else {
+    } else if (!ALLOWED_CHECKIN_KEYS.has(kl)) {
       ok(!FORBIDDEN_KEYS.some(bad => kl.includes(bad)), '无禁止的产币/付费字段: ' + path);
     }
     scanForbidden(obj[k], path);
@@ -221,17 +248,25 @@ for (const cat of CATEGORIES) {
 }
 const cardfaces = allCosmetics.filter(c => c.type === 'cardface');
 const cardbacks = allCosmetics.filter(c => c.type === 'cardback');
-eq(allCosmetics.length, 49, 'cosmetics 总条目数（33 卡面 + 16 卡背）');
+eq(allCosmetics.length, 52, 'cosmetics 总条目数（33 卡面 + 19 卡背）');
 eq(cardfaces.length, 33, 'cardface 总数');
-eq(cardbacks.length, 16, 'cardback 总数');
+eq(cardbacks.length, 19, 'cardback 总数');
 const tierCount = t => cardfaces.filter(c => c.tier === t).length;
 eq([tierCount('common'), tierCount('fine'), tierCount('rare'), tierCount('epic'), tierCount('legend')],
   [8, 6, 10, 6, 3], 'cardface 分级 8/6/10/6/3');
 const backTierCount = t => cardbacks.filter(c => c.tier === t).length;
-eq([backTierCount('common'), backTierCount('fine'), backTierCount('rare')],
-  [6, 6, 4], 'cardback 分级 6/6/4');
+eq(['common', 'fine', 'rare', 'epic', 'legend'].map(backTierCount),
+  [8, 6, 4, 0, 1], 'cardback 分级 8/6/4/0/1');
+eq(cardfaces.filter(c => c.starter_eligible).length, 14, '首发礼卡面池 14 套');
+eq(cardbacks.filter(c => c.starter_eligible).length, 14, '首发礼卡背池 14 套');
+eq(cardbacks.filter(c => c.source === 'shop' && ['common', 'fine'].includes(c.tier)).length,
+  14, '首发礼卡背 common+fine = 14');
 eq(cardfaces.filter(c => c.source === 'shop' && ['common', 'fine'].includes(c.tier)).length,
-  14, '首局自选包池 common+fine = 14');
+  14, '首局自选卡面 common+fine = 14');
+for (const id of ['CB_PLAIN_GREEN', 'CB_PLAIN_INK', 'CB_LEGEND_SEVEN']) {
+  ok(cosmeticById.has(id), '新增卡背 ID 已落地: ' + id);
+}
+eq(cosmetics.avatar_frames.map(f => f.avatar_frame_id), ['AF_DILIGENT'], '头像框勤勉');
 eq(cardfaces.map(c => c.name).filter(n => FACE_NAMES.includes(n)).length,
   19, '19 条固定成就卡面名称严格对齐 V2 §5.1');
 for (const n of FACE_NAMES) {
@@ -265,6 +300,20 @@ for (const c of allCosmetics) {
   ok(c.palette && ['primary', 'secondary', 'frame', 'accent'].every(k => c.palette[k]),
     'palette 完整: ' + id);
   ok(typeof c.frame_style === 'string' && c.frame_style.length > 0, 'frame_style 存在: ' + id);
+  // §8 渠道唯一性字段
+  ok(VALID_CHANNELS.has(c.primary_channel), '合法 primary_channel: ' + id);
+  ok(c.secondary_channel === null || VALID_CHANNELS.has(c.secondary_channel), '合法 secondary_channel: ' + id);
+  ok(typeof c.starter_eligible === 'boolean', 'starter_eligible 为布尔: ' + id);
+  ok(typeof c.checkin_eligible === 'boolean', 'checkin_eligible 为布尔: ' + id);
+  ok('achievement_id' in c, 'achievement_id 字段存在: ' + id);
+  ok('secondary_price_coins' in c, 'secondary_price_coins 字段存在: ' + id);
+  if (c.primary_channel === 'achievement' || c.primary_channel === 'mastery') {
+    ok(c.starter_eligible === false && c.checkin_eligible === false && c.secondary_channel === null,
+      '成就/熟练度专属不得进首发礼/签到/补充渠道: ' + id);
+  }
+  if (c.checkin_eligible) {
+    ok(!['rare', 'epic', 'legend'].includes(c.tier), '签到池禁止高稀有: ' + id);
+  }
   if (c.type === 'cardface') {
     const am = c.art_manifest;
     ok(!!am, 'art_manifest 存在: ' + id);
@@ -321,28 +370,45 @@ for (const h of heroMeta.heroes) {
   if (!e) continue;
   eq(e.price, h.price, 'hero-meta 价格一致: ' + h.hero_id);
   eq(e.price_tier, PRICE_TIER_BY_VALUE[h.price], 'hero-meta 价格档位一致: ' + h.hero_id);
-  eq(e.is_free_slot, false, 'hero-meta is_free_slot=false: ' + h.hero_id);
   eq(e.season, h.season, 'hero-meta season 一致: ' + h.hero_id);
 }
 const sgSpec = readJson('src/js/data/sg40-spec.json');
-const sgData = readJson('src/js/data/sg40-data.json');
 const heroesJsText = fs.readFileSync(path.join(DATA, 'heroes.js'), 'utf8');
 const heroesAll = JSON.parse(heroesJsText.slice(heroesJsText.indexOf('['), heroesJsText.lastIndexOf(']') + 1));
 const sgIds = Array.from(new Set(sgSpec.skills.map(s => s.hero_id))).sort();
 eq(sgIds.length, 40, 'sg40-spec 40 位英雄');
 const sgFromJs = heroesAll.filter(h => h.id.startsWith('sg_')).map(h => h.id).sort();
 eq(sgIds, sgFromJs, 'sg40-spec 与 heroes.js 英雄 id 一致');
-const sgRatingByName = new Map(sgData.heroes.map(h => [h.name, h.rating]));
 const sgInPricing = heroes.filter(h => h.season === 'SG40').map(h => h.hero_id).sort();
 eq(sgInPricing, sgIds, 'SG40 40 位英雄全覆盖');
+eq(heroes.filter(h => h.is_free_slot === true).length, 6, '选贤免费席恰好 6 位');
+eq(heroes.filter(h => h.primary_channel === 'shop').length, 36, '商城可购买英雄恰好 36 名');
+eq(heroes.filter(h => h.owned_at_start === true).length, 40, '开局拥有 SG40 40 位');
 for (const h of heroes) {
-  eq(h.price, PRICE_BY_TIER[h.price_tier], '英雄价格与档位一致: ' + h.hero_id);
-  eq(h.is_free_slot, false, '英雄 is_free_slot=false: ' + h.hero_id);
+  ok(VALID_CHANNELS.has(h.primary_channel), '英雄合法 primary_channel: ' + h.hero_id);
+  ok(h.secondary_channel === null || VALID_CHANNELS.has(h.secondary_channel),
+    '英雄合法 secondary_channel: ' + h.hero_id);
+  if (h.season === 'SG40') {
+    eq(h.price, 0, 'SG40 开局 0 价: ' + h.hero_id);
+    eq(h.price_tier, 'starter', 'SG40 price_tier=starter: ' + h.hero_id);
+    eq(h.owned_at_start, true, 'SG40 开局直接拥有: ' + h.hero_id);
+    eq(h.primary_channel, 'starter', 'SG40 主渠道 starter: ' + h.hero_id);
+    eq(h.is_free_slot, false, 'SG40 不参与选贤: ' + h.hero_id);
+  } else {
+    eq(h.price, PRICE_BY_TIER[h.price_tier], '英雄价格与档位一致: ' + h.hero_id);
+    if (h.is_free_slot) {
+      eq(h.primary_channel, 'starter', '选贤英雄主渠道 starter: ' + h.hero_id);
+      eq(h.secondary_channel, 'shop', '选贤英雄补充渠道 shop: ' + h.hero_id);
+      eq(h.secondary_price_coins, h.price, '选贤英雄补充价格与原价一致: ' + h.hero_id);
+    } else {
+      eq(h.primary_channel, 'shop', '可购英雄主渠道 shop: ' + h.hero_id);
+      eq(h.secondary_channel, null, '可购英雄无补充渠道: ' + h.hero_id);
+    }
+  }
 }
-for (const h of heroesAll.filter(x => x.id.startsWith('sg_'))) {
-  const e = heroMap.get(h.id);
-  const rating = sgRatingByName.get(h.name) || h.rating;
-  ok(!!e && e.price === RATING_PRICE[rating], 'SG40 按强度给价: ' + h.id + ' (' + rating + ')');
+for (const h of heroMeta.heroes) {
+  const e = heroMap.get(h.hero_id);
+  if (e && e.is_free_slot) ok(e.price > 0, '选贤英雄保留原价用于展示: ' + h.hero_id);
 }
 
 console.log('SUMMARY: PASS=' + PASS + ' FAIL=' + FAIL);

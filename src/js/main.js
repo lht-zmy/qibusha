@@ -200,6 +200,10 @@
       var off = g.on(ev, function (payload) {
         sfx(map[ev], payload);
         fx(ev, payload);
+        if (QBS.ActionFX) {
+          try { QBS.ActionFX.capture(ev, payload, null); }
+          catch (e) { console.warn('[ActionFX] capture', ev, e && e.message); }
+        }
         if (KEY_FX_FALLBACK[ev]) {
           var fh = FX();
           var rem = fh && typeof fh.remainingMs === 'function' ? fh.remainingMs() : 0;
@@ -220,6 +224,10 @@
     });
     unbindEvents.push(g.on('ruleLog', function (p) {
       if (!p || !p.data) return;
+      if (QBS.ActionFX) {
+        try { QBS.ActionFX.captureLog(p.event, p, null); }
+        catch (e) { console.warn('[ActionFX] captureLog', p.event, e && e.message); }
+      }
       if (p.event === 'USE_CARD' && p.data.dst != null) {
         var node = el('qbs-broadcast');
         if (node && node.classList.contains('show')) node.textContent += ' → ' + playerName(p.data.dst);
@@ -354,9 +362,11 @@
   function start(opts) {
     opts = opts || {};
     stopLoop();
+    routerRecord('battle', null, { closableByBack: false });
     steps = 0;
     settledMatch = false;
     selfSlot = opts.selfSlot == null ? selfSlot : Number(opts.selfSlot);
+    if (QBS.ActionFX) { QBS.ActionFX.reset(); QBS.ActionFX.setSelf(selfSlot); }
     if (opts.level) level = Math.max(1, Math.min(3, Number(opts.level)));
     currentMatch = {
       opponent: opts.opponent || 'ai', difficulty: opts.level || level,
@@ -405,9 +415,16 @@
       mounted = true;
     }
   }
+  function routerRecord(id, renderFn, opts) {
+    var R = QBS.UIRouter;
+    if (!R) return;
+    var o = Object.assign({ type: 'page', render: renderFn, closableByBack: id !== 'menu' }, opts || {});
+    R.record(id, o);
+  }
   function showMenu() {
     stopLoop();
     ensureMounted();
+    routerRecord('menu', showMenu, { closableByBack: false });
     QBS.UIState = QBS.UIState || {};
     refreshMenuStats();
     QBS.Render.renderMenu();
@@ -416,6 +433,7 @@
   function showEconomy(name, params) {
     stopLoop();
     ensureMounted();
+    routerRecord('economy-' + name, function () { showEconomy(name, params); });
     refreshMenuStats();
     if (QBS.ShopUI && QBS.ShopUI.renderScreen) {
       QBS.ShopUI.renderScreen(name, params || {});
@@ -425,30 +443,44 @@
   function showCodex() {
     stopLoop();
     ensureMounted();
+    routerRecord('codex', showCodex);
     QBS.Render.renderCodex();
+    sfx('button');
+  }
+  function showSchool(section, params) {
+    stopLoop();
+    ensureMounted();
+    var sec = section || 'home';
+    routerRecord('school-' + sec, function () { showSchool(sec, params); });
+    if (QBS.School && QBS.School.render) QBS.School.render(el('app'), sec, params);
+    else showCodex();
     sfx('button');
   }
   function showStages() {
     stopLoop();
     ensureMounted();
+    routerRecord('stages', showStages);
     QBS.Render.renderGuideStages();
     sfx('button');
   }
   function showSkillBrief(heroId) {
     stopLoop();
     ensureMounted();
+    routerRecord('skill-brief', function () { showSkillBrief(heroId); });
     QBS.Render.renderSkillBrief(heroId);
     sfx('button');
   }
   function showModes() {
     stopLoop();
     ensureMounted();
+    routerRecord('modes', showModes);
     QBS.Render.renderModes();
     sfx('button');
   }
   function showSelection(mode, duelBalance) {
     stopLoop();
     ensureMounted();
+    routerRecord('selection', function () { showSelection(mode, duelBalance); });
     var ui = QBS.Render.ui;
     ui.mode = mode || 'identity5';
     ui.duelBalance = !!duelBalance;
@@ -505,7 +537,7 @@
   function screenAction(act, node, ev) {
     var ui = QBS.Render.ui;
     if (act === 'menu-start') { showModes(); return true; }
-    if (act === 'modes-back') { showMenu(); return true; }
+    if (act === 'modes-back') { QBS.UIRouter.handleBack(); return true; }
     if (act === 'mode-balance-stop') {
       setTimeout(function () {
         var chk = document.querySelector('[data-field="duel-balance"]');
@@ -515,7 +547,7 @@
       return true;
     }
     if (act === 'mode-pick') { showSelection(node.getAttribute('data-mode'), ui.duelBalance); return true; }
-    if (act === 'select-back') { showModes(); return true; }
+    if (act === 'select-back') { QBS.UIRouter.handleBack(); return true; }
     if (act === 'select-reroll') { showSelection(ui.mode, ui.duelBalance); return true; }
     if (act === 'select-hero') {
       start({ mode: ui.mode, duelBalance: ui.duelBalance,
@@ -525,7 +557,7 @@
     }
     if (act === 'menu-entry') {
       var id = node.getAttribute('data-entry-id');
-      if (id === 'hero_codex') showCodex();
+      if (id === 'hero_codex') showSchool();
       else if (id === 'hero_shop') showEconomy('shop');
       else if (id === 'card_cosmetics') showEconomy('cosmetics', { tab: 'cardface' });
       else toastModal('敬请期待');
@@ -539,13 +571,32 @@
       var items = ((QBS.MAIN_MENU && QBS.MAIN_MENU.bottom_banner && QBS.MAIN_MENU.bottom_banner.items) || []);
       var cur = items[ui.bannerIndex % Math.max(1, items.length)];
       if (cur && cur.action === 'open_tutorial') showStages();
-      else if (cur && cur.action === 'open_hero_codex') showCodex();
+      else if (cur && cur.action === 'open_hero_codex') showSchool();
       else if (cur && cur.action === 'open_achievements') showEconomy('cosmetics', { tab: 'achievement' });
       else if (cur && cur.action === 'open_hero_shop') showEconomy('shop');
       else if (cur && cur.action === 'open_settings') openSettings();
       return true;
     }
-    if (act === 'codex-back') { showMenu(); return true; }
+    if (act === 'school-back') { QBS.UIRouter.handleBack(); return true; }
+    if (act === 'school-tab') { showSchool(node.getAttribute('data-tab')); return true; }
+    if (act === 'school-chapter') { showSchool('play', { index: Number(node.getAttribute('data-index')) }); return true; }
+    if (act === 'school-card-tab') { showSchool('cards', { tab: node.getAttribute('data-tab') }); return true; }
+    if (act === 'codex-sandbox') {
+      showSchool('sandbox', { heroId: node.getAttribute('data-hero-id'),
+                              skillIndex: Number(node.getAttribute('data-skill-index')) });
+      return true;
+    }
+    if (act === 'school-sandbox-start') {
+      var sb = QBS.School && QBS.School.sandbox;
+      if (QBS.School && QBS.School.launchLesson) {
+        QBS.School.launchLesson({ heroId: sb.heroId, skillIndex: sb.skillIndex,
+                                  startMatch: start, onExit: showMenu });
+      }
+      return true;
+    }
+    if (act === 'codex-compare') { ui.codexCompareId = node.value || ''; QBS.Render.renderCodex(); return true; }
+    if (act === 'codex-rating-info') { ui.codexRatingInfo = !ui.codexRatingInfo; QBS.Render.renderCodex(); return true; }
+    if (act === 'codex-back') { QBS.UIRouter.handleBack(); return true; }
     if (act === 'codex-prev') { ui.codexIndex--; QBS.Render.renderCodex(); sfx('button'); return true; }
     if (act === 'codex-next') { ui.codexIndex++; QBS.Render.renderCodex(); sfx('button'); return true; }
     if (act === 'codex-season') { ui.codexSeason = node.value; ui.codexIndex = 0; QBS.Render.renderCodex(); return true; }
@@ -747,11 +798,6 @@
         selfSlot: function () { return selfSlot; }
       });
     }
-    document.addEventListener('keydown', function (e) {
-      if ((e.key === 'Escape' || e.keyCode === 27) && QBS.SkillUX && QBS.SkillUX.cancelFlow) {
-        QBS.SkillUX.cancelFlow('escape');
-      }
-    });
     document.addEventListener('click', function (e) {
       var modal = el('skill-modal');
       if (!modal || !modal.classList.contains('show')) return;
@@ -760,11 +806,23 @@
         if (QBS.Render && QBS.Render.closeSkillModal) QBS.Render.closeSkillModal();
       }
     });
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' || e.keyCode === 27) {
-        if (QBS.Render && QBS.Render.closeSkillModal) QBS.Render.closeSkillModal();
-      }
-    });
+    if (QBS.UIRouter && QBS.UIRouter.bindSystemBack) {
+      QBS.UIRouter.bindSystemBack({
+        onEscape: function () {
+          var handled = false;
+          var modal = el('skill-modal');
+          if (modal && modal.classList.contains('show') && QBS.Render && QBS.Render.closeSkillModal) {
+            QBS.Render.closeSkillModal(); handled = true;
+          }
+          if (QBS.SkillUX && QBS.SkillUX.hasFlow && QBS.SkillUX.hasFlow()) {
+            QBS.SkillUX.cancelFlow('escape'); handled = true;
+          }
+          return handled;
+        },
+        onToast: function (text) { broadcast(text, 1800); },
+        onConfirmQuit: function () { toastModal('确认退出游戏'); }
+      });
+    }
     root.addEventListener('touchstart', armAudio, { passive: true, once: true });
     root.addEventListener('pointerdown', armAudio, { passive: true, once: true });
     root.addEventListener('resize', function () {
@@ -787,7 +845,10 @@
     setInterval(updateRing, 200);
     var q = '';
     try { q = new URLSearchParams((typeof location !== 'undefined' && location.search) || '').get('screen') || ''; } catch (e) {}
-    if (q === 'codex') { QBS.Render.ui.codexSeason = 'ALL'; showCodex(); }
+    if (q === 'school') showSchool();
+    else if (q === 'school-play') showSchool('play', { index: 0 });
+    else if (q === 'school-cards') showSchool('cards', { tab: 'basic' });
+    else if (q === 'codex') { QBS.Render.ui.codexSeason = 'ALL'; showCodex(); }
     else if (q === 'sg') { QBS.Render.ui.codexSeason = 'SG'; showCodex(); }
     else if (q === 'modes') showModes();
     else if (q === 'select') showSelection('duel', false);
@@ -825,6 +886,7 @@
   Main.showModes = showModes;
   Main.showSelection = showSelection;
   Main.showCodex = showCodex;
+  Main.showSchool = showSchool;
   Main.showStages = showStages;
   Main.showSkillBrief = showSkillBrief;
   Main.showEconomy = showEconomy;

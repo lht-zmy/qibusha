@@ -85,24 +85,54 @@
       aiCounted: 0, surrenders: 0, firstWinGiven: false
     };
   }
+  function startOwnedHeroes() {
+    var list = allHeroes();
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].owned_at_start === true) out.push(list[i].hero_id || list[i].heroId);
+    }
+    return out;
+  }
+  function defaultCheckin() {
+    return {
+      lastDate: null, cycleDay: 0, weekKey: null, makeupUsed: 0,
+      totalDays: 0, monthKey: null, monthDays: 0,
+      monthlyClaimed: [], avatarFrames: [], pendingChoice: null
+    };
+  }
+  function defaultStarterStep() {
+    return { status: 'none', cosmeticId: null, issuedAt: null, expiresAt: null };
+  }
+  function defaultStarterPack() {
+    return {
+      triggered: false,
+      cardface: defaultStarterStep(),
+      cardback: defaultStarterStep(),
+      heroId: 'default'
+    };
+  }
   function defaultState() {
+    var owned = startOwnedHeroes();
     return {
       version: STATE_VERSION,
       coins: 0, points: 0,
-      ownedHeroes: [], freeSlots: [], trialUsed: {},
+      ownedHeroes: owned, freeSlots: [], trialUsed: {},
       mastery: {}, unlockedCosmetics: [], achievementsUnlocked: [], achievementsClaimed: [],
       equipped: { default: { cardface: null, cardback: null } },
       pendingPack: null,
       packState: { firstClaimed: false, secondClaimed: false },
+      starterPack: defaultStarterPack(),
+      checkin: defaultCheckin(),
       daily: defaultDaily(dateKey(now())),
       stats: {
         total_games: 0, total_wins: 0, wins_by_identity: {},
         current_win_streak: 0, max_win_streak: 0,
         lose_streak: 0, max_damage_in_turn: 0, max_cards_played_in_game: 0,
-        games_without_damage: 0, heroes_owned: 0,
+        games_without_damage: 0, heroes_owned: owned.length,
         season_full_win: {}, card_used_count: {}, actions_per_game: []
       },
-      telemetry: []
+      telemetry: [],
+      ledgerLog: []
     };
   }
 
@@ -134,6 +164,41 @@
       firstClaimed: !!(isObj(raw.packState) && raw.packState.firstClaimed),
       secondClaimed: !!(isObj(raw.packState) && raw.packState.secondClaimed)
     };
+    /* SG40 40 名开局直接拥有；旧存档补并入，不做任何「免费」标签。 */
+    var starters = startOwnedHeroes();
+    for (var si = 0; si < starters.length; si++) pushUnique(d.ownedHeroes, starters[si]);
+    d.stats.heroes_owned = d.ownedHeroes.length;
+    d.starterPack = defaultStarterPack();
+    if (isObj(raw.starterPack)) {
+      d.starterPack.triggered = !!raw.starterPack.triggered;
+      d.starterPack.heroId = raw.starterPack.heroId || 'default';
+      var steps = ['cardface', 'cardback'];
+      for (var sti = 0; sti < steps.length; sti++) {
+        var sp = steps[sti];
+        if (isObj(raw.starterPack[sp])) {
+          d.starterPack[sp] = {
+            status: raw.starterPack[sp].status || 'none',
+            cosmeticId: raw.starterPack[sp].cosmeticId || null,
+            issuedAt: num(raw.starterPack[sp].issuedAt, null),
+            expiresAt: num(raw.starterPack[sp].expiresAt, null)
+          };
+        }
+      }
+    }
+    d.checkin = defaultCheckin();
+    if (isObj(raw.checkin)) {
+      var rc = raw.checkin;
+      d.checkin.lastDate = typeof rc.lastDate === 'string' ? rc.lastDate : null;
+      d.checkin.cycleDay = num(rc.cycleDay, 0);
+      d.checkin.weekKey = typeof rc.weekKey === 'string' ? rc.weekKey : null;
+      d.checkin.makeupUsed = num(rc.makeupUsed, 0);
+      d.checkin.totalDays = num(rc.totalDays, 0);
+      d.checkin.monthKey = typeof rc.monthKey === 'string' ? rc.monthKey : null;
+      d.checkin.monthDays = num(rc.monthDays, 0);
+      d.checkin.monthlyClaimed = arr(rc.monthlyClaimed);
+      d.checkin.avatarFrames = arr(rc.avatarFrames);
+      d.checkin.pendingChoice = isObj(rc.pendingChoice) ? clone(rc.pendingChoice) : null;
+    }
     if (isObj(raw.daily)) {
       d.daily.date = typeof raw.daily.date === 'string' ? raw.daily.date : d.daily.date;
       d.daily.wins = num(raw.daily.wins, 0);
@@ -160,6 +225,7 @@
       d.stats.actions_per_game = arr(st.actions_per_game);
     }
     d.telemetry = arr(raw.telemetry).slice(-TELEMETRY_LIMIT);
+    d.ledgerLog = arr(raw.ledgerLog).slice(-TELEMETRY_LIMIT);
     return d;
   }
 
@@ -203,6 +269,79 @@
     if (!Array.isArray(s.telemetry)) s.telemetry = [];
     s.telemetry.push({ at: now(), event: event, payload: payload == null ? {} : payload });
     while (s.telemetry.length > TELEMETRY_LIMIT) s.telemetry.shift();
+  }
+  /* 单键事务流水：每次发放/购买都记录渠道、藏品、时间与前后余额。 */
+  function recordLedger(s, event, channel, detail) {
+    detail = detail || {};
+    if (!Array.isArray(s.ledgerLog)) s.ledgerLog = [];
+    s.ledgerLog.push({
+      at: now(),
+      event: event,
+      channel: channel || null,
+      cosmeticId: detail.cosmeticId || null,
+      heroId: detail.heroId || null,
+      detail: detail.note || null,
+      coinsBefore: num(detail.coinsBefore, num(s.coins, 0)),
+      coinsAfter: num(detail.coinsAfter, num(s.coins, 0)),
+      pointsBefore: num(detail.pointsBefore, num(s.points, 0)),
+      pointsAfter: num(detail.pointsAfter, num(s.points, 0))
+    });
+    while (s.ledgerLog.length > TELEMETRY_LIMIT) s.ledgerLog.shift();
+  }
+  function monthKeyOf(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+  }
+  function weekKeyOf(ms) {
+    var d = new Date(ms);
+    var monday = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var dow = monday.getDay();
+    monday.setDate(monday.getDate() - ((dow + 6) % 7));
+    return monday.getFullYear() + '-' + pad2(monday.getMonth() + 1) + '-' + pad2(monday.getDate());
+  }
+  function starterPool(type) {
+    var list = allCosmetics();
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (c.type !== type || !c.starter_eligible) continue;
+      if (c.unlock_rule && c.unlock_rule.type !== 'shop') continue;
+      pushUnique(out, c.cosmetic_id);
+    }
+    return out;
+  }
+  function checkinPool(tier, type) {
+    var list = allCosmetics();
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (!c.checkin_eligible) continue;
+      if (tier && c.tier !== tier) continue;
+      if (type && c.type !== type) continue;
+      pushUnique(out, c.cosmetic_id);
+    }
+    return out;
+  }
+  function normalizeCheckinBuckets(s) {
+    var ts = now();
+    var wk = weekKeyOf(ts);
+    var mk = monthKeyOf(ts);
+    if (s.checkin.weekKey !== wk) {
+      s.checkin.weekKey = wk;
+      s.checkin.makeupUsed = 0;
+    }
+    if (s.checkin.monthKey !== mk) {
+      s.checkin.monthKey = mk;
+      s.checkin.monthDays = 0;
+      s.checkin.monthlyClaimed = [];
+    }
+    return s.checkin;
+  }
+  function firstUnowned(s, ids) {
+    for (var i = 0; i < ids.length; i++) {
+      if (s.unlockedCosmetics.indexOf(ids[i]) < 0) return ids[i];
+    }
+    return null;
   }
 
   /* ------------------------------- catalog ------------------------------- */
@@ -283,6 +422,7 @@
   }
   function startupValidate() {
     var list = allCosmetics();
+    var starterFaces = 0, starterBacks = 0;
     for (var i = 0; i < list.length; i++) {
       var c = list[i];
       if (!c) continue;
@@ -291,6 +431,56 @@
       if (FORBIDDEN_PAID_TIERS[c.tier] && paid) {
         throw new Error('[Ledger] 禁止金币购买动效/高等级卡面或卡背: ' +
           (c.cosmetic_id || '(unknown)') + ' tier=' + c.tier + ' source=' + c.source);
+      }
+      if (FORBIDDEN_PAID_TIERS[c.tier] && c.price_coins !== undefined && c.price_coins !== null) {
+        throw new Error('[Ledger] 高稀有外观 price_coins 必须为空: ' + c.cosmetic_id);
+      }
+      if (c.primary_channel === 'achievement' || c.primary_channel === 'mastery') {
+        if (c.starter_eligible || c.checkin_eligible || c.secondary_channel !== null) {
+          throw new Error('[Ledger] 成就/熟练度专属不得进首发礼/签到/补充渠道: ' + c.cosmetic_id);
+        }
+      }
+      if (c.starter_eligible) {
+        if (c.type === 'cardface') starterFaces++;
+        else if (c.type === 'cardback') starterBacks++;
+      }
+      if (c.checkin_eligible && FORBIDDEN_PAID_TIERS[c.tier]) {
+        throw new Error('[Ledger] 签到池禁止高稀有外观: ' + c.cosmetic_id);
+      }
+    }
+    if (list.length && (starterFaces !== 14 || starterBacks !== 14)) {
+      throw new Error('[Ledger] starter_eligible 卡面/卡背必须恰好 14/14: ' +
+        starterFaces + '/' + starterBacks);
+    }
+    var heroes = allHeroes();
+    if (heroes.length) {
+      var freeSlots = 0, shopHeroes = 0, sg40 = 0;
+      for (var h = 0; h < heroes.length; h++) {
+        var e = heroes[h];
+        if (e.is_free_slot === true) freeSlots++;
+        if (e.primary_channel === 'shop') shopHeroes++;
+        if (e.season === 'SG40') {
+          sg40++;
+          if (num(e.price, -1) !== 0) {
+            throw new Error('[Ledger] SG40 英雄必须开局 0 价: ' + (e.hero_id || e.heroId));
+          }
+        }
+      }
+      if (heroes.length !== 82 || freeSlots !== 6 || shopHeroes !== 36 || sg40 !== 40) {
+        throw new Error('[Ledger] 英雄渠道约束不满足: total=' + heroes.length +
+          ' is_free_slot=' + freeSlots + ' shop=' + shopHeroes + ' sg40=' + sg40);
+      }
+    }
+    var checkin = cfg().checkin;
+    if (checkin) {
+      var groups = ['daily', 'monthly'];
+      for (var g = 0; g < groups.length; g++) {
+        var rows = checkin[groups[g]] || [];
+        for (var r = 0; r < rows.length; r++) {
+          if (rows[r] && ('coins' in rows[r] || 'points' in rows[r])) {
+            throw new Error('[Ledger] 签到奖励表禁止 coins/points 字段');
+          }
+        }
       }
     }
     return true;
@@ -401,6 +591,8 @@
         var c = list[i];
         if (c.type !== 'cardface') continue;
         if (tiers.indexOf(c.tier) < 0) continue;
+        if (c.starter_eligible === false) continue;
+        if (c.primary_channel === 'achievement' || c.primary_channel === 'mastery') continue;
         if (c.source === 'achievement' || (c.unlock_rule && c.unlock_rule.type === 'achievement')) continue;
         pushUnique(out, c.cosmetic_id);
       }
@@ -412,6 +604,7 @@
         if (d.type !== 'cardface') continue;
         if (d.tier === 'legend') continue;
         if (limit >= 0 && tierRank(d.tier) > limit) continue;
+        if (d.primary_channel === 'achievement' || d.primary_channel === 'mastery') continue;
         if (d.source === 'achievement' || (d.unlock_rule && d.unlock_rule.type === 'achievement')) continue;
         pushUnique(out, d.cosmetic_id);
       }
@@ -688,7 +881,12 @@
       if (nextM >= num(E.mastery && E.mastery.unlock_at, 10)) {
         var mIds = findMasteryCardbacks(report.heroId, season, nextM);
         for (var mi = 0; mi < mIds.length; mi++) {
-          if (pushUnique(s.unlockedCosmetics, mIds[mi])) pushUnique(newCosmetics, mIds[mi]);
+          if (pushUnique(s.unlockedCosmetics, mIds[mi])) {
+            pushUnique(newCosmetics, mIds[mi]);
+            recordLedger(s, 'mastery_unlock', 'mastery', {
+              cosmeticId: mIds[mi], heroId: report.heroId, note: '熟练度 ' + nextM
+            });
+          }
         }
       }
     }
@@ -711,6 +909,12 @@
       if (rewardCosmeticId) {
         if (pushUnique(s.unlockedCosmetics, rewardCosmeticId)) pushUnique(newCosmetics, rewardCosmeticId);
       }
+      recordLedger(s, 'achievement_reward', 'achievement', {
+        cosmeticId: rewardCosmeticId || null,
+        coinsBefore: num(s.coins, 0) - rewardCoins,
+        coinsAfter: num(s.coins, 0),
+        note: a.achievement_id
+      });
       awardedAchievements.push({
         achievement_id: a.achievement_id,
         name: a.name,
@@ -720,10 +924,26 @@
       });
     }
 
-    /* 11. first / second pack */
+    /* 11. 首发外观礼（一次开包两步：卡面 1 + 卡背 1）与 50 局第二次自选包 */
     var packTriggered = null;
-    if (P.first_match !== false && !s.packState.firstClaimed && prevTotalGames === 0) {
-      packTriggered = issuePack(s, 'first', now());
+    var SP = E.starter_pack || {};
+    if (SP.one_pack_two_steps !== false && P.first_match !== false &&
+      !s.starterPack.triggered && prevTotalGames === 0) {
+      var issuedAt = now();
+      var pendingDays = num(SP.pending_days, num(P.pending_days, 7));
+      s.starterPack.triggered = true;
+      s.starterPack.cardface = {
+        status: 'pending', cosmeticId: null, issuedAt: issuedAt,
+        expiresAt: issuedAt + pendingDays * DAY_MS
+      };
+      s.starterPack.cardback = {
+        status: 'pending', cosmeticId: null, issuedAt: issuedAt,
+        expiresAt: issuedAt + pendingDays * DAY_MS
+      };
+      s.packState.firstClaimed = true;
+      packTriggered = 'first';
+      logTelemetry(s, 'starter_pack_triggered', { kind: 'first', steps: ['cardface', 'cardback'] });
+      recordLedger(s, 'starter_pack_triggered', 'starter', { note: '首发外观礼：卡面1+卡背1一次开包两步' });
     } else if (!s.packState.secondClaimed &&
       num(s.stats.total_games, 0) >= num(P.second_at_games, 50)) {
       packTriggered = issuePack(s, 'second', now());
@@ -791,7 +1011,12 @@
       picks.push(id);
     }
     s.freeSlots = picks.slice();
-    for (var j = 0; j < picks.length; j++) pushUnique(s.ownedHeroes, picks[j]);
+    for (var j = 0; j < picks.length; j++) {
+      pushUnique(s.ownedHeroes, picks[j]);
+      recordLedger(s, 'select_free_slot', 'starter', {
+        heroId: picks[j], note: '选贤免费席'
+      });
+    }
     s.stats.heroes_owned = s.ownedHeroes.length;
     logTelemetry(s, 'select_free_slots', { heroIds: picks });
     if (!commit(s)) return { ok: false, error: '保存失败' };
@@ -805,16 +1030,23 @@
     if (s.ownedHeroes.indexOf(heroId) >= 0 || s.freeSlots.indexOf(heroId) >= 0) {
       return { ok: false, error: '已拥有' };
     }
-    if (h.is_free_slot || num(h.price, 0) <= 0) {
-      return { ok: false, error: '免费席英雄不可购买' };
+    if (h.is_free_slot === true || (h.primary_channel && h.primary_channel !== 'shop')) {
+      return { ok: false, error: '该英雄不可购买' };
     }
     var price = num(h.price, 0);
+    if (price <= 0) {
+      return { ok: false, error: '该英雄不可购买' };
+    }
     if (s.coins < price) {
       return { ok: false, error: '金币不足', shortage: price - s.coins, coins: s.coins };
     }
+    var coinsBefore = num(s.coins, 0);
     s.coins -= price;
     pushUnique(s.ownedHeroes, heroId);
     s.stats.heroes_owned = s.ownedHeroes.length;
+    recordLedger(s, 'buy_hero', 'shop', {
+      heroId: heroId, coinsBefore: coinsBefore, coinsAfter: s.coins, note: '金币解锁英雄'
+    });
     logTelemetry(s, 'buy_hero', { heroId: heroId, price: price, coins: s.coins });
     if (!commit(s)) return { ok: false, error: '保存失败' };
     return { ok: true, coins: s.coins, remaining: s.coins, price: price };
@@ -847,9 +1079,11 @@
       var lockedSeasons = (E.shop && E.shop.locked_seasons) || [];
       var isLocked = (h.locked === true) ||
         (h.locked !== false && lockedSeasons.length > 0 && lockedSeasons.indexOf(h.season) >= 0);
+      var shopEligible = (h.primary_channel === 'shop' || h.primary_channel === undefined) &&
+        h.is_free_slot !== true;
       if (isFreeSlot) status = 'free_slot';
       else if (isOwned) status = 'owned';
-      else if (isLocked) status = 'locked';
+      else if (isLocked || !shopEligible) status = 'locked';
       else if (s.coins >= price) status = 'buyable';
       else status = 'insufficient';
       out.push({
@@ -861,7 +1095,11 @@
         shortage: status === 'insufficient' ? Math.max(0, price - s.coins) : 0,
         gamesEstimate: avg > 0 ? Math.round(price / avg) : 0,
         trialUsed: !!s.trialUsed[heroId],
-        name: h.name || h.name_key || heroId
+        name: h.name || h.name_key || heroId,
+        primaryChannel: h.primary_channel || null,
+        secondaryChannel: h.secondary_channel || null,
+        ownedAtStart: h.owned_at_start === true,
+        shopEligible: shopEligible
       });
     }
     return out;
@@ -880,8 +1118,13 @@
     if (s.coins < price) {
       return { ok: false, error: '金币不足', shortage: price - s.coins, coins: s.coins };
     }
+    var coinsBefore = num(s.coins, 0);
     s.coins -= price;
     pushUnique(s.unlockedCosmetics, cosmeticId);
+    recordLedger(s, 'buy_cosmetic', 'shop', {
+      cosmeticId: cosmeticId, coinsBefore: coinsBefore, coinsAfter: s.coins,
+      note: '金币购买静态外观'
+    });
     logTelemetry(s, 'buy_cosmetic', { cosmeticId: cosmeticId, price: price, coins: s.coins });
     if (!commit(s)) return { ok: false, error: '保存失败' };
     return { ok: true, coins: s.coins, remaining: s.coins, price: price };
@@ -911,6 +1154,9 @@
     if (!isObj(s.equipped[target])) s.equipped[target] = { cardface: null, cardback: null };
     s.equipped[target].cardface = cosmeticId;
     s.packState[pending.kind === 'first' ? 'firstClaimed' : 'secondClaimed'] = true;
+    recordLedger(s, 'claim_pack', 'starter', {
+      cosmeticId: cosmeticId, heroId: target, note: pending.kind === 'first' ? '首发外观礼' : '50 局全体自选包'
+    });
     logTelemetry(s, 'claim_pack', {
       kind: pending.kind, cosmeticId: cosmeticId, heroId: target
     });
@@ -946,7 +1192,397 @@
   }
 
   function getPendingPack() {
-    return expirePendingIfNeeded();
+    var s = draft();
+    var changed = expireStarterSteps(s);
+    var pending = s.pendingPack;
+    if (pending && now() > num(pending.expiresAt, 0)) {
+      var expiredKind = pending.kind;
+      s.pendingPack = null;
+      logTelemetry(s, 'pack_expired', { kind: expiredKind });
+      recordLedger(s, 'pack_expired', 'starter', { note: '待领取自选包过期' });
+      changed = true;
+    }
+    if (changed) commit(s);
+    if (s.pendingPack) return clone(s.pendingPack);
+    var steps = ['cardface', 'cardback'];
+    for (var i = 0; i < steps.length; i++) {
+      var st = s.starterPack[steps[i]];
+      if (st && (st.status === 'pending' || st.status === 'deferred')) {
+        return {
+          kind: 'starter', step: steps[i], status: st.status,
+          issuedAt: st.issuedAt, expiresAt: st.expiresAt,
+          cosmeticIds: starterPool(steps[i])
+        };
+      }
+    }
+    return null;
+  }
+
+  /* ------------------ starter pack: one pack, two steps ------------------ */
+
+  function expireStarterSteps(s) {
+    if (!isObj(s.starterPack)) s.starterPack = defaultStarterPack();
+    var changed = false;
+    var steps = ['cardface', 'cardback'];
+    for (var i = 0; i < steps.length; i++) {
+      var st = s.starterPack[steps[i]];
+      if (st && (st.status === 'pending' || st.status === 'deferred') &&
+        now() > num(st.expiresAt, 0)) {
+        st.status = 'expired';
+        logTelemetry(s, 'pack_expired', { kind: 'starter', step: steps[i] });
+        recordLedger(s, 'pack_expired', 'starter', { note: '首发礼待领取过期：' + steps[i] });
+        changed = true;
+      }
+    }
+    return changed;
+  }
+  function starterStepView(s, step, remindDays) {
+    var st = s.starterPack[step] || defaultStarterStep();
+    var remindAt = num(st.expiresAt, 0) - remindDays * DAY_MS;
+    return {
+      status: st.status,
+      cosmeticId: st.cosmeticId || null,
+      cosmeticObj: st.cosmeticId ? cosmeticById(st.cosmeticId) : null,
+      issuedAt: st.issuedAt,
+      expiresAt: st.expiresAt,
+      remindAt: remindAt,
+      needRemind: (st.status === 'pending' || st.status === 'deferred') && now() >= remindAt,
+      cosmeticIds: starterPool(step)
+    };
+  }
+  function getStarterPackView() {
+    var s = draft();
+    var changed = expireStarterSteps(s);
+    if (changed) commit(s);
+    var SP = cfg().starter_pack || {};
+    var P = cfg().pack || {};
+    var remindDays = num(SP.remind_before_days, num(P.remind_before_days, 3));
+    var cf = starterStepView(s, 'cardface', remindDays);
+    var cb = starterStepView(s, 'cardback', remindDays);
+    var remaining = [];
+    if (cf.status === 'pending' || cf.status === 'deferred') remaining.push('cardface');
+    if (cb.status === 'pending' || cb.status === 'deferred') remaining.push('cardback');
+    return {
+      triggered: !!s.starterPack.triggered,
+      completed: !!s.starterPack.triggered && remaining.length === 0 &&
+        cf.status === 'done' && cb.status === 'done',
+      remainingCount: remaining.length,
+      remainingSteps: remaining,
+      needRemind: remaining.length > 0,
+      remindText: remaining.length === 1 ? '还差 1 件' : (remaining.length === 2 ? '待领取 2 件' : ''),
+      heroId: s.starterPack.heroId || 'default',
+      cardface: cf,
+      cardback: cb
+    };
+  }
+  function claimStarterStep(step, cosmeticId, heroId) {
+    var s = draft();
+    expireStarterSteps(s);
+    if (step !== 'cardface' && step !== 'cardback') {
+      return { ok: false, error: '无效首发礼步骤' };
+    }
+    var st = s.starterPack[step];
+    if (!st || st.status === 'done') return { ok: false, error: '该步骤已完成' };
+    if (st.status !== 'pending' && st.status !== 'deferred') {
+      return { ok: false, error: '已过期' };
+    }
+    if (now() > num(st.expiresAt, 0)) {
+      st.status = 'expired';
+      logTelemetry(s, 'pack_expired', { kind: 'starter', step: step });
+      recordLedger(s, 'pack_expired', 'starter', { note: '首发礼过期：' + step });
+      if (!commit(s)) return { ok: false, error: '保存失败' };
+      return { ok: false, error: '已过期' };
+    }
+    var pool = starterPool(step);
+    if (pool.indexOf(cosmeticId) < 0) return { ok: false, error: '不在首发礼池内' };
+    var c = cosmeticById(cosmeticId);
+    if (!c || c.type !== step || c.primary_channel === 'achievement' ||
+      c.primary_channel === 'mastery' || (c.unlock_rule && c.unlock_rule.type === 'achievement')) {
+      return { ok: false, error: '不可选该外观' };
+    }
+    var target = heroId || s.starterPack.heroId || 'default';
+    pushUnique(s.unlockedCosmetics, cosmeticId);
+    st.status = 'done';
+    st.cosmeticId = cosmeticId;
+    if (!isObj(s.equipped[target])) s.equipped[target] = { cardface: null, cardback: null };
+    s.equipped[target][step] = cosmeticId;
+    recordLedger(s, 'claim_starter_step', 'starter', {
+      cosmeticId: cosmeticId, heroId: target, note: '首发外观礼' + step + '（选中即得不可退换）'
+    });
+    logTelemetry(s, 'claim_starter_step', { step: step, cosmeticId: cosmeticId, heroId: target });
+    var view = getStarterPackViewFromDraft(s);
+    var message = '';
+    if (view.completed) {
+      var cfName = view.cardface.cosmeticObj ? view.cardface.cosmeticObj.name : '';
+      var cbName = view.cardback.cosmeticObj ? view.cardback.cosmeticObj.name : '';
+      message = '已装备【' + cfName + '】与【' + cbName + '】，下一局生效';
+      logTelemetry(s, 'starter_pack_completed', {
+        cardface: view.cardface.cosmeticId, cardback: view.cardback.cosmeticId
+      });
+      recordLedger(s, 'starter_pack_completed', 'starter', {
+        cosmeticId: view.cardface.cosmeticId, note: message
+      });
+    }
+    if (!commit(s)) return { ok: false, error: '保存失败' };
+    return {
+      ok: true, step: step, cosmeticId: cosmeticId, heroId: target,
+      bothDone: view.completed, remainingCount: view.remainingCount,
+      remainingStep: view.remainingSteps[0] || null, message: message
+    };
+  }
+  function getStarterPackViewFromDraft(s) {
+    var SP = cfg().starter_pack || {};
+    var P = cfg().pack || {};
+    var remindDays = num(SP.remind_before_days, num(P.remind_before_days, 3));
+    var cf = starterStepView(s, 'cardface', remindDays);
+    var cb = starterStepView(s, 'cardback', remindDays);
+    var remaining = [];
+    if (cf.status === 'pending' || cf.status === 'deferred') remaining.push('cardface');
+    if (cb.status === 'pending' || cb.status === 'deferred') remaining.push('cardback');
+    return {
+      completed: remaining.length === 0 && cf.status === 'done' && cb.status === 'done',
+      remainingCount: remaining.length,
+      remainingSteps: remaining,
+      cardface: cf, cardback: cb
+    };
+  }
+  function deferStarterStep(step) {
+    var s = draft();
+    expireStarterSteps(s);
+    if (step !== 'cardface' && step !== 'cardback') {
+      return { ok: false, error: '无效首发礼步骤' };
+    }
+    var st = s.starterPack[step];
+    if (!st || (st.status !== 'pending' && st.status !== 'deferred')) {
+      return { ok: false, error: st && st.status === 'done' ? '该步骤已完成' : '已过期' };
+    }
+    st.status = 'deferred';
+    var SP = cfg().starter_pack || {};
+    var P = cfg().pack || {};
+    var remindDays = num(SP.remind_before_days, num(P.remind_before_days, 3));
+    var remindAt = num(st.expiresAt, 0) - remindDays * DAY_MS;
+    logTelemetry(s, 'defer_starter_step', { step: step, expiresAt: st.expiresAt });
+    if (!commit(s)) return { ok: false, error: '保存失败' };
+    var view = getStarterPackView();
+    return {
+      ok: true, step: step, expiresAt: st.expiresAt, remindAt: remindAt,
+      remindBeforeDays: remindDays, needRemind: now() >= remindAt,
+      remainingCount: view.remainingCount, remainingStep: view.remainingSteps[0] || null
+    };
+  }
+
+  /* ------------------------- daily checkin (no currency) ----------------- */
+
+  function getCheckinView() {
+    var s = draft();
+    var ci = normalizeCheckinBuckets(s);
+    var C = cfg().checkin || {};
+    var today = dateKey(now());
+    var checkedToday = ci.lastDate === today;
+    var dailyCfg = arr(C.daily);
+    var daily = [];
+    for (var i = 0; i < dailyCfg.length; i++) {
+      var row = dailyCfg[i];
+      var day = num(row.day, i + 1);
+      var status = 'upcoming';
+      if (checkedToday && day === ci.cycleDay) status = 'done';
+      else if (!checkedToday && day <= ci.cycleDay) status = 'done';
+      else if (!checkedToday && day === ci.cycleDay + 1) status = 'is-today';
+      daily.push({
+        day: day, reward_type: row.reward_type, label: row.label,
+        cosmetic_type: row.cosmetic_type || null, tier: row.tier || null,
+        status: status
+      });
+    }
+    var monthlyCfg = arr(C.monthly);
+    var monthly = [];
+    for (var j = 0; j < monthlyCfg.length; j++) {
+      var m = monthlyCfg[j];
+      var key = String(m.days);
+      var claimed = ci.monthlyClaimed.indexOf(key) >= 0;
+      monthly.push({
+        days: m.days, reward_type: m.reward_type, label: m.label,
+        avatar_frame_id: m.avatar_frame_id || null, name: m.name || null,
+        claimed: claimed, available: !claimed && ci.monthDays >= num(m.days, 999)
+      });
+    }
+    if (ci.pendingChoice && now() > num(ci.pendingChoice.expiresAt, 0)) {
+      ci.pendingChoice = null;
+      logTelemetry(s, 'checkin_choice_expired', {});
+      commit(s);
+    }
+    var maxMakeup = num(C.makeup_max_per_week, 2);
+    return {
+      canCheckin: !checkedToday,
+      checkedToday: checkedToday,
+      today: today,
+      cycleDay: ci.cycleDay,
+      totalDays: ci.totalDays,
+      monthDays: ci.monthDays,
+      makeupUsed: ci.makeupUsed,
+      makeupMax: maxMakeup,
+      makeupAvailable: !checkedToday && ci.makeupUsed < maxMakeup,
+      daily: daily,
+      monthly: monthly,
+      avatarFrames: ci.avatarFrames.slice(),
+      pendingChoice: ci.pendingChoice ? clone(ci.pendingChoice) : null,
+      rewardHint: '签到进度 +1 · 外观奖励 · 不产金币积分'
+    };
+  }
+  function claimCheckin(opts) {
+    opts = opts || {};
+    var s = draft();
+    var C = cfg().checkin || {};
+    var ci = normalizeCheckinBuckets(s);
+    var today = dateKey(now());
+    if (ci.lastDate === today) {
+      return { ok: false, error: '今日已签到', duplicate: true,
+        totalDays: ci.totalDays, monthDays: ci.monthDays };
+    }
+    var beforeCoins = num(s.coins, 0);
+    var beforePoints = num(s.points, 0);
+    var maxMakeup = num(C.makeup_max_per_week, 2);
+    if (opts.makeup) {
+      if (ci.makeupUsed >= maxMakeup) return { ok: false, error: '本周补签次数已用完' };
+      if (ci.cycleDay <= 0) return { ok: false, error: '尚无可补签天数' };
+      ci.makeupUsed += 1;
+      ci.totalDays += 1;
+      ci.monthDays += 1;
+      ci.lastDate = today;
+      var mkMsg = '补签成功：累计天数 +1（不消耗金币或积分）';
+      recordLedger(s, 'checkin_makeup', 'checkin', {
+        coinsBefore: beforeCoins, coinsAfter: s.coins,
+        pointsBefore: beforePoints, pointsAfter: s.points, note: mkMsg
+      });
+      logTelemetry(s, 'checkin_makeup', { totalDays: ci.totalDays, monthDays: ci.monthDays });
+      if (!commit(s)) return { ok: false, error: '保存失败' };
+      return {
+        ok: true, duplicate: false, makeup: true, cycleDay: ci.cycleDay,
+        totalDays: ci.totalDays, monthDays: ci.monthDays,
+        reward_type: 'progress', message: mkMsg, monthlyRewards: []
+      };
+    }
+    ci.cycleDay = (ci.cycleDay % num(C.cycle_days, 7)) + 1;
+    ci.totalDays += 1;
+    ci.monthDays += 1;
+    ci.lastDate = today;
+    var row = arr(C.daily)[ci.cycleDay - 1] || {};
+    var rewardType = row.reward_type || 'progress';
+    var cosmeticId = null;
+    var message = row.label || '签到进度 +1';
+    if (rewardType === 'cosmetic') {
+      var pool = checkinPool(row.tier || 'common', row.cosmetic_type || null);
+      cosmeticId = firstUnowned(s, pool);
+      if (cosmeticId) {
+        pushUnique(s.unlockedCosmetics, cosmeticId);
+        message = '已获得「' + ((cosmeticById(cosmeticId) || {}).name || cosmeticId) + '」';
+      } else {
+        rewardType = 'already_complete';
+        message = '已集齐，不折算金币';
+      }
+    }
+    var monthlyRewards = [];
+    var monthlyCfg = arr(C.monthly);
+    for (var i = 0; i < monthlyCfg.length; i++) {
+      var m = monthlyCfg[i];
+      var key = String(m.days);
+      if (ci.monthDays < num(m.days, 999) || ci.monthlyClaimed.indexOf(key) >= 0) continue;
+      ci.monthlyClaimed.push(key);
+      var mType = m.reward_type || 'progress';
+      if (mType === 'cosmetic_choice') {
+        var pendingDays = num(C.pending_days, 7);
+        ci.pendingChoice = {
+          kind: 'checkin_fine', issuedAt: now(),
+          expiresAt: now() + pendingDays * DAY_MS,
+          cosmeticIds: checkinPool(m.cosmetic_tier || 'fine')
+        };
+        monthlyRewards.push({ days: m.days, reward_type: mType, label: m.label, needChoice: true });
+      } else if (mType === 'avatar_frame') {
+        pushUnique(ci.avatarFrames, m.avatar_frame_id);
+        monthlyRewards.push({
+          days: m.days, reward_type: mType, label: m.label,
+          avatar_frame_id: m.avatar_frame_id || null
+        });
+      } else {
+        monthlyRewards.push({ days: m.days, reward_type: 'progress', label: m.label });
+      }
+    }
+    recordLedger(s, 'checkin', 'checkin', {
+      cosmeticId: cosmeticId, coinsBefore: beforeCoins, coinsAfter: s.coins,
+      pointsBefore: beforePoints, pointsAfter: s.points, note: message
+    });
+    logTelemetry(s, 'checkin', {
+      cycleDay: ci.cycleDay, totalDays: ci.totalDays, monthDays: ci.monthDays,
+      reward_type: rewardType, cosmeticId: cosmeticId, monthlyRewards: monthlyRewards
+    });
+    if (!commit(s)) return { ok: false, error: '保存失败' };
+    return {
+      ok: true, duplicate: false, makeup: false, cycleDay: ci.cycleDay,
+      totalDays: ci.totalDays, monthDays: ci.monthDays,
+      reward_type: rewardType, cosmeticId: cosmeticId, message: message,
+      needChoice: !!ci.pendingChoice, monthlyRewards: monthlyRewards
+    };
+  }
+  function claimCheckinChoice(cosmeticId) {
+    var s = draft();
+    var ci = normalizeCheckinBuckets(s);
+    var pending = ci.pendingChoice;
+    if (!pending) return { ok: false, error: '暂无待领取精制自选' };
+    if (now() > num(pending.expiresAt, 0)) {
+      ci.pendingChoice = null;
+      logTelemetry(s, 'checkin_choice_expired', {});
+      if (!commit(s)) return { ok: false, error: '保存失败' };
+      return { ok: false, error: '已过期' };
+    }
+    if (!pending.cosmeticIds || pending.cosmeticIds.indexOf(cosmeticId) < 0) {
+      return { ok: false, error: '不在签到池内' };
+    }
+    var c = cosmeticById(cosmeticId);
+    if (!c || !c.checkin_eligible || FORBIDDEN_PAID_TIERS[c.tier]) {
+      return { ok: false, error: '不可选该外观' };
+    }
+    var beforeCoins = num(s.coins, 0), beforePoints = num(s.points, 0);
+    pushUnique(s.unlockedCosmetics, cosmeticId);
+    ci.pendingChoice = null;
+    var msg = '月度 20 天精制自选：已获得「' + (c.name || cosmeticId) + '」';
+    recordLedger(s, 'checkin_choice', 'checkin', {
+      cosmeticId: cosmeticId, coinsBefore: beforeCoins, coinsAfter: s.coins,
+      pointsBefore: beforePoints, pointsAfter: s.points, note: msg
+    });
+    logTelemetry(s, 'checkin_choice', { cosmeticId: cosmeticId });
+    if (!commit(s)) return { ok: false, error: '保存失败' };
+    return { ok: true, cosmeticId: cosmeticId, message: msg };
+  }
+
+  /* ---------------------- unified ownership store ------------------------ */
+
+  function owns(kind, id) {
+    var s = draft();
+    if (kind === 'hero') {
+      return s.ownedHeroes.indexOf(id) >= 0 || s.freeSlots.indexOf(id) >= 0;
+    }
+    if (kind === 'avatar_frame') {
+      return s.checkin.avatarFrames.indexOf(id) >= 0;
+    }
+    return s.unlockedCosmetics.indexOf(id) >= 0;
+  }
+  function isOwned(cosmeticId) {
+    return owns('cosmetic', cosmeticId);
+  }
+  function getOwnershipSnapshot() {
+    var s = draft();
+    return {
+      ownedHeroes: s.ownedHeroes.slice(),
+      freeSlots: s.freeSlots.slice(),
+      ownedCosmetics: s.unlockedCosmetics.slice(),
+      ownedAvatarFrames: s.checkin.avatarFrames.slice(),
+      equipped: clone(s.equipped),
+      pendingPack: s.pendingPack ? clone(s.pendingPack) : null,
+      starterPack: clone(s.starterPack),
+      checkin: clone(s.checkin),
+      coins: s.coins,
+      points: s.points
+    };
   }
 
   function equip(heroId, slot, cosmeticId) {
@@ -1098,8 +1734,13 @@
         var s = draft();
         if (num(s.points, 0) < cost) return fail('积分不足');
         var cosmeticId = data.cosmetic_id || ('studio_' + Date.now());
+        var pointsBefore = num(s.points, 0);
         s.points -= cost;
         pushUnique(s.unlockedCosmetics, cosmeticId);
+        recordLedger(s, 'generate_cardback', 'event', {
+          cosmeticId: cosmeticId, pointsBefore: pointsBefore, pointsAfter: s.points,
+          note: '积分在线生图卡背'
+        });
         logTelemetry(s, 'generate_cardback', {
           cosmeticId: cosmeticId, cost: cost, imageUrl: data.image_url || null
         });
@@ -1167,4 +1808,14 @@
   Ledger.getCatalog = getCatalog;
   Ledger.generateCardback = generateCardback;
   Ledger.telemetry = telemetry;
+  Ledger.getStarterPackView = getStarterPackView;
+  Ledger.claimStarterStep = claimStarterStep;
+  Ledger.deferStarterStep = deferStarterStep;
+  Ledger.getCheckinView = getCheckinView;
+  Ledger.checkin = claimCheckin;
+  Ledger.claimCheckin = claimCheckin;
+  Ledger.claimCheckinChoice = claimCheckinChoice;
+  Ledger.owns = owns;
+  Ledger.isOwned = isOwned;
+  Ledger.getOwnershipSnapshot = getOwnershipSnapshot;
 });

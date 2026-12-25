@@ -61,8 +61,8 @@
   "entries": [
    {
     "id": "hero_codex",
-    "label": "英雄图鉴",
-    "sublabel": "82 位英雄 · 六赛季 + 三国",
+    "label": "学堂",
+    "sublabel": "玩法说明 · 英雄图鉴 · 卡牌说明",
     "action": "open_hero_codex",
     "enabled": true,
     "data_source": "hero-meta.json + glossary.json"
@@ -107,8 +107,8 @@
    },
    {
     "id": "banner_codex",
-    "title": "英雄图鉴",
-    "text": "按赛季、势力、体力、评级浏览全部 82 位英雄",
+    "title": "学堂",
+    "text": "三分钟看懂一局 · 82 位英雄图鉴 · 卡牌说明与技能演示",
     "action": "open_hero_codex",
     "enabled": true
    },

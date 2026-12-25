@@ -1,6 +1,6 @@
 /*
  * 七步杀 v1.0.7 · 金币商城 / 卡面 / 成就 / 自选包 / 工坊 真实浏览器全链路验收
- * 运行：node tests/economy-flow.js  （前置：python tools/serve-mime.py --directory src --port 4173）
+ * 运行：node tests/economy-flow.js  （内置静态服务自动启停，跑完即关；可选 QBS_URL 复用外部服务）
  */
 'use strict';
 
@@ -9,7 +9,7 @@ const path = require('path');
 const { chromium } = require('C:/Users/Administrator/.workbuddy/binaries/node/versions/24.14.0/node_modules/playwright-core');
 
 const OUT = path.join(__dirname, 'results');
-const BASE = process.env.QBS_URL || 'http://127.0.0.1:4173/';
+let BASE = process.env.QBS_URL || 'http://127.0.0.1:4173/';
 const EDGE = process.env.QBS_EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const checks = [];
 let pass = 0, fail = 0;
@@ -22,6 +22,8 @@ function check(name, cond, detail) {
 }
 
 async function main() {
+  const srv = await require('./lib/qbs-server').start({ port: 4173 });
+  BASE = srv.base;
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ executablePath: EDGE, headless: true });
   const pageErrors = [], resourceErrors = [];
@@ -29,7 +31,10 @@ async function main() {
     const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
     page.on('pageerror', e => pageErrors.push('PAGEERROR ' + e.message));
     page.on('console', m => { if (m.type() === 'error') resourceErrors.push('CONSOLE ' + m.text()); });
-    page.on('requestfailed', r => resourceErrors.push('REQFAIL ' + r.url()));
+    page.on('requestfailed', r => {
+      const err = (r.failure() && r.failure().errorText) || '';
+      if (err !== 'net::ERR_ABORTED') resourceErrors.push('REQFAIL ' + r.url() + ' ' + err);
+    });
     page.on('response', r => { if (r.status() >= 400) resourceErrors.push('HTTP ' + r.status() + ' ' + r.url()); });
 
     // 1. 冷启动与账本初始化
@@ -41,15 +46,18 @@ async function main() {
       state: QBS.Ledger.getState(),
       menuCoins: document.querySelector('.menu-stat.coins b')?.textContent,
       menuGems: document.querySelector('.menu-stat.gems b')?.textContent,
-      menuText: document.querySelector('.screen-menu')?.textContent || ''
+      menuText: document.querySelector('.screen-menu')?.textContent || '',
+      checkinEntry: !!document.querySelector('[data-act="cos-checkin-entry"]')
     }));
     check('账本与商城 UI 已装载', boot.ledger && boot.shopUI);
     check('新号金币/积分均为 0 且与菜单同步', boot.state.coins === 0 && boot.state.points === 0 &&
       boot.menuCoins === '0' && boot.menuGems === '0', `${boot.menuCoins}/${boot.menuGems}`);
     check('菜单无充值/内购/付费入口', !/充值|内购|礼包|支付/.test(boot.menuText));
     check('主界面显示金币商城与卡背卡面入口', /英雄商城/.test(boot.menuText) && /卡背卡面/.test(boot.menuText));
+    check('新号 SG40 40 位开局拥有且主界面有签到入口', boot.state.ownedHeroes.length === 40 &&
+      boot.checkinEntry, boot.state.ownedHeroes.length);
 
-    // 2. 英雄商城：五态与动态折算局数
+    // 2. 英雄商城：36 位可购 + 动态折算局数 + 签到入口
     await page.click('[data-entry-id="hero_shop"]');
     const shop = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('.qbs-ec-hero-card')];
@@ -57,15 +65,19 @@ async function main() {
         total: cards.length,
         estimates: [...document.querySelectorAll('.qbs-ec-estimate,.qbs-ec-shortage')].map(n => n.textContent.trim()),
         daily: document.querySelector('.qbs-ec-daily-text')?.textContent || document.querySelector('.screen')?.textContent.slice(0, 160),
-        freeBadge: !!document.querySelector('[data-act="shop-free-select"]')
+        freeBadge: !!document.querySelector('[data-act="shop-free-select"]'),
+        checkinBadge: !!document.querySelector('[data-act="shop-checkin"]'),
+        goMatch: !!document.querySelector('[data-act="shop-go-match"]')
       };
     });
-    check('商城 82 位英雄全部列出', shop.total === 82, shop.total);
-    check('每张未拥有英雄显示动态「约 N 局可解锁」', shop.estimates.length >= 76 &&
+    check('商城只列 36 位可购英雄（SG40 开局拥有 / 选贤 6 不列）', shop.total === 36, shop.total);
+    check('每张未拥有英雄显示动态「约 N 局可解锁」', shop.estimates.length >= 36 &&
       shop.estimates.every(t => /约\s*\d+\s*局可解锁/.test(t)), shop.estimates.length + ' 条, 首条=' + shop.estimates[0]);
-    check('商城无锁定英雄（SG40 全部可购）', await page.evaluate(() =>
-      QBS.Ledger.getShopView().every(h => h.status !== 'locked')));
-    check('限时选贤入口存在', shop.freeBadge);
+    check('商城可购英雄恰好 36 名且无锁定', await page.evaluate(() =>
+      QBS.Ledger.getShopView().filter(h => h.shopEligible).length === 36 &&
+      QBS.Ledger.getShopView().filter(h => h.shopEligible).every(h => h.status !== 'locked')));
+    check('限时选贤 / 每日签到 / 去打一局入口存在', shop.freeBadge && shop.checkinBadge && shop.goMatch,
+      JSON.stringify({ free: shop.freeBadge, checkin: shop.checkinBadge, goMatch: shop.goMatch }));
     await page.screenshot({ path: path.join(OUT, 'economy-shop-1600.png') });
 
     // 3. 选贤：6 季各 1，提交后不可改
@@ -93,8 +105,8 @@ async function main() {
       return { picks: picks.length, freeSlots: st.freeSlots.length, owned: st.ownedHeroes.length, coins: st.coins,
         again: QBS.Ledger.selectFreeSlots(st.freeSlots).ok };
     });
-    check('选贤提交 6 名永久免费英雄且金币不变', freeOk.freeSlots === 6 && freeOk.owned === 6 &&
-      freeOk.coins === 0 && freeOk.again === false, JSON.stringify(freeOk));
+    check('选贤提交 6 名永久免费英雄且金币不变（SG40 40 + 6 = 46）', freeOk.freeSlots === 6 &&
+      freeOk.owned === 46 && freeOk.coins === 0 && freeOk.again === false, JSON.stringify(freeOk));
 
     // 4. 首局结算：逐项明细 + 成就 + 自选包触发
     const settle = await page.evaluate(() => {
@@ -109,21 +121,26 @@ async function main() {
       const sumB = r.breakdown.reduce((a, b) => a + b.value, 0);
       const sumP = r.pointsBreakdown.reduce((a, b) => a + b.value, 0);
       const st = QBS.Ledger.getState();
+      const sv = QBS.Ledger.getStarterPackView();
       return { before, coins: r.coins, points: r.points, sumB, sumP, breakdown: r.breakdown.length,
         achievements: r.achievements.length, packTriggered: r.packTriggered,
-        nowCoins: st.coins, nowPoints: st.points, pending: st.pendingPack };
+        nowCoins: st.coins, nowPoints: st.points,
+        starter: sv ? { remainingCount: sv.remainingCount,
+          face: sv.cardface.cosmeticIds.length, back: sv.cardback.cosmeticIds.length } : null };
     });
     check('逐项明细之和等于实际发放金币与积分', settle.sumB === settle.coins && settle.sumP === settle.points,
       `金币 ${settle.sumB}=${settle.coins} 积分 ${settle.sumP}=${settle.points}`);
     check('结算产生金币、积分与成就奖励', settle.coins > 0 && settle.points > 0 && settle.achievements >= 1,
       `coins=${settle.coins}, points=${settle.points}, ach=${settle.achievements}`);
-    check('首局结束触发卡面自选包', settle.packTriggered === 'first' && !!settle.pending &&
-      settle.pending.cosmeticIds.length === 14, `pack=${settle.packTriggered}, pool=${settle.pending?.cosmeticIds?.length}`);
-    check('自选包池不含成就/活动限定', await page.evaluate(() =>
-      QBS.Ledger.getPendingPack().cosmeticIds.every(id => {
+    check('首局结束触发一次开包两步首发礼（卡面 14 + 卡背 14）', settle.packTriggered === 'first' &&
+      settle.starter && settle.starter.remainingCount === 2 &&
+      settle.starter.face === 14 && settle.starter.back === 14, JSON.stringify(settle.starter));
+    check('首发礼两步池均不含成就/活动限定', await page.evaluate(() =>
+      ['cardface', 'cardback'].every(step => QBS.Ledger.getStarterPackView()[step].cosmeticIds.every(id => {
         const c = QBS.COSMETICS.cosmetics.find(x => x.cosmetic_id === id);
-        return c && c.type === 'cardface' && (c.tier === 'common' || c.tier === 'fine') && c.source === 'shop';
-      })));
+        return c && c.type === step && (c.tier === 'common' || c.tier === 'fine') &&
+          c.source === 'shop' && c.primary_channel === 'shop';
+      }))));
 
     // 5. 结算面板明细抽屉
     const settleHtml = await page.evaluate(() => QBS.ShopUI.renderSettlement(
@@ -134,14 +151,14 @@ async function main() {
     check('结算面板含可展开明细抽屉', /settle-detail/.test(settleHtml) && /qbs-ec-settle-drawer/.test(settleHtml) &&
       /积分明细/.test(settleHtml));
 
-    // 6. 首局自选包三段演出 + 确认装备
+    // 6. 首发礼一次开包三步演出 + 两步选择 + 一次翻面
     await page.goto(BASE + '?screen=pack', { waitUntil: 'networkidle' });
     await page.waitForTimeout(1300);
     const packStage2 = await page.evaluate(() => ({
       phase: QBS.ShopUI.getState().pack.phase,
       hasSkip: !!document.querySelector('[data-act="pack-skip"]')
     }));
-    check('自选包三段演出进入开包阶段并可跳过', packStage2.phase >= 2 && packStage2.hasSkip, JSON.stringify(packStage2));
+    check('首发礼三段演出进入开包阶段并可跳过', packStage2.phase >= 2 && packStage2.hasSkip, JSON.stringify(packStage2));
     await page.screenshot({ path: path.join(OUT, 'economy-pack-1600.png') });
     const packPick = await page.evaluate(() => {
       const skip = document.querySelector('[data-act="pack-skip"]');
@@ -152,22 +169,49 @@ async function main() {
       const target = [...items].find(n => n.getAttribute('data-cosmetic-id') === 'CF_SUWEN_RED') || items[0];
       if (target) target.click();
       const preview = !!document.querySelector('.qbs-cf-preview');
+      const stepBar = !!document.querySelector('.qbs-ec-pack-step');
       const cfm = document.querySelector('[data-act="pack-confirm"]');
       if (cfm) cfm.click();
       const yes = document.querySelector('[data-act="pack-confirm-yes"]');
       if (yes) yes.click();
-      const app = QBS.Ledger.getAppearance('default');
-      const owned = QBS.Ledger.getState().ownedHeroes[0] || 'default';
-      return { items: items.length, equipped: (app.cardface && app.cardface.cosmetic_id) ||
-        (QBS.Ledger.getAppearance(owned).cardface || {}).cosmetic_id,
-        pending: QBS.Ledger.getPendingPack(), preview };
+      const flip = !!document.querySelector('.qbs-ec-pack-flip.is-flipping');
+      const sv1 = QBS.Ledger.getStarterPackView();
+      const heroId = QBS.UIState.activeHeroId;
+      const app1 = QBS.Ledger.getAppearance(heroId);
+      return { items: items.length, stepBar, flip, preview,
+        equippedFace: (app1.cardface || {}).cosmetic_id || null,
+        remainingCount: sv1.remainingCount, remindText: sv1.remindText,
+        step: QBS.ShopUI.getState().pack.step };
     });
-    check('自选包 14 套网格 + 真实 3+1 牌面预览', packPick.items === 14 && packPick.preview, JSON.stringify(packPick));
-    check('选中卡面后立即装备并清除待领取', !!packPick.equipped && !packPick.pending, JSON.stringify(packPick));
+    check('首发礼第一步 14 套卡面 + 步骤条 + 真实 3+1 牌面预览',
+      packPick.items === 14 && packPick.preview && packPick.stepBar, JSON.stringify(packPick));
+    check('选中卡面后一次翻面进卡背步，红点显示「还差 1 件」',
+      packPick.flip && packPick.step === 'cardback' && !!packPick.equippedFace &&
+      packPick.remainingCount === 1 && packPick.remindText === '还差 1 件', JSON.stringify(packPick));
+    const packBack = await page.evaluate(() => {
+      const items = document.querySelectorAll('[data-act="pack-pick"]');
+      const target = [...items].find(n => n.getAttribute('data-cosmetic-id') === 'CB_PLAIN_RED') || items[0];
+      if (target) target.click();
+      const cfm = document.querySelector('[data-act="pack-confirm"]');
+      if (cfm) cfm.click();
+      const yes = document.querySelector('[data-act="pack-confirm-yes"]');
+      if (yes) yes.click();
+      const sv = QBS.Ledger.getStarterPackView();
+      const heroId = QBS.UIState.activeHeroId;
+      const app = QBS.Ledger.getAppearance(heroId);
+      return { items: items.length, completed: sv.completed, remainingCount: sv.remainingCount,
+        pending: QBS.Ledger.getPendingPack(),
+        message: QBS.ShopUI.getState().pack.doneMessage,
+        face: (app.cardface || {}).cosmetic_id, back: (app.cardback || {}).cosmetic_id };
+    });
+    check('第二步 14 套卡背完成后一次开包结束并播报装备',
+      packBack.items === 14 && packBack.completed && packBack.remainingCount === 0 &&
+      !packBack.pending && !!packBack.face && !!packBack.back &&
+      /已装备【.+】与【.+】，下一局生效/.test(packBack.message), JSON.stringify(packBack));
 
     // 7. 卡面装载到真实对局手牌（插画区裁切 + 文本层在上）
     await page.evaluate(() => {
-      QBS.Main.start({ heroId: QBS.Ledger.getState().ownedHeroes[0], seed: 1 });
+      QBS.Main.start({ heroId: QBS.UIState.activeHeroId || QBS.Ledger.getState().ownedHeroes[0], seed: 1 });
     });
     const battleCf = await page.evaluate(() => {
       const layer = document.querySelector('.hand-card .qbs-cf-layer');
@@ -224,7 +268,7 @@ async function main() {
         loneTarget: lone && lone.target, loneGroup: lone && lone.group,
         beforeCoins: L.getState().coins };
     });
-    check('目录 33 卡面 / 16 卡背 / 20 成就', cat.face === 33 && cat.back === 16 && cat.ach === 20, JSON.stringify(cat));
+    check('目录 33 卡面 / 19 卡背 / 20 成就', cat.face === 33 && cat.back === 19 && cat.ach === 20, JSON.stringify(cat));
     check('独行者成就目标 10 且单独分组', cat.loneTarget === 10 && cat.loneGroup === 'renegade');
     const loneDone = await page.evaluate(() => {
       const L = QBS.Ledger;
@@ -258,19 +302,61 @@ async function main() {
     check('违禁词拦截且未扣积分', studio.r2.ok === false && studio.r2.refunded === true &&
       studio.after === studio.before, JSON.stringify(studio.r2));
 
-    // 11. 稍后领取 7 天过期
+    // 11. 签到零货币与幂等 + 稍后领取 7 天过期
+    const checkinFlow = await page.evaluate(() => {
+      const L = QBS.Ledger;
+      const c0 = L.getState().coins, p0 = L.getState().points;
+      const nowClock = Date.now;
+      const first = L.claimCheckin();
+      const dup = L.claimCheckin();
+      L.setClock(() => nowClock() + 86400000);
+      const makeup = L.claimCheckin({ makeup: true });
+      L.setClock(nowClock);
+      return { firstOk: first.ok, dup: dup.duplicate,
+        coinsUnchanged: L.getState().coins === c0 && L.getState().points === p0,
+        makeupOk: makeup.ok, makeupNoCurrency: L.getState().coins === c0 && L.getState().points === p0 };
+    });
+    check('签到幂等、补签不产金币积分', checkinFlow.firstOk && checkinFlow.dup &&
+      checkinFlow.coinsUnchanged && checkinFlow.makeupOk && checkinFlow.makeupNoCurrency,
+      JSON.stringify(checkinFlow));
     const expiry = await page.evaluate(() => {
       const L = QBS.Ledger;
       const s = L.getState();
-      s.pendingPack = { kind: 'first', issuedAt: Date.now() - 8 * 86400000,
-        expiresAt: Date.now() - 86400000, cosmeticIds: ['CF_SUWEN_RED'] };
+      s.starterPack.cardface.status = 'pending';
+      s.starterPack.cardface.issuedAt = Date.now() - 8 * 86400000;
+      s.starterPack.cardface.expiresAt = Date.now() - 86400000;
+      s.starterPack.cardback.status = 'done';
       L.save();
       return { pending: L.getPendingPack(),
         expiredLog: L.getState().telemetry.some(t => t.event === 'pack_expired') };
     });
     check('稍后领取超过 7 天作废并记录埋点', !expiry.pending && expiry.expiredLog, JSON.stringify(expiry));
 
-    // 12. 手机视口无溢出与资源/脚本错误
+    // 12. 三档视口签到入口定位不与菜单按钮重叠
+    const entryViewports = [];
+    for (const vp of [{ width: 844, height: 390 }, { width: 1280, height: 720 }, { width: 1600, height: 900 }]) {
+      await page.setViewportSize(vp);
+      await page.goto(BASE, { waitUntil: 'networkidle' });
+      const pos = await page.evaluate(() => {
+        const entry = document.querySelector('#qbs-ec-checkin-entry [data-act="cos-checkin-entry"]');
+        if (!entry) return { missing: true };
+        const a = entry.getBoundingClientRect();
+        const overlaps = sel => [...document.querySelectorAll(sel)].some(n => {
+          const b = n.getBoundingClientRect();
+          if (b.width === 0 || b.height === 0) return false;
+          return a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+        });
+        return { visible: a.width > 0 && a.height > 0,
+          inView: a.left >= 0 && a.top >= 0 && a.right <= innerWidth + 1 && a.bottom <= innerHeight + 1,
+          hitMenuStat: overlaps('.menu-stat'), hitSettings: overlaps('.menu-settings') };
+      });
+      entryViewports.push({ vp: vp.width + 'x' + vp.height, ...pos });
+    }
+    check('签到入口 844×390 / 1280×720 / 1600×900 均不与菜单按钮重叠',
+      entryViewports.every(p => p.visible && p.inView && !p.hitMenuStat && !p.hitSettings),
+      JSON.stringify(entryViewports));
+
+    // 13. 手机视口无溢出与资源/脚本错误
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto(BASE + '?screen=cosmetics', { waitUntil: 'networkidle' });
     const phone = await page.evaluate(() => ({
@@ -290,6 +376,7 @@ async function main() {
     return fail === 0 ? 0 : 1;
   } finally {
     await browser.close();
+    srv.stop();
   }
 }
 

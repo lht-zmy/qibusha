@@ -243,9 +243,11 @@ def main():
             'js/engine/core.js', 'js/engine/cards.js', 'js/engine/skills.js',
             'js/fx/visual.js', 'js/ai/ai.js',
             'js/economy/ledger.js', 'js/ui/shop.js',
+            'js/ui/display-resolver.js', 'js/ui/cardback-fx.js',
+            'js/ui/ui-router.js', 'js/ui/school.js', 'js/ui/action-fx.js',
             'js/data/economy.json', 'js/data/achievement.json',
             'js/data/cosmetic.json', 'js/data/hero-pricing.json',
-            'js/data/main-menu.json', 'css/shop.css',
+            'js/data/main-menu.json', 'js/data/school-lessons.json', 'css/shop.css',
             'assets/fonts/qbs-serif-900.woff2', 'assets/fonts/qbs-serif-700.woff2',
             'assets/fonts/qbs-serif-400.woff2', 'assets/fonts/qbs-sans-700.woff2',
             'assets/fonts/qbs-sans-400.woff2', 'assets/fonts/qbs-num-700.woff2',
@@ -256,6 +258,11 @@ def main():
               len(cardfaces) == 22 and sum(1 for f in cardfaces if f.suffix == '.jpg') == 21 and
               (src / 'assets' / 'cardfaces' / 'frame-emboss.svg').is_file())
         compare += ['assets/cardfaces/' + f.name for f in cardfaces]
+        cardbacks = sorted((src / 'assets' / 'cardbacks').glob('*'))
+        check('新卡背图案与 manifest 齐备（19 JPG + manifest）',
+              len(cardbacks) == 20 and sum(1 for f in cardbacks if f.suffix == '.jpg') == 19 and
+              (src / 'assets' / 'cardbacks' / 'manifest.json').is_file())
+        compare += ['assets/cardbacks/' + f.name for f in cardbacks]
         for rel in compare:
             packed = 'assets/public/' + rel
             local = src / rel

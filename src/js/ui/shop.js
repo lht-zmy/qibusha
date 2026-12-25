@@ -39,7 +39,8 @@
     free: { picks: {}, confirm: false },
     cosmetics: { tab: 'cardface', selectedId: null, selectedHeroId: 'default',
                  confirm: null, studio: { prompt: '', theme: '', result: null, error: null, busy: false } },
-    pack: { phase: 1, selectedId: null, confirm: false, claimedId: null, deferred: false, timers: [] },
+    pack: { phase: 1, step: 'cardface', flip: false, selectedId: null, selectedBackId: null,
+            confirm: false, claimedId: null, deferred: false, timers: [] },
     settle: { open: false },
     lastCoins: null,
     lastPoints: null
@@ -61,6 +62,20 @@
     return c || q().LANG_ZH || {};
   }
   function led() { return q().Ledger || null; }
+  /* i18n 接入点：由主程线统一实现 QBS.DisplayResolver，本线不拼英文 key。 */
+  function tr(text) {
+    var R = q().DisplayResolver;
+    if (R) {
+      var fn = typeof R.resolve === 'function' ? R.resolve
+        : (typeof R.text === 'function' ? R.text
+          : (typeof R.t === 'function' ? R.t : null));
+      if (fn) {
+        var v = safeCall(fn, text);
+        if (typeof v === 'string' && v) return v;
+      }
+    }
+    return text;
+  }
   function safeCall(fn, a, b, c) {
     try { if (typeof fn === 'function') return fn(a, b, c); } catch (e) {}
     return null;
@@ -264,13 +279,23 @@
   }
   function unlockText(c) {
     if (!c) return '';
-    if (c.source === 'shop') return '金币 ' + num(c.price_coins, 0);
-    var r = c.unlock_rule || {};
-    if (c.source === 'mastery') {
-      var lvl = num(r.level, 10);
-      return '熟练度 ' + lvl + ' 解锁' + (r.hero_id ? '（' + heroName(r.hero_id) + '）' : '');
+    if (c.primary_channel === 'checkin') return tr('签到获得');
+    if (c.primary_channel === 'starter') return tr('首发外观礼');
+    if (c.primary_channel === 'achievement' || c.source === 'achievement') {
+      var a = c.achievement_id && q().ACHIEVEMENTS
+        ? arr(q().ACHIEVEMENTS.achievements).filter(function (x) { return x.achievement_id === c.achievement_id; })[0]
+        : null;
+      return tr('成就解锁' + (a ? '·' + a.name : ''));
     }
-    return sourceCn(c.source);
+    if (c.source === 'shop' || c.secondary_channel === 'shop') {
+      return tr('金币 ' + num(c.price_coins != null ? c.price_coins : c.secondary_price_coins, 0));
+    }
+    var r = c.unlock_rule || {};
+    if (c.source === 'mastery' || c.primary_channel === 'mastery') {
+      var lvl = num(r.level, 10);
+      return tr('熟练度 ' + lvl + ' 解锁' + (r.hero_id ? '（' + heroName(r.hero_id) + '）' : ''));
+    }
+    return tr(sourceCn(c.source));
   }
 
   /* --------------------------- cardface styling -------------------------- */
@@ -305,6 +330,7 @@
     var accent = safeColor(p.accent, 'var(--copper-light)');
     var back = a.back;
     var img = (typeof back === 'string' && /^https?:\/\//i.test(back)) ? safeUrl(back) : '';
+    if (!img && typeof c.art === 'string' && /^assets\/cardbacks\/[a-z0-9_]+\.jpg$/i.test(c.art)) img = safeUrl(c.art);
     var vector = 'radial-gradient(circle at 50% 42%,' + accent + '55 0%,transparent 46%),' +
       'repeating-linear-gradient(45deg,transparent 0 9px,' + accent + '22 9px 10px),' +
       'repeating-linear-gradient(-45deg,transparent 0 9px,' + accent + '22 9px 10px),' +
@@ -467,6 +493,7 @@
     if (!el) return;
     el.innerHTML = html;
     try { syncTopCounters(); } catch (e) {}
+    try { syncCheckinEntry(); } catch (e) {}
   }
   function clearPackTimers() {
     for (var i = 0; i < ui.pack.timers.length; i++) clearTimeout(ui.pack.timers[i]);
@@ -506,6 +533,7 @@
   function shopViewSorted() {
     var L = led();
     var list = L && typeof L.getShopView === 'function' ? arr(L.getShopView()) : [];
+    list = list.filter(function (h) { return h.shopEligible !== false; });
     if (ui.shop.season !== 'all') {
       list = list.filter(function (h) { return String(h.season || '').toLowerCase() === String(ui.shop.season).toLowerCase(); });
     }
@@ -531,8 +559,9 @@
     else if (st === 'locked') badge = '<span class="qbs-ec-capsule qbs-ec-capsule-gray">' + esc(season) + ' 开启</span>';
     else if (st === 'insufficient') {
       badge = '<span class="qbs-ec-price qbs-ec-price-short">' + icon('coin') + '<span class="qbs-ec-num">' + num(h.price, 0) + '</span></span>' +
-        '<span class="qbs-ec-shortage">差 <b class="qbs-ec-num">' + num(h.shortage, 0) + '</b> · 约 <b class="qbs-ec-num">' +
-          num(h.gamesEstimate, 0) + '</b> 局可解锁</span>';
+        '<span class="qbs-ec-shortage">' + tr('差') + ' <b class="qbs-ec-num">' + num(h.shortage, 0) + '</b> · ' + tr('约') + ' <b class="qbs-ec-num">' +
+          num(h.gamesEstimate, 0) + '</b> ' + tr('局可解锁') + '</span>' +
+        '<button type="button" class="qbs-ec-go-match" data-act="shop-go-match">' + tr('去打一局') + '</button>';
     } else {
       badge = '<span class="qbs-ec-price">' + icon('coin') + '<span class="qbs-ec-num">' + num(h.price, 0) + '</span></span>' +
         '<span class="qbs-ec-estimate">约 <b class="qbs-ec-num">' + num(h.gamesEstimate, 0) + '</b> 局可解锁</span>';
@@ -605,10 +634,11 @@
         '</div>' +
         '<div class="qbs-ec-detail-foot">' +
           '<div class="qbs-ec-detail-price">' + (canBuy
-            ? icon('coin') + ' <span class="qbs-ec-num">' + price + '</span> 金币' +
-              (price > coins ? ' <em class="qbs-ec-shortage">差 <b class="qbs-ec-num">' + (price - coins) + '</b></em>' :
-               ' · 约 <b class="qbs-ec-num">' + num(item.gamesEstimate, 0) + '</b> 局可解锁')
-            : '<span class="qbs-ec-capsule qbs-ec-capsule-jade">' + esc(STATUS_CN[item.status] || '已拥有') + '</span>') + '</div>' +
+            ? icon('coin') + ' <span class="qbs-ec-num">' + price + '</span> ' + tr('金币') +
+              (price > coins ? ' <span class="qbs-ec-shortage">' + tr('差') + ' <b class="qbs-ec-num">' + (price - coins) + '</b></span>' +
+                '<button type="button" class="qbs-ec-go-match" data-act="shop-go-match">' + tr('去打一局') + '</button>' :
+               ' · ' + tr('约') + ' <b class="qbs-ec-num">' + num(item.gamesEstimate, 0) + '</b> ' + tr('局可解锁'))
+            : '<span class="qbs-ec-capsule qbs-ec-capsule-jade">' + esc(tr(STATUS_CN[item.status] || '已拥有')) + '</span>') + '</div>' +
           '<div class="qbs-ec-detail-btns">' + btns + '</div>' + unlocked +
         '</div>' +
       '</div>' +
@@ -619,14 +649,18 @@
     var s = L && typeof L.getState === 'function' ? L.getState() : {};
     var freeDone = arr(s.freeSlots).length >= freeSeasons().length;
     var pending = ShopUI.packPending();
+    var starter = L && typeof L.getStarterPackView === 'function' ? L.getStarterPackView() : null;
+    var remind = starter && starter.remainingCount === 1 ? tr('还差 1 件') : '';
     var list = shopViewSorted();
     var cards = list.map(shopCardHtml).join('');
     var bottom = '<div class="qbs-ec-shop-bottom">' +
       '<button type="button" class="qbs-ec-btn qbs-ec-btn-limit' + (freeDone ? '' : ' has-dot') + '" data-act="shop-free-select">' +
-        '限时：选贤' + (freeDone ? '（已完成 6/6）' : '（未完成 ' + arr(s.freeSlots).length + '/6）') + '</button>' +
-      (pending ? '<button type="button" class="qbs-ec-btn qbs-ec-btn-gold has-dot" data-act="shop-claim-pack">领取首局卡面自选包</button>' : '') +
+        tr('限时：选贤') + (freeDone ? '（已完成 6/6）' : '（未完成 ' + arr(s.freeSlots).length + '/6）') + '</button>' +
+      (pending ? '<button type="button" class="qbs-ec-btn qbs-ec-btn-gold has-dot" data-act="shop-claim-pack">' +
+        tr('领取首发外观礼') + (remind ? ' · <span class="qbs-ec-pack-remind">' + remind + '</span>' : '') + '</button>' : '') +
+      '<button type="button" class="qbs-ec-btn qbs-ec-btn-ghost" data-act="shop-checkin">' + tr('每日签到') + '</button>' +
       '<div class="qbs-ec-shop-links">' +
-        '<button type="button" class="qbs-ec-btn qbs-ec-btn-ghost" data-act="shop-cosmetics">卡面 · 卡背 · 成就</button>' +
+        '<button type="button" class="qbs-ec-btn qbs-ec-btn-ghost" data-act="shop-cosmetics">卡面 · 卡背 · 成就 · 签到</button>' +
         '<button type="button" class="qbs-ec-btn qbs-ec-btn-ghost" data-act="shop-go-codex">英雄图鉴</button>' +
       '</div>' +
     '</div>';
@@ -708,8 +742,17 @@
 
   /* ------------------------------ pack ---------------------------------- */
   function packPool() {
-    var pending = ShopUI.packPending();
-    var ids = pending && Array.isArray(pending.cosmeticIds) ? pending.cosmeticIds : [];
+    var L = led();
+    var ids = [];
+    if (ui.pack.secondMode) {
+      var pending = ShopUI.packPending();
+      ids = pending && Array.isArray(pending.cosmeticIds) ? pending.cosmeticIds : [];
+    } else {
+      var step = ui.pack.step === 'cardback' ? 'cardback' : 'cardface';
+      var view = L && typeof L.getStarterPackView === 'function' ? L.getStarterPackView() : null;
+      var info = view && view[step];
+      ids = info && Array.isArray(info.cosmeticIds) ? info.cosmeticIds : [];
+    }
     var out = [];
     for (var i = 0; i < ids.length; i++) {
       var c = cosmeticById(ids[i]);
@@ -722,52 +765,89 @@
     for (var i = 1; i <= 12; i++) out += '<i class="qbs-pack-dust d' + i + '"></i>';
     return out;
   }
+  function packStepBar() {
+    if (ui.pack.secondMode) return '';
+    var step = ui.pack.step;
+    return '<div class="qbs-ec-pack-step">' +
+      '<span class="' + (step === 'cardface' ? 'is-active' : 'is-done') + '">' + tr('① 选择卡面') + '</span>' +
+      '<i class="qbs-ec-pack-step-line"></i>' +
+      '<span class="' + (step === 'cardback' ? 'is-active' : '') + '">' + tr('② 选择卡背') + '</span>' +
+    '</div>';
+  }
+  function packPreviewHtml(chosen) {
+    if (ui.pack.step === 'cardback') {
+      return chosen
+        ? '<div class="qbs-cf-back-preview" style="' + esc(cardbackStyle(chosen)) + '"><div class="qbs-cf-back-inner"></div></div>'
+        : '';
+    }
+    return chosen ? cardfacePreviewHtml(chosen) : '';
+  }
   function packChooseHtml(pool) {
-    var selected = ui.pack.selectedId || (pool[0] && pool[0].cosmetic_id) || null;
+    if (ui.pack.claimedId) {
+      return '<div class="qbs-ec-pack-choose">' + packStepBar() +
+        '<div class="qbs-ec-pack-done"><span class="qbs-ec-seal">' + tr('已装备') + '</span>' +
+        '<p>' + esc(ui.pack.doneMessage || (tr('已装备【') + cosmeticName(ui.pack.claimedId) + tr('】，下一局生效'))) + '</p>' +
+        '<button type="button" class="qbs-ec-btn qbs-ec-btn-primary" data-act="pack-back">' + tr('返回主界面') + '</button></div></div>';
+    }
+    var key = ui.pack.step === 'cardback' ? 'selectedBackId' : 'selectedId';
+    var selected = ui.pack[key] || (pool[0] && pool[0].cosmetic_id) || null;
     var chosen = null;
     for (var i = 0; i < pool.length; i++) if (pool[i].cosmetic_id === selected) { chosen = pool[i]; break; }
     if (!chosen) chosen = pool[0] || null;
-    ui.pack.selectedId = chosen && chosen.cosmetic_id;
-    var pending = ShopUI.packPending() || {};
-    var days = num(cfg().pack && cfg().pack.pending_days, 7);
-    var remind = num(cfg().pack && cfg().pack.remind_before_days, 3);
+    ui.pack[key] = chosen && chosen.cosmetic_id;
+    var SP = cfg().starter_pack || {};
+    var P = cfg().pack || {};
+    var days = num(SP.pending_days, num(P.pending_days, 7));
+    var remind = num(SP.remind_before_days, num(P.remind_before_days, 3));
+    var isBack = ui.pack.step === 'cardback';
     var items = pool.map(function (c) {
-      var on = c.cosmetic_id === ui.pack.selectedId;
-      return '<button type="button" class="qbs-ec-pack-item' + (on ? ' is-selected' : '') + '" data-act="pack-pick" data-cosmetic-id="' +
-        esc(c.cosmetic_id) + '" style="' + esc(cardfaceVars(c)) + '">' +
-        '<div class="qbs-ec-pack-thumb"><div class="qbs-cf-frame"></div>' +
+      var on = c.cosmetic_id === ui.pack[key];
+      var thumb = isBack
+        ? '<div class="qbs-ec-pack-thumb qbs-ec-cb-thumb" style="' + esc(cardbackStyle(c)) + '"><div class="qbs-cf-back-inner"></div>' +
+          (on ? '<span class="qbs-ec-pack-seal">已选中</span>' : '') + '</div>'
+        : '<div class="qbs-ec-pack-thumb"><div class="qbs-cf-frame"></div>' +
           '<div class="qbs-cf-art"><div class="qbs-cf-art-bg" style="background-image:linear-gradient(180deg,rgba(0,0,0,.08),rgba(0,0,0,.4)),url(\'' +
           esc(cfArtUrl(c, 'strike', 'hand')) + '\')"></div></div>' +
-          (on ? '<span class="qbs-ec-pack-seal">已选中</span>' : '') +
-        '</div>' +
+          (on ? '<span class="qbs-ec-pack-seal">已选中</span>' : '') + '</div>';
+      return '<button type="button" class="qbs-ec-pack-item' + (on ? ' is-selected is-picked' : '') +
+        '" data-act="pack-pick" data-cosmetic-id="' + esc(c.cosmetic_id) + '"' +
+        (isBack ? '' : ' style="' + esc(cardfaceVars(c)) + '"') + '>' + thumb +
         '<div class="qbs-ec-pack-item-name">' + esc(c.name) + '</div>' +
         '<div class="qbs-ec-pack-item-tier">' + esc(tierCn(c.tier)) + '</div>' +
       '</button>';
     }).join('');
-    return '<div class="qbs-ec-pack-choose">' +
-      '<div class="qbs-ec-pack-preview">' +
-        '<div class="qbs-ec-pack-title">选择一套卡面 · 可先预览真实牌面</div>' +
-        (chosen ? cardfacePreviewHtml(chosen) : '') +
-        '<div class="qbs-ec-pack-note">选中即得，不可退换、不可折算金币；领取后立即装备到当前主用英雄。</div>' +
-      '</div>' +
-      '<div class="qbs-ec-pack-right">' +
-        '<div class="qbs-ec-pack-count">共 <b class="qbs-ec-num">' + pool.length + '</b> 套可选 · 有效期 ' + days + ' 天（到期前 ' + remind + ' 天提醒）</div>' +
-        '<div class="qbs-ec-pack-grid">' + items + '</div>' +
-        '<div class="qbs-ec-pack-actions">' +
-          '<button type="button" class="qbs-ec-btn qbs-ec-btn-primary" data-act="pack-confirm"' + (chosen ? '' : ' disabled') + '>确认装备</button>' +
-          '<button type="button" class="qbs-ec-btn qbs-ec-btn-ghost" data-act="pack-defer">稍后</button>' +
+    var title = ui.pack.secondMode ? tr('领取 50 局全体自选包 · 选择一套卡面')
+      : (isBack ? tr('第二步：选择一张卡背 · 可先预览') : tr('第一步：选择一套卡面 · 可先预览真实牌面'));
+    var L = led();
+    var starter = L && typeof L.getStarterPackView === 'function' ? L.getStarterPackView() : null;
+    return '<div class="qbs-ec-pack-choose">' + packStepBar() +
+      '<div class="qbs-ec-pack-flip' + (ui.pack.flip ? ' is-flipping' : '') + '">' +
+      '<div class="qbs-ec-pack-preview-side">' +
+        '<div class="qbs-ec-pack-preview"><div class="qbs-ec-pack-title">' + title + '</div>' +
+          (chosen ? packPreviewHtml(chosen) : '') +
+          '<div class="qbs-ec-pack-note">' + tr('选中即得，不可退换、不可折算金币；两步完成后同时装备到当前主用英雄。') + '</div>' +
         '</div>' +
       '</div>' +
+      '<div class="qbs-ec-pack-right">' +
+        '<div class="qbs-ec-pack-count">' + tr('共') + ' <b class="qbs-ec-num">' + pool.length + '</b> ' + tr('套可选 · 有效期') + ' ' + days +
+          ' ' + tr('天（到期前') + ' ' + remind + ' ' + tr('天提醒）') + '</div>' +
+        '<div class="qbs-ec-pack-grid">' + items + '</div>' +
+        '<div class="qbs-ec-pack-actions">' +
+          '<button type="button" class="qbs-ec-btn qbs-ec-btn-primary" data-act="pack-confirm"' + (chosen ? '' : ' disabled') + '>' +
+            tr(isBack ? '确认卡背并完成' : '确认卡面，翻面选卡背') + '</button>' +
+          '<button type="button" class="qbs-ec-btn qbs-ec-btn-ghost" data-act="pack-defer">' + tr('稍后') + '</button>' +
+        '</div>' +
+      '</div></div>' +
       (ui.pack.confirm ? modalHtml({
-        title: '确认装备',
-        html: '确认装备【' + esc(cosmeticName(ui.pack.selectedId)) + '】？<br>确认后不可更换；下一局生效。',
-        okAct: 'pack-confirm-yes', okText: '确认装备', cancelAct: 'pack-confirm-no', maskAct: 'pack-confirm-no'
+        title: tr('确认选择'),
+        html: tr('确认选择【' + esc(cosmeticName(ui.pack[key])) + '】？') + '<br>' +
+          tr(isBack ? '确认后不可更换，两步完成后同时装备；下一局生效。' : '确认后不可更换，下一步翻面选择卡背；下一局生效。'),
+        okAct: 'pack-confirm-yes', okText: tr('确认装备'), cancelAct: 'pack-confirm-no', maskAct: 'pack-confirm-no'
       }) : '') +
-      (ui.pack.claimedId ? '<div class="qbs-ec-pack-done"><span class="qbs-ec-seal">已装备</span>' +
-        '<p>已装备【' + esc(cosmeticName(ui.pack.claimedId)) + '】，下一局生效</p>' +
-        '<button type="button" class="qbs-ec-btn qbs-ec-btn-primary" data-act="pack-back">返回主界面</button></div>' : '') +
-      (ui.pack.deferred ? '<div class="qbs-ec-pack-done"><p>已存入「待领取」，主界面右上红点提示，有效期 ' + days + ' 天，到期前 ' + remind + ' 天提醒一次。</p>' +
-        '<button type="button" class="qbs-ec-btn qbs-ec-btn-primary" data-act="pack-back">返回主界面</button></div>' : '') +
+      (ui.pack.deferred ? '<div class="qbs-ec-pack-done"><p>' +
+        (starter && starter.remainingCount === 1 ? '<span class="qbs-ec-pack-remind">' + tr('还差 1 件') + '</span> · ' : '') +
+        tr('已存入「待领取」，主界面右上红点提示，有效期') + ' ' + days + ' ' + tr('天，到期前') + ' ' + remind + ' ' + tr('天提醒一次。') +
+        '</p><button type="button" class="qbs-ec-btn qbs-ec-btn-primary" data-act="pack-back">' + tr('返回主界面') + '</button></div>' : '') +
     '</div>';
   }
   function renderPack() {
@@ -778,7 +858,7 @@
       body = '<div class="qbs-ec-pack-stage p1" data-role="qbs-pack-stage-1">' +
         '<div class="qbs-pack-shake"><div class="qbs-pack-envelope"><div class="qbs-pack-crest">七步杀</div></div>' +
         '<div class="qbs-pack-dust-field">' + packDust() + '</div></div>' +
-        '<div class="qbs-pack-caption">首局卡面自选包 · 落地</div></div>';
+        '<div class="qbs-pack-caption">' + tr('首发外观礼 · 一次开包（卡面 1 + 卡背 1） · 落地') + '</div></div>';
     } else if (phase === 2) {
       var preview = pool.slice(0, 6).map(function (c, i) {
         var x = Math.round((i - 2.5) * 128);
@@ -790,20 +870,20 @@
       body = '<div class="qbs-ec-pack-stage p2" data-role="qbs-pack-stage-2">' +
         '<div class="qbs-pack-beam"></div><div class="qbs-pack-crack"></div>' +
         '<div class="qbs-pack-arc">' + preview + '</div>' +
-        '<button type="button" class="qbs-ec-btn qbs-ec-btn-primary qbs-pack-expand" data-act="pack-expand">全部展开</button></div>';
+        '<button type="button" class="qbs-ec-btn qbs-ec-btn-primary qbs-pack-expand" data-act="pack-expand">' + tr('全部展开') + '</button></div>';
     } else {
       body = packChooseHtml(pool);
     }
-    body += '<button type="button" class="qbs-ec-pack-skip" data-act="pack-skip">跳过演出</button>';
-    paint(screenShell('pack', '首局卡面自选包', 'pack-back', body));
+    body += '<button type="button" class="qbs-ec-pack-skip" data-act="pack-skip">' + tr('跳过演出') + '</button>';
+    paint(screenShell('pack', tr('首发外观礼 · 卡面 + 卡背'), 'pack-back', body));
   }
 
   /* ----------------------------- cosmetics ------------------------------ */
   function cosTabBar() {
     var T = [
-      { id: 'cardface', label: '卡面' }, { id: 'cardback', label: '卡背' },
-      { id: 'achievement', label: '成就' }, { id: 'appearance', label: '外观' },
-      { id: 'studio', label: '工坊' }
+      { id: 'cardface', label: tr('卡面') }, { id: 'cardback', label: tr('卡背') },
+      { id: 'checkin', label: tr('签到') }, { id: 'achievement', label: tr('成就') },
+      { id: 'appearance', label: tr('外观') }, { id: 'studio', label: tr('工坊') }
     ];
     return '<div class="qbs-ec-tabs">' + T.map(function (t) {
       return '<button type="button" class="qbs-ec-tab' + (ui.cosmetics.tab === t.id ? ' is-active' : '') +
@@ -838,8 +918,10 @@
     });
     var grid = tiers.map(function (t) {
       var cardsHtml = groups[t].map(function (c) {
-        var canBuy = c.source === 'shop' && (c.tier === 'common' || c.tier === 'fine');
+        var canBuy = (c.primary_channel === 'shop' || c.secondary_channel === 'shop') &&
+          (c.tier === 'common' || c.tier === 'fine') && c.price_coins != null;
         var on = c.cosmetic_id === ui.cosmetics.selectedId;
+        /* 唯一主渠道：每件藏品只渲染一个获取入口按钮，其余渠道不并列。 */
         var btn = c.equippedDefault
           ? '<button type="button" class="qbs-ec-mini-btn" data-act="cos-unequip" data-cosmetic-id="' + esc(c.cosmetic_id) + '">卸下</button>'
           : (c.owned
@@ -855,7 +937,7 @@
             (c.equippedDefault ? '<span class="qbs-ec-equipped-tag">已装备</span>' : '') +
           '</div>' +
           '<div class="qbs-ec-cos-name">' + esc(c.name) + '</div>' +
-          '<div class="qbs-ec-cos-meta">' + esc(motionCn(motionLevel(c))) + ' · ' + esc(sourceCn(c.source)) + '</div>' +
+          '<div class="qbs-ec-cos-meta">' + esc(motionCn(motionLevel(c))) + ' · ' + esc(unlockText(c)) + '</div>' +
           '<div class="qbs-ec-cos-foot">' + btn + '</div>' +
         '</div>';
       }).join('');
@@ -871,7 +953,8 @@
     var chosen = cosPickById(catalog, ui.cosmetics.selectedId);
     ui.cosmetics.selectedId = chosen && chosen.cosmetic_id;
     var items = catalog.map(function (c) {
-      var canBuy = c.source === 'shop' && (c.tier === 'common' || c.tier === 'fine');
+      var canBuy = (c.primary_channel === 'shop' || c.secondary_channel === 'shop') &&
+        (c.tier === 'common' || c.tier === 'fine') && c.price_coins != null;
       var on = c.cosmetic_id === ui.cosmetics.selectedId;
       var btn = c.equippedDefault
         ? '<button type="button" class="qbs-ec-mini-btn" data-act="cos-unequip" data-cosmetic-id="' + esc(c.cosmetic_id) + '">卸下</button>'
@@ -891,6 +974,46 @@
     return '<div class="qbs-ec-cos-split">' + cosPreviewBlock(chosen, 'cardback') +
       '<div class="qbs-ec-cos-list"><div class="qbs-ec-cos-note">卡背对对手可见 · 熟练度 10 级解锁专属稀有卡背</div>' +
       '<div class="qbs-ec-cos-grid">' + items + '</div></div></div>';
+  }
+  function cosCheckinTab() {
+    var L = led();
+    var v = L && typeof L.getCheckinView === 'function' ? L.getCheckinView() : {};
+    var days = arr(v.daily).map(function (d) {
+      var cls = d.status === 'done' ? 'is-done' : (d.status === 'is-today' ? 'is-today' : '');
+      return '<div class="qbs-ec-checkin-day ' + cls + '">' +
+        '<div class="qbs-ec-checkin-day-label">D' + num(d.day, 0) + '</div>' +
+        '<div class="qbs-ec-checkin-reward">' + esc(tr(d.label || '签到进度 +1')) + '</div>' +
+        '<div class="qbs-ec-checkin-state">' + esc(tr(d.status === 'done' ? '已领' : (d.status === 'is-today' ? '今日' : '待领'))) + '</div>' +
+      '</div>';
+    }).join('');
+    var months = arr(v.monthly).map(function (m) {
+      return '<div class="qbs-ec-checkin-month-item' + (m.claimed ? ' is-done' : '') + '">' +
+        '<b>' + esc(tr('累计 ' + num(m.days, 0) + ' 天')) + '</b><span>' + esc(tr(m.label || '')) + '</span>' +
+        (m.claimed ? '<em>' + tr('已领') + '</em>' : '') + '</div>';
+    }).join('');
+    var pct = Math.max(0, Math.min(100, Math.round(num(v.cycleDay, 0) / num(cfg().checkin && cfg().checkin.cycle_days, 7) * 100)));
+    var choiceHtml = v.pendingChoice ? '<div class="qbs-ec-checkin-choice">' +
+      '<p>' + tr('月度精制自选 · 请选择 1 件（有效期 7 天）') + '</p>' +
+      '<div class="qbs-ec-checkin-choice-grid">' + arr(v.pendingChoice.cosmeticIds).map(function (id) {
+        var c = cosmeticById(id);
+        return c ? '<button type="button" class="qbs-ec-btn qbs-ec-btn-ghost" data-act="cos-checkin-choose" data-cosmetic-id="' +
+          esc(id) + '">' + esc(c.name) + '</button>' : '';
+      }).join('') + '</div></div>' : '';
+    return '<div class="qbs-ec-checkin-page">' +
+      '<div class="qbs-ec-checkin-progress"><div class="qbs-ec-checkin-bar"><div class="qbs-ec-checkin-fill" style="width:' + pct + '%"></div></div>' +
+        '<div class="qbs-ec-checkin-stat">' + tr('七日循环 D') + num(v.cycleDay, 0) + '/7 · ' + tr('累计天数') + ' ' +
+          num(v.totalDays, 0) + ' · ' + tr('本月累计') + ' ' + num(v.monthDays, 0) + '</div></div>' +
+      '<div class="qbs-ec-checkin-days">' + days + '</div>' +
+      '<div class="qbs-ec-checkin-actions">' +
+        (v.canCheckin ? '<button type="button" class="qbs-ec-btn qbs-ec-btn-primary" data-act="cos-checkin">' + tr('今日签到') + '</button>'
+          : '<span class="qbs-ec-capsule qbs-ec-capsule-jade">' + tr('今日已签到') + '</span>') +
+        (v.makeupAvailable ? '<button type="button" class="qbs-ec-btn qbs-ec-btn-ghost" data-act="cos-checkin-makeup">' +
+          tr('补签 · 仅补累计天数 · 本周剩余 ' + (num(v.makeupMax, 2) - num(v.makeupUsed, 0)) + ' 次') + '</button>' : '') +
+      '</div>' +
+      '<div class="qbs-ec-checkin-month">' + months + '</div>' +
+      choiceHtml +
+      '<div class="qbs-ec-checkin-note">' + tr('签到仅发放外观与累计天数进度；补签不消耗任何货币。') + '</div>' +
+    '</div>';
   }
   function isSpyAchievement(a) {
     var txt = String(a.group || '') + ' ' + JSON.stringify(a.condition || {}) + ' ' + String(a.name || '') + ' ' + String(a.desc || '');
@@ -997,6 +1120,7 @@
     var body = '';
     if (tab === 'cardface') body = cosCardfaceTab();
     else if (tab === 'cardback') body = cosCardbackTab();
+    else if (tab === 'checkin') body = cosCheckinTab();
     else if (tab === 'achievement') body = cosAchievementTab();
     else if (tab === 'appearance') body = cosAppearanceTab();
     else body = cosStudioTab();
@@ -1036,7 +1160,7 @@
       : (result.dayCapReached ? '<div class="qbs-ec-settle-cap">今日已达上限，明日 0 点重置</div>' : '');
     var packBtn = result.packTriggered
       ? '<button type="button" class="qbs-ec-btn qbs-ec-btn-gold" data-act="settle-pack">' +
-        (result.packTriggered === 'second' ? '领取 50 局全体自选包' : '领取首局卡面自选包') + '</button>'
+        tr(result.packTriggered === 'second' ? '领取 50 局全体自选包' : '领取首发外观礼（卡面 + 卡背）') + '</button>'
       : '';
     return '<div class="qbs-ec-settle" data-role="qbs-settle">' +
       '<div class="qbs-ec-settle-head"><h2>本局结算</h2>' +
@@ -1058,6 +1182,60 @@
   }
 
   /* ---------------------------- public API ------------------------------ */
+  function checkinEntryHtml() {
+    var L = led();
+    var cv = L && typeof L.getCheckinView === 'function' ? L.getCheckinView() : {};
+    var sp = L && typeof L.getStarterPackView === 'function' ? L.getStarterPackView() : null;
+    var remind = sp && sp.remainingCount === 1 ? tr('还差 1 件') : '';
+    var dot = cv.canCheckin !== false;
+    return '<button type="button" class="qbs-ec-checkin-entry' + (dot ? '' : ' is-done') + '" data-act="cos-checkin-entry">' +
+      tr('签到') +
+      '<i class="qbs-ec-checkin-dot' + (dot ? '' : ' is-hidden') + '"' + (dot ? '' : ' hidden') + '></i>' +
+      (sp && sp.needRemind ? '<i class="qbs-ec-pack-dot' + (remind ? '' : ' is-hidden') + '"' + (remind ? '' : ' hidden') + '></i>' : '') +
+      (remind ? '<span class="qbs-ec-pack-remind">' + remind + '</span>' : '') +
+    '</button>';
+  }
+  function openCheckin() {
+    sfx('button');
+    if (q().Main && typeof q().Main.showEconomy === 'function') {
+      q().Main.showEconomy('cosmetics', { tab: 'checkin' });
+    } else {
+      ShopUI.renderScreen('cosmetics', { tab: 'checkin' });
+    }
+  }
+  function syncCheckinEntry() {
+    try {
+      if (!document || !document.body) return;
+      var node = document.getElementById('qbs-ec-checkin-entry');
+      var menuVisible = !ui.current || ui.current === 'menu' || ui.current === 'settlement';
+      if (!node) {
+        if (!menuVisible) return;
+        node = document.createElement('div');
+        node.id = 'qbs-ec-checkin-entry';
+        document.body.appendChild(node);
+      }
+      node.innerHTML = checkinEntryHtml();
+      node.style.display = menuVisible ? '' : 'none';
+      if (!node._qbsBound) {
+        node._qbsBound = true;
+        node.addEventListener('click', function (e) {
+          var t = e && e.target;
+          if (t && t.closest && t.closest('[data-act="cos-checkin-entry"]')) openCheckin();
+        });
+      }
+    } catch (e) {}
+  }
+  function goMenu() {
+    ui.current = null;
+    ui.pack.phase = 1;
+    syncCheckinEntry();
+    if (typeof opts.onShowMenu === 'function') { safeCall(opts.onShowMenu); return; }
+    try {
+      if (q().Main && typeof q().Main.showMenu === 'function') q().Main.showMenu();
+    } catch (e) {}
+  }
+  ShopUI.renderCheckinEntry = checkinEntryHtml;
+  ShopUI.syncCheckinEntry = syncCheckinEntry;
   ShopUI.install = function (o) {
     o = o || {};
     opts.rootEl = o.rootEl || document.getElementById('app');
@@ -1068,6 +1246,7 @@
     opts.onBackToCodex = o.onBackToCodex || null;
     ui.lastCoins = null;
     ui.lastPoints = null;
+    syncCheckinEntry();
     return ShopUI;
   };
   ShopUI.renderScreen = function (name, params) {
@@ -1082,11 +1261,20 @@
       ui.free.confirm = false;
       renderFreeSelect();
     } else if (name === 'pack') {
+      var Ld = led();
+      var st = Ld && typeof Ld.getState === 'function' ? Ld.getState() : {};
+      ui.pack.secondMode = !!(st.pendingPack && st.pendingPack.kind === 'second');
+      var starterView = Ld && typeof Ld.getStarterPackView === 'function' ? Ld.getStarterPackView() : null;
+      ui.pack.step = !ui.pack.secondMode && starterView && starterView.remainingSteps && starterView.remainingSteps.length
+        ? starterView.remainingSteps[0] : 'cardface';
+      ui.pack.flip = false;
       ui.pack.confirm = false;
       ui.pack.claimedId = null;
       ui.pack.deferred = false;
+      ui.pack.doneMessage = '';
       ui.pack.phase = 1;
       ui.pack.selectedId = null;
+      ui.pack.selectedBackId = null;
       renderPack();
       packStageTimer(function () { ui.pack.phase = 2; renderPack(); }, 1200);
       packStageTimer(function () { if (ui.pack.phase === 2) { /* stage 2 holds until 全部展开 */ } }, 2000);
@@ -1096,6 +1284,7 @@
       setActiveHero(ui.cosmetics.selectedHeroId || 'default');
       renderCosmetics();
     }
+    syncCheckinEntry();
     return ui.current;
   };
   ShopUI.packPending = function () {
@@ -1147,10 +1336,11 @@
 
   function handleShop(act, node) {
     var L = led();
-    if (act === 'shop-back') { safeCall(opts.onShowMenu); return true; }
+    if (act === 'shop-back') { if (QBS.UIRouter) QBS.UIRouter.handleBack(); else goMenu(); return true; }
     if (act === 'shop-go-codex') { safeCall(opts.onBackToCodex); return true; }
     if (act === 'shop-go-match') { safeCall(opts.onStartMatch); return true; }
     if (act === 'shop-cosmetics') { sfx('button'); ShopUI.renderScreen('cosmetics'); return true; }
+    if (act === 'shop-checkin') { sfx('button'); ShopUI.renderScreen('cosmetics', { tab: 'checkin' }); return true; }
     if (act === 'shop-free-select') { sfx('button'); ShopUI.renderScreen('free-select'); return true; }
     if (act === 'shop-claim-pack') { sfx('button'); ShopUI.renderScreen('pack'); return true; }
     if (act === 'shop-modal-close' || act === 'shop-buy-no') { closeModal(); return true; }
@@ -1208,7 +1398,7 @@
   }
   function handleFree(act, node) {
     var L = led();
-    if (act === 'free-back') { sfx('button'); ShopUI.renderScreen('shop'); return true; }
+    if (act === 'free-back') { sfx('button'); if (QBS.UIRouter) QBS.UIRouter.handleBack(); else ShopUI.renderScreen('shop'); return true; }
     if (act === 'free-pick') {
       ui.free.picks[attr(node, 'data-season')] = attr(node, 'data-hero-id');
       sfx('button'); renderFreeSelect(); return true;
@@ -1234,33 +1424,68 @@
   }
   function handlePack(act, node) {
     var L = led();
-    if (act === 'pack-back') { clearPackTimers(); safeCall(opts.onShowMenu); return true; }
+    if (act === 'pack-back') { clearPackTimers(); if (QBS.UIRouter) QBS.UIRouter.handleBack(); else goMenu(); return true; }
     if (act === 'pack-skip' || act === 'pack-expand') {
       clearPackTimers(); ui.pack.phase = 3; sfx('pack_open'); renderPack(); return true;
     }
-    if (act === 'pack-pick') { ui.pack.selectedId = attr(node, 'data-cosmetic-id'); sfx('button'); renderPack(); return true; }
+    var step = ui.pack.step === 'cardback' ? 'cardback' : 'cardface';
+    var pickKey = step === 'cardback' ? 'selectedBackId' : 'selectedId';
+    if (act === 'pack-pick') { ui.pack[pickKey] = attr(node, 'data-cosmetic-id'); sfx('button'); renderPack(); return true; }
     if (act === 'pack-confirm') { ui.pack.confirm = true; sfx('button'); renderPack(); return true; }
     if (act === 'pack-confirm-no') { ui.pack.confirm = false; renderPack(); return true; }
     if (act === 'pack-confirm-yes') {
-      var id = ui.pack.selectedId;
+      var id = ui.pack[pickKey];
       ui.pack.confirm = false;
       var s = L && typeof L.getState === 'function' ? L.getState() : {};
-      var heroId = (arr(s.freeSlots)[0] || arr(s.ownedHeroes)[0] || 'default');
+      var sv = !ui.pack.secondMode && L && typeof L.getStarterPackView === 'function' ? L.getStarterPackView() : null;
+      var heroId = (sv && sv.heroId && sv.heroId !== 'default') ? sv.heroId
+        : (arr(s.freeSlots)[0] || arr(s.ownedHeroes)[0] || 'default');
+      if (!ui.pack.secondMode && L && typeof L.claimStarterStep === 'function') {
+        var r = L.claimStarterStep(step, id, heroId);
+        if (!r || !r.ok) { renderPack(); return failResult(r, '领取失败'); }
+        setActiveHero(r.heroId || heroId);
+        if (step === 'cardface') {
+          ui.pack.step = 'cardback';
+          ui.pack.selectedBackId = null;
+          ui.pack.flip = true;
+          sfx('pack_open');
+          renderPack();
+          packStageTimer(function () { ui.pack.flip = false; if (ui.pack.phase === 3) renderPack(); }, 600);
+          return true;
+        }
+        ui.pack.flip = false;
+        ui.pack.claimedId = r.cosmeticId || id;
+        ui.pack.doneMessage = r.message || (tr('已装备【') + cosmeticName(r.cosmeticId || id) + tr('】，下一局生效'));
+        sfx('equip');
+        notify(ui.pack.doneMessage);
+        renderPack();
+        syncRender();
+        return true;
+      }
       var res = L && typeof L.claimPack === 'function' ? L.claimPack(id, heroId) : { ok: false, error: '账本未就绪' };
       if (!res || !res.ok) { renderPack(); return failResult(res, '领取失败'); }
       ui.pack.claimedId = id;
+      ui.pack.doneMessage = tr('已装备【') + cosmeticName(id) + tr('】，下一局生效');
       setActiveHero(heroId);
       sfx('equip');
-      notify('已装备【' + cosmeticName(id) + '】，下一局生效');
+      notify(ui.pack.doneMessage);
       renderPack();
       syncRender();
       return true;
     }
     if (act === 'pack-defer') {
-      var d = L && typeof L.deferPack === 'function' ? L.deferPack() : { ok: false, error: '账本未就绪' };
+      var days = num((cfg().starter_pack || {}).pending_days, num((cfg().pack || {}).pending_days, 7));
+      var d;
+      if (!ui.pack.secondMode && L && typeof L.deferStarterStep === 'function') {
+        d = L.deferStarterStep(step);
+      } else {
+        d = L && typeof L.deferPack === 'function' ? L.deferPack() : { ok: false, error: '账本未就绪' };
+      }
       if (!d || !d.ok) return failResult(d, '稍后领取失败');
       ui.pack.deferred = true;
-      notify('已存入待领取，有效期 7 天，到期前 3 天提醒');
+      var sv2 = !ui.pack.secondMode && L && typeof L.getStarterPackView === 'function' ? L.getStarterPackView() : null;
+      notify((sv2 && sv2.remainingCount === 1 ? tr('还差 1 件') + ' · ' : '') +
+        tr('已存入待领取，有效期') + ' ' + days + ' ' + tr('天，到期前 3 天提醒'));
       renderPack();
       return true;
     }
@@ -1268,7 +1493,36 @@
   }
   function handleCos(act, node) {
     var L = led();
-    if (act === 'cos-back') { safeCall(opts.onShowMenu); return true; }
+    if (act === 'cos-back') { if (QBS.UIRouter) QBS.UIRouter.handleBack(); else goMenu(); return true; }
+    if (act === 'cos-checkin-entry') { openCheckin(); return true; }
+    if (act === 'cos-checkin') {
+      var r = L && typeof L.claimCheckin === 'function' ? L.claimCheckin() : { ok: false, error: '账本未就绪' };
+      if (!r || !r.ok) return failResult(r, '签到失败');
+      sfx('button');
+      notify(r.message || '签到进度 +1');
+      renderCosmetics();
+      syncCheckinEntry();
+      return true;
+    }
+    if (act === 'cos-checkin-makeup') {
+      var mr = L && typeof L.claimCheckin === 'function' ? L.claimCheckin({ makeup: true }) : { ok: false, error: '账本未就绪' };
+      if (!mr || !mr.ok) return failResult(mr, '补签失败');
+      sfx('button');
+      notify(mr.message || '补签成功：累计天数 +1');
+      renderCosmetics();
+      syncCheckinEntry();
+      return true;
+    }
+    if (act === 'cos-checkin-choose') {
+      var cid = attr(node, 'data-cosmetic-id');
+      var cr = L && typeof L.claimCheckinChoice === 'function' ? L.claimCheckinChoice(cid) : { ok: false, error: '账本未就绪' };
+      if (!cr || !cr.ok) return failResult(cr, '领取失败');
+      sfx('equip');
+      notify(cr.message || ('已获得「' + cosmeticName(cid) + '」'));
+      renderCosmetics();
+      syncRender();
+      return true;
+    }
     if (act === 'cos-tab') { ui.cosmetics.tab = attr(node, 'data-tab'); ui.cosmetics.selectedId = null; sfx('button'); renderCosmetics(); return true; }
     if (act === 'cos-pick') { ui.cosmetics.selectedId = attr(node, 'data-cosmetic-id'); sfx('button'); renderCosmetics(); return true; }
     if (act === 'cos-hero') { ui.cosmetics.selectedHeroId = node.value; setActiveHero(node.value); renderCosmetics(); return true; }
@@ -1374,7 +1628,7 @@
     if (act === 'settle-menu' || act === 'settle-close') {
       var panel = document.querySelector('[data-role="qbs-settle"]');
       if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
-      safeCall(opts.onShowMenu);
+      goMenu();
       return true;
     }
     return false;

@@ -761,3 +761,185 @@
 }
 .qbs-ec-settle-ach-card span { display: inline-flex; align-items: center; gap: 4px; color: var(--vermilion-deep); }
 .qbs-ec-settle-actions { margin-top: 18px; display: flex; justify-content: flex-end; gap: 12px; }
+
+/* =============================================================
+   Phase 6 · 签到入口 / 签到页签 / 首发外观礼两步 / 金币通道补充
+   追加组件只作用于新类名，不改动既有元素盒模型与字号。
+   ============================================================= */
+
+/* ---------- 主界面右上签到入口与待领取提示 ---------- */
+/* 视口级挂载容器（main.js/ShopUI 挂到 document.body），按 #stage 缩放对齐设计坐标 */
+#qbs-ec-checkin-entry {
+  position: absolute; z-index: 12; pointer-events: auto;
+  top: calc((100vh - 900px * var(--qbs-stage-scale, 1)) / 2 + 14px * var(--qbs-stage-scale, 1));
+  right: calc((100vw - 1600px * var(--qbs-stage-scale, 1)) / 2 + 102px * var(--qbs-stage-scale, 1));
+  transform: scale(var(--qbs-stage-scale, 1)); transform-origin: top right;
+}
+.qbs-ec-checkin-entry {
+  position: relative;
+  min-height: 48px; min-width: 132px; padding: 0 18px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: linear-gradient(180deg, rgba(55,37,20,.82), rgba(17,11,7,.88));
+  border: 1px solid var(--gold-dim-2); border-radius: 24px;
+  color: var(--warm-white-2); font-family: "QBS Sans"; font-size: 15px; font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255,240,190,.15), 0 4px 12px rgba(0,0,0,.42);
+  cursor: pointer;
+}
+.qbs-ec-checkin-entry:active { transform: translateY(1px); }
+/* 未签到红点：1.2s 轻跳一次，签完消失且不常驻 */
+.qbs-ec-checkin-dot, .qbs-ec-pack-dot {
+  position: absolute; right: 6px; top: 4px; width: 12px; height: 12px;
+  border-radius: 50%; background: var(--vermilion);
+  border: 2px solid var(--paper); box-shadow: 0 0 8px rgba(176,74,60,.72);
+  pointer-events: none; opacity: 1;
+}
+.qbs-ec-checkin-dot { animation: qbs-ec-checkin-bounce 1.2s ease-out 1; }
+@keyframes qbs-ec-checkin-bounce {
+  0% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(-7px) scale(1.22); }
+  55% { transform: translateY(0) scale(1); }
+  75% { transform: translateY(-3px) scale(1.08); }
+  100% { transform: translateY(0) scale(1); }
+}
+.qbs-ec-checkin-dot[hidden], .qbs-ec-checkin-dot.is-hidden,
+.qbs-ec-pack-dot[hidden], .qbs-ec-pack-dot.is-hidden,
+.qbs-ec-pack-remind[hidden], .qbs-ec-pack-remind.is-hidden,
+.qbs-ec-checkin-entry.is-done .qbs-ec-checkin-dot { display: none; animation: none; }
+/* 待领取红点与「还差 1 件」提醒（与签到红点分离，不常驻签到提示） */
+.qbs-ec-pack-dot { right: 22px; top: 4px; animation: qbs-ec-checkin-bounce 1.2s ease-out 1; }
+.qbs-ec-pack-remind {
+  position: absolute; right: 6px; top: -16px; z-index: 13;
+  padding: 2px 8px; background: var(--paper-glass); border: 1px solid var(--vermilion);
+  color: var(--vermilion-deep); font-family: "QBS Sans"; font-size: 11px; font-weight: 700;
+  white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.35);
+}
+.qbs-ec-pack-done .qbs-ec-pack-remind {
+  position: static; display: inline-block; margin: 0 6px; vertical-align: middle;
+}
+
+/* ---------- 签到页签：无货币图标 / 无货币色块暗示 ---------- */
+.qbs-ec-checkin-page {
+  position: absolute; left: 24px; right: 24px; top: 92px; bottom: 80px; z-index: 5;
+  overflow-y: auto; padding: 18px 22px 24px;
+  background: var(--paper-glass); border: 2px solid var(--copper-deep);
+  color: var(--paper-ink); font-family: "QBS Sans";
+}
+.qbs-ec-checkin-progress {
+  display: flex; align-items: center; gap: 14px; margin-bottom: 18px;
+  padding: 10px 14px; background: rgba(74,59,42,.08); border: 1px solid var(--paper-line);
+  color: var(--master-brown); font-size: 14px; font-weight: 700;
+}
+.qbs-ec-checkin-progress .qbs-ec-checkin-bar {
+  flex: 1; height: 10px; background: rgba(74,59,42,.16);
+  border: 1px solid var(--copper-deep); overflow: hidden;
+}
+.qbs-ec-checkin-progress .qbs-ec-checkin-fill {
+  height: 100%; background: linear-gradient(90deg, var(--faction-s2-dim), var(--faction-s2));
+}
+.qbs-ec-checkin-days {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; margin-bottom: 20px;
+}
+.qbs-ec-checkin-day {
+  position: relative; min-height: 176px; padding: 12px 10px;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  background: var(--paper); border: 2px solid var(--copper-deep);
+  color: var(--paper-ink); font-family: "QBS Sans";
+  box-shadow: 0 4px 10px rgba(0,0,0,.12);
+}
+.qbs-ec-checkin-day:not(.is-done):not(.is-today):not(.is-makeup) { opacity: .94; }
+.qbs-ec-checkin-day.is-done {
+  border-color: var(--faction-s2); background: rgba(62,166,106,.12);
+  box-shadow: inset 0 0 0 1px var(--faction-s2-dim);
+}
+.qbs-ec-checkin-day.is-today {
+  border-color: var(--vermilion); box-shadow: 0 0 14px rgba(140,43,34,.28), inset 0 0 0 1px var(--vermilion);
+  transform: translateY(-4px);
+}
+.qbs-ec-checkin-day.is-makeup {
+  border-style: dashed; border-color: var(--master-brown); opacity: .82;
+}
+.qbs-ec-checkin-day .qbs-ec-checkin-day-label {
+  font-family: "QBS Serif"; font-weight: 900; font-size: 20px; color: var(--master-brown-deep);
+}
+.qbs-ec-checkin-day .qbs-ec-checkin-reward {
+  font-size: 13px; line-height: 1.45; text-align: center; color: var(--master-brown);
+}
+.qbs-ec-checkin-day .qbs-ec-checkin-state {
+  padding: 3px 10px; border: 1px solid var(--paper-line);
+  font-size: 12px; font-weight: 700; color: var(--master-brown);
+}
+.qbs-ec-checkin-day.is-done .qbs-ec-checkin-state {
+  border-color: var(--faction-s2); color: var(--faction-s2-dim);
+}
+.qbs-ec-checkin-month {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+  padding-top: 14px; border-top: 1px solid var(--paper-line);
+}
+.qbs-ec-checkin-month-item {
+  padding: 12px 14px; min-height: 84px;
+  background: rgba(74,59,42,.06); border: 1px solid var(--copper-deep);
+  color: var(--paper-ink); display: flex; flex-direction: column; justify-content: center; gap: 6px;
+}
+.qbs-ec-checkin-month-item.is-done { border-color: var(--faction-s2); background: rgba(62,166,106,.12); }
+.qbs-ec-checkin-month-item b { font-family: "QBS Serif"; font-weight: 700; font-size: 16px; color: var(--master-brown-deep); }
+.qbs-ec-checkin-month-item span { font-size: 13px; color: var(--master-brown); }
+.qbs-ec-checkin-month-item em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--faction-s2-dim); }
+.qbs-ec-checkin-stat { font-size: 13px; color: var(--master-brown-deep); white-space: nowrap; }
+.qbs-ec-checkin-actions { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.qbs-ec-checkin-note { margin-top: 14px; font-size: 12px; color: var(--master-brown); }
+.qbs-ec-checkin-choice {
+  margin-top: 14px; padding: 12px 14px;
+  background: rgba(74,59,42,.07); border: 1px solid var(--copper-deep);
+}
+.qbs-ec-checkin-choice p { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--master-brown-deep); }
+.qbs-ec-checkin-choice-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ---------- 首发外观礼：一次开包两步选择 ---------- */
+.qbs-ec-pack-step {
+  position: absolute; top: 88px; left: 50%; transform: translateX(-50%); z-index: 6;
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  padding: 6px 16px; min-height: 36px; width: fit-content;
+  background: rgba(43,29,18,.92); border: 1px solid var(--copper);
+  color: var(--text-muted); font-family: "QBS Sans"; font-size: 13px; font-weight: 700;
+}
+.qbs-ec-pack-step .is-active { color: var(--copper-light); }
+.qbs-ec-pack-step .is-done { color: var(--faction-s2); }
+.qbs-ec-pack-step .qbs-ec-pack-step-line { width: 36px; height: 2px; background: var(--copper-deep); }
+.qbs-ec-pack-flip {
+  display: flex; flex: 1; min-width: 0; min-height: 0; gap: 20px;
+  transform-style: preserve-3d; transform-origin: center center;
+}
+.qbs-ec-pack-flip.is-flipping { animation: qbs-ec-pack-flip 600ms ease-in-out 1; }
+@keyframes qbs-ec-pack-flip {
+  0% { transform: perspective(1200px) rotateY(0deg) scale(1); opacity: 1; }
+  48% { transform: perspective(1200px) rotateY(90deg) scale(.96); opacity: .72; }
+  100% { transform: perspective(1200px) rotateY(0deg) scale(1); opacity: 1; }
+}
+.qbs-ec-pack-item.is-picked {
+  border: 2px solid #F2D68E; transform: translateY(-12px) scale(1.06);
+  box-shadow: 0 0 20px rgba(242,214,142,.6), 0 12px 24px rgba(0,0,0,.5); z-index: 2;
+}
+/* 左侧真实牌面 / 卡背预览区：不截断牌面与文字 */
+.qbs-ec-pack-preview-side {
+  flex: 0 0 560px; min-width: 0; overflow: visible;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 12px 16px; background: rgba(43,29,18,.92); border: 2px solid var(--copper);
+}
+.qbs-ec-pack-preview-side .qbs-ec-pack-preview {
+  flex: 1 1 auto; width: 100%; min-width: 0; overflow: visible;
+}
+.qbs-ec-pack-preview-side .qbs-cf-preview { overflow: visible; }
+.qbs-ec-pack-preview-side .qbs-cf-back-preview { flex: 0 0 auto; width: 236px; height: 330px; margin: 0 auto; }
+
+/* ---------- 金币不足：去打一局（仅可点元素呈按钮外观） ---------- */
+.qbs-ec-go-match {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 30px; padding: 0 10px; margin-left: 6px; vertical-align: middle;
+  border: 0; background: transparent; color: var(--master-brown);
+  font-family: "QBS Sans"; font-size: 12px; font-weight: 700;
+}
+.qbs-ec-go-match:not(:disabled):not([disabled]):not([data-disabled="1"]):not(span):not(em):not(b) {
+  background: linear-gradient(180deg, var(--copper-light), var(--copper));
+  border: 1px solid var(--copper-deep); color: var(--text-on-copper); cursor: pointer;
+}
+.qbs-ec-go-match:disabled, .qbs-ec-go-match[data-disabled="1"] { opacity: .5; cursor: default; }
