@@ -192,6 +192,9 @@ async function main() {
     Data.lang.skills['e19_test_multi'] = { name: '测试·三步', text: '测试用多参数技能描述' };
     Data.heroById['s1_cowboy'].skills.push('e19_test_multi');
     QBS.Main.start({ mode: 'identity5', humanHeroId: 's1_cowboy', seed: 12345 });
+    const g0 = QBS.Main.game();
+    g0.raw.current = 0; g0.raw.phase = 'play'; g0.raw.pending = { type: 'play', pid: 0 };
+    QBS.Render.render(g0.getState(0));
     const btn = document.querySelector('.skill-btn[data-skill-id="e19_test_multi"]');
     btn.click();
     const g = QBS.Main.game();
@@ -236,6 +239,9 @@ async function main() {
     Data.lang.skills['e19_test_two'] = { name: '测试·双目标', text: '测试用双目标技能描述' };
     Data.heroById['s1_cowboy'].skills.push('e19_test_two');
     QBS.Main.start({ mode: 'identity5', humanHeroId: 's1_cowboy', seed: 12345 });
+    const g1 = QBS.Main.game();
+    g1.raw.current = 0; g1.raw.phase = 'play'; g1.raw.pending = { type: 'play', pid: 0 };
+    QBS.Render.render(g1.getState(0));
     document.querySelector('.skill-btn[data-skill-id="e19_test_two"]').click();
   });
   await page.waitForTimeout(80);

@@ -30,7 +30,12 @@ async function main() {
     page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text()); });
     await page.goto(BASE, { waitUntil: 'networkidle' });
-    await page.evaluate(() => QBS.Main.start({ mode: 'identity5', humanHeroId: 's1_cowboy', seed: 12345 }));
+    await page.evaluate(() => {
+      QBS.Main.start({ mode: 'identity5', humanHeroId: 's1_cowboy', seed: 12345 });
+      const g = QBS.Main.game();
+      g.raw.current = 0; g.raw.phase = 'play'; g.raw.pending = { type: 'play', pid: 0 };
+      QBS.Render.render(g.getState(0));
+    });
     await page.waitForTimeout(240);
 
     const nonResp = await page.evaluate(() => {
@@ -115,7 +120,7 @@ async function main() {
   lines.push('- 非响应态 .action-stage: width=' + report.data.nonResp.width.toFixed(1) +
     'px, x=[' + report.data.nonResp.left.toFixed(1) + ',' + report.data.nonResp.right.toFixed(1) +
     '], y=[' + report.data.nonResp.top.toFixed(1) + ',' + report.data.nonResp.bottom.toFixed(1) +
-    '], hint=' + report.data.nonResp.hintWidth.toFixed(1) + 'px, 覆盖牌桌中央=' + report.data.nonResp.overlapsCenter);
+    '], hint=' + (report.data.nonResp.hintWidth || 0).toFixed(1) + 'px, 覆盖牌桌中央=' + report.data.nonResp.overlapsCenter);
   lines.push('- 响应态 .action-stage: width=' + report.data.resp.width.toFixed(1) +
     'px, x=[' + report.data.resp.left.toFixed(1) + ',' + report.data.resp.right.toFixed(1) +
     '], barBottom=' + report.data.resp.barBottom.toFixed(1) + 'px, handTop=' + report.data.resp.handTop.toFixed(1) + 'px');

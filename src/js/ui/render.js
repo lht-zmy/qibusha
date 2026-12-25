@@ -347,6 +347,7 @@
     var ui = QBS.UIState || {};
     return ['seat', 'seat-' + idx, p.id === state.self ? 'is-self' : '', p.dead ? 'is-dead' : '',
       state.current === p.id && !state.gameOver ? 'is-current' : '',
+      p.revealed && p.role === 'lord' ? 'is-lord' : '',
       ui.targetPid === p.id ? 'is-target' : '',
       legalT && legalT[String(p.id)] ? 'is-legal-target' : ''].join(' ');
   }
@@ -1350,6 +1351,29 @@
     var reasons = core.banReasons ? core.banReasons() : {};
     var offers = pool.offers || [];
     var minW = offers.length >= 5 ? 240 : 300;
+    var IDENTITY_CN = { lord: '主公', loyalist: '忠臣', rebel: '反贼', traitor: '内奸' };
+    var myIdentity = IDENTITY_CN[uiCache.selectionIdentity] || '';
+    var lordSeat = uiCache.selectionLordSeat;
+    var recWeights = uiCache.selectionIdentity === 'rebel' ? { damage: 0.3, burst: 0.3, draw: 0.2, control: 0.2 }
+      : (uiCache.selectionIdentity === 'lord' || uiCache.selectionIdentity === 'loyalist')
+        ? { defense: 0.3, heal: 0.25, control: 0.25, damage: 0.2 }
+        : { burst: 0.35, control: 0.3, draw: 0.2, defense: 0.15 };
+    var recId = '', recScore = -1;
+    offers.forEach(function (hid) {
+      var m = heroMetaById(hid);
+      var sc = -1;
+      if (m && m.stats) {
+        sc = 0;
+        Object.keys(recWeights).forEach(function (k) { sc += Number(m.stats[k] || 0) * recWeights[k]; });
+      } else {
+        var h0 = byId[hid] || {};
+        sc = ({ 'S+': 5, S: 4, A: 3, B: 2 })[h0.rating] || 1;
+      }
+      if (sc > recScore) { recScore = sc; recId = hid; }
+    });
+    if (!recId && offers.length && QBS.RNG) {
+      recId = offers[Math.floor(QBS.RNG.derive(uiCache.matchSeed || 1, 'draft', 99)() * offers.length)];
+    }
     var candidates = offers.map(function (hid) {
       var h = byId[hid] || {};
       var nm = heroLangName(hid, h.name);
@@ -1358,6 +1382,7 @@
         return '<div class="' + (lord ? 'lord-off' : '') + '">' + esc(tSkill(sid)) + (lord ? ' [' + esc(uiLabel('select.lord')) + ']' : '') + '</div>';
       }).join('');
       return '<div class="select-card" data-act="select-hero" data-hero-id="' + esc(hid) + '" style="width:' + minW + 'px">' +
+        (hid === recId ? '<span class="select-rec-tag">推荐</span>' : '') +
         '<img src="' + esc(heroArt(h)) + '" alt="' + esc(nm) + '" onerror="this.style.display=\'none\'">' +
         '<div class="sel-name">' + esc(nm) + '</div>' +
         '<div class="sel-meta">' + esc(heroLangTitle(hid, h.title) || h.faction || '') + ' · ' + esc(h.faction || '') + ' · 体力 ' + esc(h.hp) + '</div>' +
@@ -1379,7 +1404,13 @@
           (uiCache.duelBalance && mode === 'duel' ? ' · ' + esc(uiLabel('mode.balance')) : '') + '</span>' +
         '<button class="paper-btn" data-act="select-reroll" style="min-height:56px;padding:0 20px">' + esc(uiLabel('select.reroll')) + '</button>' +
       '</div>' +
+      '<div class="select-timer-bar"><i></i></div>' +
+      (myIdentity ? '<div class="select-identity-bar"><span class="select-identity-tag">' + esc(myIdentity) +
+        '</span><span>身份已随机分配 · 仅你可见其余暗置 · 种子 ' + esc(String(uiCache.matchSeed || '').slice(0, 10)) + '</span></div>' : '') +
       '<div class="select-candidates">' + candidates + '</div>' +
+      '<div class="select-foot">' + (lordSeat === 0 ? '你是主公（先手 · 体力上限 +1）' :
+        (lordSeat > 0 ? '主公已亮身份 · 第 ' + (lordSeat + 1) + ' 位（先手 · 体力上限 +1）' : '单挑 · 先手随机')) +
+        ' · 其他玩家：已选/未选（暗置）</div>' +
       '<div class="select-banned"><h3>' + esc(uiLabel('select.banned')) + '（' + banned.length + '）</h3><div class="select-banned-list">' + bannedHtml + '</div></div>' +
     '</div>';
     rootEl.innerHTML = html;

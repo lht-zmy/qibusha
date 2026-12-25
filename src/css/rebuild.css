@@ -867,6 +867,21 @@ button, input, select { font-family: "QBS Sans", sans-serif; }
   background: transparent; color: #F2EDE4; padding: 3px 8px; font-size: 11px; cursor: pointer; white-space: nowrap; }
 .is-coach-highlight { outline: 2px solid #E8C86A !important; outline-offset: -2px;
   box-shadow: 0 0 14px rgba(232,200,106,.7) !important; }
+/* 身份随机与选将界面 */
+.select-timer-bar { position: absolute; left: 0; top: 72px; width: 1600px; height: 4px; background: rgba(122,42,42,.25); z-index: 3; }
+.select-timer-bar i { display: block; height: 100%; width: 100%; background: #C94A3A; transform-origin: left center;
+  animation: qbs-select-timer 25s linear forwards; }
+@keyframes qbs-select-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.select-identity-bar { position: absolute; left: 40px; top: 88px; z-index: 3; display: flex; align-items: center; gap: 10px;
+  padding: 4px 12px; border-radius: 6px; background: rgba(16,26,48,.78); border: 1px solid rgba(201,162,39,.35);
+  color: #E6DFD3; font: 400 12px/1.3 "QBS Sans", sans-serif; }
+.select-identity-tag { font: 700 13px/1.3 "QBS Serif", serif; color: #E8C86A; padding: 2px 8px;
+  border: 1px solid #C9A227; border-radius: 10px; }
+.select-rec-tag { position: absolute; left: 8px; top: 8px; z-index: 4; padding: 2px 8px; border-radius: 10px;
+  background: rgba(201,162,39,.9); color: #241710; font: 700 11px/1.3 "QBS Sans", sans-serif; }
+.select-foot { position: absolute; left: 0; bottom: 8px; width: 1600px; text-align: center;
+  color: #C9C3B8; font: 400 12px/1.3 "QBS Sans", sans-serif; }
+.seat.is-lord { box-shadow: 0 0 0 2px #E8C86A, 0 0 16px rgba(232,200,106,.35); }
 
 /* ===== 行动展示与结算可见性 P0→P3 ===== */
 #qbs-action-fx { position: fixed; inset: 0; z-index: 42; pointer-events: none; overflow: hidden; }

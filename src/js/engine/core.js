@@ -118,6 +118,7 @@
                         loadJSON('SKILLS_SPEC', '../data/skills-spec.json')),
     // SG40 additions (design-strategist configs preferred; fallback bundled for early integration)
     modes: loadJSON('MODES', '../data/modes.json') || null,
+    identityQuota: loadJSON('IDENTITY_QUOTA', '../data/identity-quota.json') || null,
     sg40Spec: asArray(loadJSON('SG40_SPEC', '../data/sg40-spec.json') ||
                       loadJSON('SG40_SPEC', '../../../tools/sg40-spec.json') ||
                       loadJSON('SG40_SPEC', '../data/sg40-spec-fallback.json')),
@@ -169,17 +170,26 @@
     opts = opts || {};
     var mode = Core.MODES[opts.mode] ? opts.mode : 'identity5';
     var cfg = Core.MODES[mode];
-    var rng = makeRng(opts.seed == null ? (Date.now() >>> 0) : (Number(opts.seed) || 1));
+    var Rng = QBS.RNG || (typeof require === 'function' ? require('./rng.js') : null);
+    var seed = opts.seed == null ? (Rng ? Rng.newSeed() : (Date.now() >>> 0)) : opts.seed;
+    var rng = Rng ? Rng.derive(seed, 'draft', opts.seat == null ? 0 : opts.seat)
+                  : makeRng(Number(seed) || 1);
     var banned = Data.banMustIds.slice();
     if (mode === 'duel' && opts.duelBalance) banned = banned.concat(Data.banSuggestIds);
     var exclude = (opts.exclude || []).slice().concat(banned);
+    var owned = Array.isArray(opts.owned) ? opts.owned : null;
     var pool = Data.heroes.filter(function (h) {
-      return exclude.indexOf(h.id) < 0 && h.is_free !== false;
+      if (exclude.indexOf(h.id) >= 0 || h.is_free === false) return false;
+      if (owned && owned.indexOf(h.id) < 0) return false; // 候选池必须是 owned 子集
+      return true;
     });
-    var offers = shuffle(pool.slice(), rng).slice(0, cfg.selection).map(function (h) { return h.id; });
+    var n = opts.selection || Math.max(3, Math.min(5, Math.floor(pool.length / (cfg.seats || 5))));
+    if (pool.length < n) n = pool.length; // 禁止未拥有补齐与重复
+    var offers = (Rng ? Rng.shuffle(pool.slice(), rng) : shuffle(pool.slice(), rng))
+      .slice(0, n).map(function (h) { return h.id; });
     return {
-      mode: mode, seats: cfg.seats, selection: cfg.selection,
-      offers: offers, banned: banned,
+      mode: mode, seats: cfg.seats, selection: n, matchSeed: seed,
+      offers: offers, banned: banned, ownedOnly: !!owned,
       mustBan: Data.banMustIds.slice(),
       suggestBan: Data.banSuggestIds.slice(),
       duelBalance: !!opts.duelBalance,
@@ -333,8 +343,12 @@
   // -------------------------------------------------------------------------
   function createGame(opts) {
     opts = opts || {};
-    var rngSeed = opts.seed == null ? (Date.now() % 2147483647) : (Number(opts.seed) || 1);
-    var rng = makeRng(rngSeed);
+    var Rng = QBS.RNG || (typeof require === 'function' ? require('./rng.js') : null);
+    var rngSeed = opts.seed == null ? (Rng ? Rng.newSeed() : (Date.now() % 2147483647))
+                                    : opts.seed;
+    var rng = Rng ? Rng.derive(rngSeed, 'shuffle') : makeRng(Number(rngSeed) || 1);
+    var rngDraft = Rng ? Rng.derive(rngSeed, 'draft') : rng;
+    var rngJudge = Rng ? Rng.derive(rngSeed, 'judge') : rng;
     var mode = Core.MODES[opts.mode] ? opts.mode : 'identity5';
     var modeCfg = Core.MODES[mode];
     var seatCount = modeCfg.seats;
@@ -349,13 +363,14 @@
       mode: mode,
       seatCount: seatCount,
       duelBalance: duelBalance,
-      firstPlayer: modeCfg.lordFirst ? 0 : Math.floor(rng() * seatCount),
+      rngStreams: ['identity', 'draft', 'shuffle', 'judge'],
+      firstPlayer: 0,
       winnerPid: null,
       playerCount: seatCount,
       players: [],
       deck: [],
       discard: [],
-      current: modeCfg.lordFirst ? 0 : Math.floor(rng() * seatCount),
+      current: 0,
       phase: 'prepare',
       round: 1,
       pending: null,
@@ -579,6 +594,19 @@
     if (mode === 'duel' && duelBalance) banned = banned.concat(Data.banSuggestIds);
     var selfSlot = opts.selfSlot == null ? 0 : Number(opts.selfSlot);
     if (selfSlot < 0 || selfSlot >= seatCount) selfSlot = 0;
+    // 身份配额展开 → Fisher-Yates 洗标签 → 按座位发；主公座位由洗牌结果决定，房主≠主公
+    var quota = (Data.identityQuota && Data.identityQuota[String(seatCount)]) ||
+      { lord: 0, loyalist: 0, rebel: 0, traitor: 0, lordHpBonus: 0 };
+    var labels = [];
+    ['lord', 'loyalist', 'rebel', 'traitor'].forEach(function (r) {
+      for (var k = 0; k < (quota[r] || 0); k++) labels.push(r);
+    });
+    while (labels.length < seatCount) labels.push('rebel');
+    var roles = Rng ? Rng.assignIdentities(labels, rngSeed, seatCount) : labels.slice(0, seatCount);
+    g.identities = roles.slice();
+    g.lordSeat = roles.indexOf('lord');
+    g.firstPlayer = g.lordSeat >= 0 ? g.lordSeat : Math.floor(rng() * seatCount);
+    g.current = g.firstPlayer;
     for (var i = 0; i < seatCount; i++) {
       var h = null;
       function allowed(cand) {
@@ -598,12 +626,12 @@
         });
         if (!pool.length) pool = Data.heroes.filter(function (x) { return usedHero.indexOf(x.id) < 0; });
         if (!pool.length) pool = Data.heroes;
-        if (pool.length) h = pool[Math.floor(rng() * pool.length)];
+        if (pool.length) h = pool[Math.floor(rngDraft() * pool.length)];
       }
       if (h) usedHero.push(h.id);
       var baseHp = (h && Number(h.hp)) || 3;
-      var role = modeCfg.roles[i];
-      var maxHp = baseHp + (role === 'lord' ? 1 : 0);
+      var role = roles[i];
+      var maxHp = baseHp + (role === 'lord' ? (quota.lordHpBonus || 0) : 0);
       var displayName = h ? heroText(h.id, 'name') : ('角色' + (i + 1));
       g.players.push({
         id: i,

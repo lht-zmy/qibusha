@@ -392,6 +392,11 @@
     bindEngineEvents(game);
     bgm('play');
     renderNow();
+    if (game.raw.lordSeat >= 0 && game.raw.players[game.raw.lordSeat]) {
+      broadcast(game.raw.players[game.raw.lordSeat].displayName + ' 是主公', 2200);
+    } else if (game.raw.mode !== 'duel') {
+      broadcast('身份已分配', 1800);
+    }
     schedule(loop, 500);
   }
   function restart() {
@@ -403,7 +408,7 @@
       heroId: heroSel && heroSel.value,
       selfSlot: idSel ? Number(idSel.value) : selfSlot,
       level: lvSel ? Number(lvSel.value) : level,
-      seed: Date.now() % 2147483647
+      seed: (QBS.RNG ? QBS.RNG.newSeed() : (Date.now() % 2147483647))
     });
   }
 
@@ -484,11 +489,23 @@
     var ui = QBS.Render.ui;
     ui.mode = mode || 'identity5';
     ui.duelBalance = !!duelBalance;
-    ui.selectionSeed = (ui.selectionSeed || 0) + 1;
+    var matchSeed = QBS.RNG ? QBS.RNG.newSeed() : (Date.now() >>> 0);
+    ui.matchSeed = matchSeed;
+    var owned = (QBS.Ledger && QBS.Ledger.getState) ? QBS.Ledger.getState().ownedHeroes : null;
     ui.selectionPool = QBS.Core.getSelectionPool({
       mode: ui.mode, duelBalance: ui.duelBalance,
-      seed: 500 + ui.selectionSeed * 17 + (ui.duelBalance ? 1 : 0)
+      seed: matchSeed, owned: owned, seat: ui.selectionSeat || 0
     });
+    var seats = (QBS.MODES && QBS.MODES[ui.mode] && QBS.MODES[ui.mode].seats) || 5;
+    var quota = (QBS.IDENTITY_QUOTA && QBS.IDENTITY_QUOTA[String(seats)]) || {};
+    var labels = [];
+    ['lord', 'loyalist', 'rebel', 'traitor'].forEach(function (r) {
+      for (var k = 0; k < (quota[r] || 0); k++) labels.push(r);
+    });
+    while (labels.length < seats) labels.push('rebel');
+    var roles = QBS.RNG ? QBS.RNG.assignIdentities(labels, matchSeed, seats) : labels;
+    ui.selectionIdentity = roles[0] || '';
+    ui.selectionLordSeat = roles.indexOf('lord');
     QBS.Render.renderSelection();
     sfx('button');
   }
@@ -552,7 +569,7 @@
     if (act === 'select-hero') {
       start({ mode: ui.mode, duelBalance: ui.duelBalance,
               humanHeroId: node.getAttribute('data-hero-id'),
-              seed: Date.now() % 2147483647 });
+              seed: ui.matchSeed || (QBS.RNG ? QBS.RNG.newSeed() : (Date.now() % 2147483647)) });
       return true;
     }
     if (act === 'menu-entry') {
@@ -626,7 +643,7 @@
       storageSet((l3b.skip_persist && l3b.skip_persist.key) || 'tutorial.layer3.skipped', true);
       showMenu(); return true;
     }
-    if (act === 'guide-brief-done') { start({ seed: Date.now() % 2147483647 }); return true; }
+    if (act === 'guide-brief-done') { start({ seed: (QBS.RNG ? QBS.RNG.newSeed() : (Date.now() % 2147483647)) }); return true; }
     if (act === 'guide-stage') { startTutorialStage(Number(node.getAttribute('data-stage'))); return true; }
     if (act === 'guide-skip') { ui.guideMode = false; showMenu(); return true; }
     if (act === 'guide-next') {
@@ -869,6 +886,8 @@
         var d = QBS.Core.Data.cardByKey[k];
         return d ? Object.assign({}, d, { markers: {} }) : null;
       }).filter(Boolean);
+      // demo 为演示/试玩专用入口，固定人类先手以便验证出牌交互；正常对局仍走身份随机
+      game.raw.current = 0; game.raw.phase = 'play'; game.raw.pending = { type: 'play', pid: 0 };
       renderNow();
     } else showMenu();
   }

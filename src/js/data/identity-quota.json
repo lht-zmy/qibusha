@@ -1,0 +1,10 @@
+{
+  "version": "1.0",
+  "note": "身份配额表（配置驱动，禁止写死在代码）；主公座位由 Fisher-Yates 洗身份标签后决定。",
+  "2": { "lord": 0, "loyalist": 0, "rebel": 0, "traitor": 0, "lordHpBonus": 0, "firstDrawDelta": -1 },
+  "4": { "lord": 1, "loyalist": 1, "rebel": 1, "traitor": 1, "lordHpBonus": 1, "firstDrawDelta": 0 },
+  "5": { "lord": 1, "loyalist": 1, "rebel": 2, "traitor": 1, "lordHpBonus": 1, "firstDrawDelta": 0 },
+  "6": { "lord": 1, "loyalist": 1, "rebel": 3, "traitor": 1, "lordHpBonus": 1, "firstDrawDelta": 0 },
+  "7": { "lord": 1, "loyalist": 2, "rebel": 3, "traitor": 1, "lordHpBonus": 1, "firstDrawDelta": 0 },
+  "8": { "lord": 1, "loyalist": 2, "rebel": 4, "traitor": 1, "lordHpBonus": 1, "firstDrawDelta": 0 }
+}
