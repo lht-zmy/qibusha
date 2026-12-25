@@ -102,49 +102,90 @@
     save('qbs.school.chapters', done);
     return body;
   }
+  // 唯一牌池数据源：CARDS_JSON（160 张实体牌）+ glossary.json（本作名/原名/一句话解释）+ lang-zh.json（本作效果）
+  function cardEntryMap() {
+    var map = Object.create(null);
+    ((QBS.GLOSSARY && QBS.GLOSSARY.entries) || []).forEach(function (e) {
+      if (e.entry_type === 'card' && e.name_key) map[e.name_key] = e;
+    });
+    return map;
+  }
   function cardGroups() {
-    var data = QBS.CARD_DATA || {};
-    if (data.BASIC_CARDS && data.TRICK_CARDS && data.IDENTITY_CARDS) {
-      return [['basic', '基本牌', data.BASIC_CARDS || []],
-              ['trick', '锦囊牌', data.TRICK_CARDS || []],
-              ['equip', '装备牌', data.IDENTITY_CARDS || []]];
-    }
     var all = Array.isArray(QBS.CARDS_JSON) ? QBS.CARDS_JSON : [];
-    var basic = all.filter(function (x) { return x.type === 'basic'; });
-    var trick = all.filter(function (x) { return x.type === 'trick'; });
-    var equip = all.filter(function (x) { return x.type === 'equipment' || x.type === 'equip'; });
-    return [['basic', '基本牌', basic], ['trick', '锦囊牌', trick], ['equip', '装备牌', equip]];
+    var langs = (QBS.LANG_ZH && QBS.LANG_ZH.cards) || {};
+    var byCat = { basic: Object.create(null), trick: Object.create(null), equip: Object.create(null) };
+    all.forEach(function (d) {
+      var cat = d.category === 'basic' ? 'basic' : (d.category === 'trick' ? 'trick' : (d.category === 'equip' ? 'equip' : null));
+      if (!cat || !d.name_key) return;
+      var item = byCat[cat][d.name_key];
+      if (!item) {
+        item = { name_key: d.name_key, key: d.key, category: cat, sub_type: d.sub_type,
+                 attack_range: d.attack_range || 0, slot: d.slot, count: 0,
+                 suits: Object.create(null), ranks: Object.create(null) };
+        byCat[cat][d.name_key] = item;
+      }
+      item.count++;
+      item.suits[d.suit] = true;
+      item.ranks[d.rank_label] = true;
+      if (!item.name) item.name = langs[d.name_key] || d.name_key;
+    });
+    return [['basic', '基本牌', Object.keys(byCat.basic).map(k => byCat.basic[k])],
+            ['trick', '锦囊牌', Object.keys(byCat.trick).map(k => byCat.trick[k])],
+            ['equip', '装备牌', Object.keys(byCat.equip).map(k => byCat.equip[k])]];
   }
   function cardCounts() {
     var g = cardGroups();
     return { basic: g[0][2].length, trick: g[1][2].length, equip: g[2][2].length,
              total: g[0][2].length + g[1][2].length + g[2][2].length };
   }
-  function cardsHtml(tab) {
-    var c = QBS.CARD_DATA || {};
+  function termLink(nameKey, label) {
+    return '<button class="school-term-link" data-act="school-card-jump" data-name-key="' + esc(nameKey) + '">' + esc(label) + '</button>';
+  }
+  function cardsHtml(tab, focusKey) {
     var groups = cardGroups();
     var g = groups.filter(function (x) { return x[0] === tab; })[0] || groups[0];
-    var lang = (QBS.LANG_ZH && QBS.LANG_ZH.cards) || {};
-    var entries = (QBS.GLOSSARY && QBS.GLOSSARY.entries) || [];
+    var entries = cardEntryMap();
+    var effects = (QBS.LANG_ZH && QBS.LANG_ZH.card_effects) || {};
     var body = '<div class="school-card-tabs">' + groups.map(function (x) {
       return '<button class="school-tab' + (x[0] === g[0] ? ' is-on' : '') + '" data-act="school-card-tab" data-tab="' + x[0] + '">' +
         x[1] + ' ' + x[2].length + '</button>';
     }).join('') + '</div><div class="school-card-list">' + g[2].map(function (d) {
-      var name = lang[d.name_key] || d.displayName || d.name || '—';
-      var orig = entries.filter(function (e) { return e.name_key === d.name_key; })[0];
-      var effect = (QBS.LANG_ZH && QBS.LANG_ZH.card_effects && QBS.LANG_ZH.card_effects[d.name_key]) || d.text || '';
-      var when = d.type === 'trick' ? '出牌阶段主动使用，注意目标与响应条件'
-        : (d.type === 'equipment' ? '出牌阶段装备到对应槽位，替换旧装备' : '出牌阶段主动打出，或在响应阶段按询问条打出');
-      var resp = d.type === 'basic' && /strike/.test(d.key || '') ? '可被【闪避】抵消；藤蔓护甲对火焰额外 +1'
-        : (d.key === 'dodge' ? '用于响应【开火】等攻击' : '按锦囊规则可被【深蓝吊坠】抵消');
-      return '<div class="school-card-row"><div class="school-card-mini"><b>' + esc(name) + '</b><small>' + esc((d.suit || '') + (d.rank || '')) + '</small></div>' +
+      var entry = entries[d.name_key] || {};
+      var name = entry['本作名'] || d.name || d.name_key;
+      var orig = entry['原名'] || '';
+      var plain = entry['一句话解释'] || effects[d.name_key] || '';
+      var suitStr = Object.keys(d.suits).map(function (s) {
+        return ({ spade: '♠', heart: '♥', club: '♣', diamond: '♦' })[s] || s;
+      }).join('/');
+      var when = d.category === 'trick' ? '出牌阶段主动使用，按目标与响应条件打出'
+        : (d.category === 'equip' ? '出牌阶段装备到对应槽位，自动替换旧装备'
+        : (/strike/.test(d.sub_type || '') ? '出牌阶段限一张，对攻击范围内角色使用；响应阶段按【' + termLink('card.dodge', '闪避') + '】抵消'
+        : (/dodge/.test(d.sub_type || '') ? '响应【' + termLink('card.strike', '普通开火') + '】等攻击时打出'
+        : '出牌阶段主动使用，或濒死求救时打出')));
+      var resp = /strike/.test(d.sub_type || '')
+        ? '可被【' + termLink('card.dodge', '闪避') + '】抵消；【' + termLink('card.vine_armor', '藤蔓护甲') + '】对火焰属性额外 +1'
+        : (/dodge/.test(d.sub_type || '') ? '专门响应【' + termLink('card.strike', '普通开火') + '】等攻击'
+        : (d.category === 'trick' ? '多数锦囊可被【' + termLink('card.pendant', '深蓝吊坠') + '】抵消' : '装备生效期间持续起作用'));
+      var equipRow = '';
+      if (d.category === 'equip') {
+        if (/weapon/.test(d.sub_type || '')) {
+          equipRow = '<div>④ 范围示意：攻击范围 ' + esc(d.attack_range || 1) +
+            ' <span class="school-range">◉</span><span class="school-range-ring" style="--r:' + Math.min(4, d.attack_range || 1) + '"></span></div>';
+        } else if (/mount/.test(d.sub_type || '')) {
+          equipRow = '<div>④ 范围示意：' + (/plus/.test(d.sub_type) ? '他人到你的距离 +1' : '你到他人的距离 −1') +
+            ' <span class="school-range">⇄</span></div>';
+        } else {
+          equipRow = '<div>④ 防御示意：装备后持续抵挡/加成，不占出牌次数</div>';
+        }
+      }
+      return '<div class="school-card-row' + (focusKey === d.name_key ? ' is-focus' : '') + '" id="school-card-' + esc(d.name_key) + '">' +
+        '<div class="school-card-mini"><b>' + esc(name) + '</b><small>' + esc(suitStr) + ' ' + esc(Object.keys(d.ranks).slice(0, 3).join('/')) + '</small></div>' +
         '<div class="school-card-info"><div class="school-card-title">' + esc(name) +
-          (orig && orig['原名'] ? '<span>（原：' + esc(orig['原名']) + '）</span>' : '') + '</div>' +
-          '<div>① ' + esc(effect || '—') + '</div>' +
-          '<div>② 什么时候用：' + esc(when) + '</div>' +
-          '<div>③ 响应关系：' + esc(resp) + '</div>' +
-          (d.type === 'equipment' ? '<div>④ 范围示意：攻击范围 ' + esc(d.range || 1) + ' <span class="school-range">◉</span></div>' : '') +
-          '</div></div>';
+          (orig ? '<span>（原：' + esc(orig) + '）</span>' : '') + '<span> · 共 ' + d.count + ' 张</span></div>' +
+          '<div>① ' + esc(plain || '—') + '</div>' +
+          '<div>② 什么时候用：' + when + '</div>' +
+          '<div>③ 响应关系：' + resp + '</div>' +
+          equipRow + '</div></div>';
     }).join('') + '</div>';
     return body;
   }
@@ -181,9 +222,14 @@
   function render(rootEl, section, params) {
     if (!rootEl) return;
     var p = params || {};
+    if (section === 'heroes') {
+      if (QBS.Render && QBS.Render.renderCodex) QBS.Render.renderCodex();
+      else rootEl.innerHTML = shell('英雄图鉴', '<p>英雄图鉴暂不可用</p>', 'heroes');
+      return;
+    }
     if (section === 'sandbox') { rootEl.innerHTML = shell('技能演示', sandboxHtml(p.heroId, p.skillIndex), 'heroes'); return; }
     if (section === 'play') { rootEl.innerHTML = shell('玩法说明', playHtml(p.index), 'play'); return; }
-    if (section === 'cards') { rootEl.innerHTML = shell('卡牌说明', cardsHtml(p.tab || 'basic'), 'cards'); return; }
+    if (section === 'cards') { rootEl.innerHTML = shell('卡牌说明', cardsHtml(p.tab || 'basic', p.focusKey), 'cards'); return; }
     if (section === 'stats') { rootEl.innerHTML = shell('能力说明', statsHtml(), 'stats'); return; }
     rootEl.innerHTML = shell('首页', homeHtml(), 'home');
   }

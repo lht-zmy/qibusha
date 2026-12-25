@@ -271,6 +271,48 @@
     if (p.pid === selfSlot) currentMatch.maxDamageInTurn = Math.max(currentMatch.maxDamageInTurn, amt);
     if (p.to === selfSlot || p.target === selfSlot || p.victim === selfSlot) currentMatch.tookDamage = true;
   }
+  function showResultModal(won, report, result) {
+    var node = document.getElementById('qbs-result-modal');
+    if (!node) {
+      node = document.createElement('div');
+      node.id = 'qbs-result-modal';
+      node.className = 'qbs-result-modal';
+      (document.getElementById('stage') || document.body).appendChild(node);
+    }
+    var title = won ? '恭喜获胜' : '很遗憾你失败了';
+    var sub = (won ? '本局胜出' : '本局落败') + ' · 金币 +' + (result && result.coins ? result.coins : 0) +
+      ' · 积分 +' + (result && result.points ? result.points : 0);
+    node.innerHTML = '<div class="qbs-result-card">' +
+      '<h2 class="' + (won ? 'is-win' : 'is-lose') + '">' + title + '</h2>' +
+      '<p>' + sub + '</p>' +
+      '<div class="qbs-result-actions">' +
+        '<button class="btn primary" data-act="result-menu">返回主界面</button>' +
+        '<button class="btn" data-act="result-again">再来一局</button>' +
+      '</div></div>';
+    node.onclick = function (e) {
+      var b = e.target && e.target.closest && e.target.closest('[data-act]');
+      if (!b) return;
+      var act = b.getAttribute('data-act');
+      var R = QBS.UIRouter;
+      if (R && R.top() && R.top().id === 'result-modal') R.pop();
+      if (node.parentNode) node.parentNode.removeChild(node);
+      sfx('button');
+      if (act === 'result-menu') showMenu();
+      else if (act === 'result-again') {
+        start({
+          mode: (currentMatch && currentMatch.mode) || 'identity5',
+          duelBalance: currentMatch && currentMatch.duelBalance,
+          heroId: (currentMatch && currentMatch.heroId) || undefined,
+          level: (currentMatch && currentMatch.difficulty) || undefined,
+          seed: (QBS.RNG ? QBS.RNG.newSeed() : (Date.now() % 2147483647))
+        });
+      }
+    };
+    if (QBS.UIRouter) QBS.UIRouter.record('result-modal', {
+      type: 'modal', closableByBack: true, closableByMask: false,
+      onClose: function () { if (node.parentNode) node.parentNode.removeChild(node); }
+    });
+  }
   function settleOnce() {
     if (!game || settledMatch || !currentMatch || !game.raw.gameOver) return;
     var L = ledger();
@@ -313,6 +355,7 @@
     } else if (result.coins) {
       broadcast('对局结束 · 金币 +' + result.coins + ' 积分 +' + result.points, 2600);
     }
+    showResultModal(won, report, result);
   }
   function nextWait(minMs) {
     var wait = speed;
@@ -363,6 +406,8 @@
     opts = opts || {};
     stopLoop();
     if (QBS.School && QBS.School.clearCoach) QBS.School.clearCoach();
+    var rmodal = document.getElementById('qbs-result-modal');
+    if (rmodal && rmodal.parentNode) rmodal.parentNode.removeChild(rmodal);
     routerRecord('battle', null, { closableByBack: false });
     steps = 0;
     settledMatch = false;
@@ -433,6 +478,8 @@
     if (QBS.ActionFX) QBS.ActionFX.reset(); // 离开战斗时清除战报/播报/展示区，绝不残留到主界面
     var pill = document.getElementById('qbs-status-pill');
     if (pill && pill.parentNode) pill.parentNode.removeChild(pill);
+    var rmodal = document.getElementById('qbs-result-modal');
+    if (rmodal && rmodal.parentNode) rmodal.parentNode.removeChild(rmodal);
     if (QBS.School && QBS.School.clearCoach) QBS.School.clearCoach();
     routerRecord('menu', showMenu, { closableByBack: false });
     QBS.UIState = QBS.UIState || {};
@@ -603,6 +650,17 @@
     if (act === 'school-tab') { showSchool(node.getAttribute('data-tab')); return true; }
     if (act === 'school-chapter') { showSchool('play', { index: Number(node.getAttribute('data-index')) }); return true; }
     if (act === 'school-card-tab') { showSchool('cards', { tab: node.getAttribute('data-tab') }); return true; }
+    if (act === 'school-card-jump') {
+      var nk = node.getAttribute('data-name-key');
+      var hit = (QBS.CARDS_JSON || []).filter(function (x) { return x.name_key === nk; })[0];
+      var cat = hit && hit.category === 'basic' ? 'basic' : (hit && hit.category === 'trick' ? 'trick' : 'equip');
+      showSchool('cards', { tab: cat, focusKey: nk });
+      setTimeout(function () {
+        var target = document.getElementById('school-card-' + nk);
+        if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center' });
+      }, 0);
+      return true;
+    }
     if (act === 'codex-sandbox') {
       showSchool('sandbox', { heroId: node.getAttribute('data-hero-id'),
                               skillIndex: Number(node.getAttribute('data-skill-index')) });

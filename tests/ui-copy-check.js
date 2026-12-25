@@ -35,7 +35,7 @@ function filesIn(dir, out) {
 // 精确白名单：仅限非上屏上下文（i18n 查找键、存储键、模板定义、DOM 选择器、规则日志、调试告警）
 function isAllowed(rel, line) {
   if (rel === 'src/js/ui/display-resolver.js') return true; // 解析器自身的 key/模板/[i18n-miss] 定义
-  if (/localStorage|storageSet|storageGet|\b(store|save)\(|qbs\.(ledger|settings|learned|mastery|skill_lessons|school\.chapters)|uiLabel\(|tCard\(|tEffect\(|heroLang|lang\.|UI_LABELS|CAT_BY_KEY|CATEGORY_ART|ruleLog\(|console\.|querySelector|getElementById|classList|setAttribute|data-act|__qbsKey|__qbsLoadJSON|\.css|RELEASE|warnMiss|QBS\.|missingWarned|setContext|case ['"][a-z_.]+['"]|\b(action|prompt|option|text)\(['"][a-z_.]+['"]/.test(line)) return true;
+  if (/localStorage|storageSet|storageGet|\b(store|save)\(|qbs\.(ledger|settings|learned|mastery|skill_lessons|school\.chapters)|uiLabel\(|tCard\(|tEffect\(|heroLang|lang\.|UI_LABELS|CAT_BY_KEY|CATEGORY_ART|ruleLog\(|console\.|querySelector|getElementById|classList|setAttribute|data-act|__qbsKey|__qbsLoadJSON|\.css|RELEASE|warnMiss|QBS\.|missingWarned|setContext|case ['"][a-z_.]+['"]|\b(action|prompt|option|text|termLink)\(['"][a-z_.]+['"]/.test(line)) return true;
   if (/\b(key|textKey|action|prompt|template|selector|storageKey)\s*:/.test(line)) return true;
   if (/^\s*['"][a-z][a-z0-9_.]*['"]\s*:/.test(line)) return true; // 对象字面量键名定义
   if (/name_key\s*===|=== ['"][a-z_]+\.[a-z_]+['"]|var want = \[|Object\.keys\(/.test(line)) return true; // 数据键比较/查表键列表

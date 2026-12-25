@@ -882,6 +882,22 @@ button, input, select { font-family: "QBS Sans", sans-serif; }
 .select-foot { position: absolute; left: 0; bottom: 8px; width: 1600px; text-align: center;
   color: #C9C3B8; font: 400 12px/1.3 "QBS Sans", sans-serif; }
 .seat.is-lord { box-shadow: 0 0 0 2px #E8C86A, 0 0 16px rgba(232,200,106,.35); }
+.school-term-link { padding: 0 2px; border: 0; border-bottom: 1px dashed #C9A227; background: transparent;
+  color: #E8C86A; font: inherit; cursor: pointer; }
+.school-card-row.is-focus { border-color: #E8C86A; box-shadow: 0 0 0 1px rgba(232,200,106,.5); }
+.school-range-ring { display: inline-block; width: 18px; height: 18px; margin-left: 6px; vertical-align: middle;
+  border-radius: 50%; border: 1px solid #E8C86A; box-shadow: 0 0 0 calc(var(--r, 1) * 2px) rgba(232,200,106,.14); }
+.qbs-result-modal { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center;
+  background: rgba(8,10,14,.78); }
+.qbs-result-card { min-width: 420px; max-width: 90vw; padding: 32px 40px; text-align: center;
+  background: linear-gradient(160deg, #3B2A1D, #1B140E); border: 2px solid #C9A227; border-radius: 10px;
+  box-shadow: 0 18px 48px rgba(0,0,0,.72); }
+.qbs-result-card h2 { margin: 0 0 12px; font: 900 36px/1.2 "QBS Serif", serif; }
+.qbs-result-card h2.is-win { color: #E8C86A; }
+.qbs-result-card h2.is-lose { color: #F0A79B; }
+.qbs-result-card p { margin: 0 0 24px; color: #E6DFD3; font: 400 15px/1.5 "QBS Sans", sans-serif; }
+.qbs-result-actions { display: flex; justify-content: center; gap: 16px; }
+.qbs-result-actions .btn { min-width: 150px; min-height: 48px; font: 700 16px/1.2 "QBS Sans", sans-serif; }
 
 /* ===== 行动展示与结算可见性 P0→P3 ===== */
 #qbs-action-fx { position: fixed; inset: 0; z-index: 42; pointer-events: none; overflow: hidden; }
