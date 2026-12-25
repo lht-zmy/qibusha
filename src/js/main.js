@@ -272,6 +272,7 @@
     if (p.to === selfSlot || p.target === selfSlot || p.victim === selfSlot) currentMatch.tookDamage = true;
   }
   function showResultModal(won, report, result) {
+    if (QBS.Input && QBS.Input.clearZoom) QBS.Input.clearZoom(); // 结算前关闭卡牌放大层
     var node = document.getElementById('qbs-result-modal');
     if (!node) {
       node = document.createElement('div');
@@ -282,9 +283,24 @@
     var title = won ? '恭喜获胜' : '很遗憾你失败了';
     var sub = (won ? '本局胜出' : '本局落败') + ' · 金币 +' + (result && result.coins ? result.coins : 0) +
       ' · 积分 +' + (result && result.points ? result.points : 0);
+    var escText = (QBS.Render && QBS.Render.esc) ? QBS.Render.esc : function (x) { return String(x); };
+    var allEvents = (QBS.ActionFX && QBS.ActionFX.events) ? QBS.ActionFX.events() : [];
+    var highlights = allEvents.filter(function (e) {
+      return /伤害|阵亡|濒死|主公|使用【/.test(e._text || '');
+    }).slice(-3).map(function (e) { return e._text; });
+    if (highlights.length < 3) {
+      allEvents.slice(-3).reverse().forEach(function (e) {
+        if (highlights.length < 3 && e._text && highlights.indexOf(e._text) < 0) highlights.unshift(e._text);
+      });
+    }
+    var who = (game && game.raw && game.raw.winner) ?
+      ({ lord: '主公', loyalist: '忠臣', rebel: '反贼', traitor: '内奸', duelist: '单挑胜者' }[game.raw.winner] || game.raw.winner) : '';
+    var reasonLine = who ? ('本局胜者：' + who) : '';
+    var logHtml = '<div class="qbs-result-log">' + (reasonLine ? '<div><b>' + escText(reasonLine) + '</b></div>' : '') +
+      highlights.map(function (t) { return '<div>' + escText(t) + '</div>'; }).join('') + '</div>';
     node.innerHTML = '<div class="qbs-result-card">' +
       '<h2 class="' + (won ? 'is-win' : 'is-lose') + '">' + title + '</h2>' +
-      '<p>' + sub + '</p>' +
+      '<p>' + sub + '</p>' + logHtml +
       '<div class="qbs-result-actions">' +
         '<button class="btn primary" data-act="result-menu">返回主界面</button>' +
         '<button class="btn" data-act="result-again">再来一局</button>' +

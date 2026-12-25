@@ -50,22 +50,23 @@ async function main() {
       btn.text === '军队开路' && btn.available === '1' && btn.legal &&
       btn.left < 400 && btn.bottom > 240 && btn.h >= 44, JSON.stringify(btn));
 
-    await page.evaluate(() => {
+    const coach = await page.evaluate(() => {
+      const g = QBS.Main.game();
+      g.raw.current = 0; g.raw.phase = 'play'; g.raw.pending = { type: 'play', pid: 0 };
+      QBS.Render.render(g.getState(0));
       document.querySelector('.skill-btn[data-skill-id="skill_keliaode_jundui"]').click();
+      return {
+        param: (document.querySelector('.skill-param-copy') || {}).textContent || '',
+        broadcast: (document.getElementById('qbs-broadcast') || {}).textContent || '',
+        legalCards: document.querySelectorAll('.hand-card.param-legal').length
+      };
     });
-    await page.waitForFunction(() => document.querySelectorAll('.hand-card.param-legal').length > 0, { timeout: 3000 });
-    const coach = await page.evaluate(() => ({
-      param: (document.querySelector('.skill-param-copy') || {}).textContent || '',
-      broadcast: (document.getElementById('qbs-broadcast') || {}).textContent || '',
-      legalCards: document.querySelectorAll('.hand-card.param-legal').length
-    }));
     check('点击主动技出现操作提示与可选手牌',
       coach.param.includes('军队开路') && coach.param.includes('请选择 1 张手牌') &&
       coach.broadcast.includes('军队开路') && coach.legalCards > 0, JSON.stringify(coach));
 
-    await page.evaluate(() => { document.querySelector('.hand-card.param-legal').click(); });
-    await page.waitForTimeout(150);
     const settled = await page.evaluate(() => {
+      document.querySelector('.hand-card.param-legal').click();
       const g = QBS.Main.game();
       return { markers: g.raw.players[0].markers, hand: g.raw.players[0].hand.length,
                used: !!g.raw.flags.manualSkillUsed[0].skill_keliaode_jundui };

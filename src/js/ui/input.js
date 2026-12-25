@@ -23,6 +23,7 @@
   var sfx = function () {};
   var rootEl = null;
   var suppressNextClick = false;
+  var lastNavAt = 0;
   var G = {
     mode: 'IDLE', pointerId: null, startX: 0, startY: 0, uid: null,
     el: null, card: null, timer: null, scale: 1, hit: false, lastToast: 0
@@ -162,6 +163,15 @@
     var t = e.target;
     var actEl = t.closest && t.closest('[data-act]');
     var act = actEl && actEl.getAttribute('data-act');
+    // 导航类动作 250ms 防抖：连点入口不得穿透到下一页按钮造成跨页重复入栈
+    var NAV_ACTS = { 'menu-start': 1, 'menu-entry': 1, 'mode-pick': 1, 'select-hero': 1,
+      'school-tab': 1, 'school-back': 1, 'codex-back': 1, 'modes-back': 1, 'select-back': 1,
+      'shop-back': 1, 'cos-back': 1, 'pack-back': 1, 'free-back': 1, 'settings': 1 };
+    if (act && NAV_ACTS[act]) {
+      var nowNav = Date.now();
+      if (nowNav - lastNavAt < 180) return;
+      lastNavAt = nowNav;
+    }
     if (QBS.Main && QBS.Main.armAudio) QBS.Main.armAudio();
 
     // Screen actions (menu / codex / guide) delegated to Main.
@@ -383,6 +393,7 @@
     G.mode = 'IDLE'; G.pointerId = null; G.el = null; G.uid = null; G.card = null; G.hit = false; G.targetPid = null;
   }
   Input.abort = abortGesture;
+  Input.clearZoom = clearZoom;
   Input.mode = function () { return G.mode; };
 
   function onPointerDown(e) {
