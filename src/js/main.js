@@ -35,6 +35,8 @@
   var respTimeoutTimer = null;
   var autoPilot = false;
   var timeoutStreak = 0;
+  var currentMatch = null;
+  var settledMatch = false;
   var KEY_FX_FALLBACK = { playCard: 380, trick: 420, damage: 800, skill: 380, turnStart: 380 };
 
   function FX() { return QBS.FX || (root && root.QBS && root.QBS.FX) || null; }
@@ -142,6 +144,16 @@
       applyAction({ type: 'respond', pid: selfSlot, cardUid: null, allow: allow }, false);
     }, ms);
   }
+  function ledger() { return QBS.Ledger || null; }
+  function refreshMenuStats() {
+    var L = ledger();
+    if (!L) return;
+    var st = L.getState();
+    QBS.UIState = QBS.UIState || {};
+    QBS.UIState.coins = st.coins;
+    QBS.UIState.gems = st.points;
+    QBS.UIState.pendingPack = L.getPendingPack ? L.getPendingPack() : st.pendingPack;
+  }
   function renderNow() {
     if (!game) return;
     var state = game.getState(selfSlot);
@@ -197,6 +209,9 @@
         if (ev === 'playCard' && payload && payload.card) {
           QBS.Render.markLearned(payload.card.uid || payload.card.card_id);
           broadcast(playerName(payload.pid) + ' 使用【' + cardDisplayName(payload.card) + '】');
+          trackPlayedCard(payload.card);
+        } else if (ev === 'damage' && payload) {
+          trackDamage(payload);
         } else if (ev === 'dodge' && payload) {
           broadcast(playerName(payload.pid) + ' 打出【' + (payload.card ? cardDisplayName(payload.card) : '闪避') + '】');
         }
@@ -236,6 +251,61 @@
       sfx('lose', p); fx('lose', p);
     }));
   }
+  function trackPlayedCard(card) {
+    if (!currentMatch) return;
+    currentMatch.cardsPlayedInGame++;
+    var k = card.name_key || card.displayName || card.card_id || 'unknown';
+    currentMatch.cardUsedCounts[k] = (currentMatch.cardUsedCounts[k] || 0) + 1;
+  }
+  function trackDamage(p) {
+    if (!currentMatch) return;
+    var amt = Math.max(0, Number(p.amount) || 0);
+    if (p.pid === selfSlot) currentMatch.maxDamageInTurn = Math.max(currentMatch.maxDamageInTurn, amt);
+    if (p.to === selfSlot || p.target === selfSlot || p.victim === selfSlot) currentMatch.tookDamage = true;
+  }
+  function settleOnce() {
+    if (!game || settledMatch || !currentMatch || !game.raw.gameOver) return;
+    var L = ledger();
+    if (!L) return;
+    settledMatch = true;
+    var st = game.getState(selfSlot);
+    var me = st.players[selfSlot] || {};
+    var won = st.winnerPid != null ? (st.winnerPid === selfSlot) : (me.identity === st.winner);
+    var identity = me.identity === 'traitor' ? 'renegade' : (me.identity || 'duelist');
+    var report = Object.assign({}, currentMatch, {
+      won: !!won, identity: identity,
+      durationMs: Date.now() - currentMatch.startedAt,
+      heroId: currentMatch.heroId || me.heroId,
+      season: String(currentMatch.heroId || me.heroId || '').split('_')[0].toUpperCase()
+    });
+    if (won && report.heroId && !report.trial) {
+      var sw = storageGet('qbs.seasonHeroWins', {});
+      var list = sw[report.season] || [];
+      if (list.indexOf(report.heroId) < 0) {
+        list.push(report.heroId);
+        sw[report.season] = list;
+        storageSet('qbs.seasonHeroWins', sw);
+      }
+      report.seasonHeroWins = sw;
+    }
+    var result;
+    try { result = L.settleMatch(report); }
+    catch (e) { console.warn('[QBS][ledger]', e); return; }
+    refreshMenuStats();
+    if (result.coins) sfx('coin');
+    if (result.achievements && result.achievements.length) sfx('achievement');
+    if (result.packTriggered) sfx('packTear');
+    if (QBS.ShopUI && QBS.ShopUI.renderSettlement) {
+      QBS.UIState = QBS.UIState || {};
+      QBS.UIState.settlement = { report: report, result: result };
+      ensureMounted();
+      el('app').innerHTML = '<div class="screen screen-settlement">' +
+        QBS.ShopUI.renderSettlement(report, result) + '</div>';
+      if (QBS.ShopUI.getState) QBS.ShopUI.getState().current = 'settlement';
+    } else if (result.coins) {
+      broadcast('对局结束 · 金币 +' + result.coins + ' 积分 +' + result.points, 2600);
+    }
+  }
   function nextWait(minMs) {
     var wait = speed;
     if (keyFxDeadline > Date.now()) {
@@ -249,7 +319,7 @@
   function loop() {
     if (!game) return;
     var probe = game.getState(selfSlot);
-    if (probe.gameOver) { renderNow(); return; }
+    if (probe.gameOver) { renderNow(); settleOnce(); return; }
     if (++steps > 12000) {
       game.raw.log.push({ t: probe.round, text: '[engine] 全局步数保护，对局已停止' });
       renderNow(); return;
@@ -263,7 +333,10 @@
   }
   function applyAction(action, isManual) {
     if (!game) return;
-    if (isManual) { autoPilot = false; timeoutStreak = 0; }
+    if (isManual) {
+      autoPilot = false; timeoutStreak = 0;
+      if (currentMatch && action && action.type !== 'pass') currentMatch.actions++;
+    }
     try {
       if (action && action.cardUid) QBS.Render.markLearned(action.cardUid);
       game.step(action);
@@ -273,6 +346,7 @@
       sfx('error');
     }
     renderNow();
+    settleOnce();
     schedule(loop, nextWait(240));
   }
   function dispatch(action) { applyAction(action, true); }
@@ -281,8 +355,15 @@
     opts = opts || {};
     stopLoop();
     steps = 0;
+    settledMatch = false;
     selfSlot = opts.selfSlot == null ? selfSlot : Number(opts.selfSlot);
     if (opts.level) level = Math.max(1, Math.min(3, Number(opts.level)));
+    currentMatch = {
+      opponent: opts.opponent || 'ai', difficulty: opts.level || level,
+      mode: opts.mode || 'identity5', heroId: opts.heroId || opts.humanHeroId || '',
+      trial: !!opts.trial, startedAt: Date.now(), actions: 0, surrendered: false,
+      maxDamageInTurn: 0, cardsPlayedInGame: 0, tookDamage: false, cardUsedCounts: {}
+    };
     game = QBS.Core.newGame({
       mode: opts.mode || 'identity5',
       duelBalance: !!opts.duelBalance,
@@ -290,6 +371,8 @@
       humanHeroId: opts.heroId || opts.humanHeroId, heroIds: opts.heroIds
     });
     QBS.UIState = { selectedUid: null, targetPid: null, singleTarget: false, selectedDiscard: [], detail: null, pendingSelectUid: null };
+    var selfHero = game.raw.players[selfSlot] && game.raw.players[selfSlot].heroId;
+    if (selfHero) QBS.UIState.activeHeroId = selfHero;
     if (!mounted) {
       QBS.Render.mount(el('app'));
       QBS.Input.init(el('app'), dispatch, sfx);
@@ -326,8 +409,18 @@
     stopLoop();
     ensureMounted();
     QBS.UIState = QBS.UIState || {};
+    refreshMenuStats();
     QBS.Render.renderMenu();
     sfx('button');
+  }
+  function showEconomy(name, params) {
+    stopLoop();
+    ensureMounted();
+    refreshMenuStats();
+    if (QBS.ShopUI && QBS.ShopUI.renderScreen) {
+      QBS.ShopUI.renderScreen(name, params || {});
+      sfx('button');
+    } else toastModal('敬请期待');
   }
   function showCodex() {
     stopLoop();
@@ -433,6 +526,8 @@
     if (act === 'menu-entry') {
       var id = node.getAttribute('data-entry-id');
       if (id === 'hero_codex') showCodex();
+      else if (id === 'hero_shop') showEconomy('shop');
+      else if (id === 'card_cosmetics') showEconomy('cosmetics', { tab: 'cardface' });
       else toastModal('敬请期待');
       return true;
     }
@@ -445,6 +540,8 @@
       var cur = items[ui.bannerIndex % Math.max(1, items.length)];
       if (cur && cur.action === 'open_tutorial') showStages();
       else if (cur && cur.action === 'open_hero_codex') showCodex();
+      else if (cur && cur.action === 'open_achievements') showEconomy('cosmetics', { tab: 'achievement' });
+      else if (cur && cur.action === 'open_hero_shop') showEconomy('shop');
       else if (cur && cur.action === 'open_settings') openSettings();
       return true;
     }
@@ -457,7 +554,22 @@
     if (act === 'codex-art') { ui.codexLightbox = true; QBS.Render.renderCodex(); sfx('button'); return true; }
     if (act === 'codex-lightbox-close') { if (ui.codexLightbox) { ui.codexLightbox = false; QBS.Render.renderCodex(); return true; } return false; }
     if (act === 'codex-brief') { showSkillBrief(node.getAttribute('data-hero-id')); return true; }
-    if (act === 'codex-shop') { toastModal('敬请期待'); return true; }
+    if (act === 'codex-shop') { showEconomy('shop'); return true; }
+    if (act === 'codex-appearance') { showEconomy('cosmetics', { tab: 'appearance', heroId: node.getAttribute('data-hero-id') }); return true; }
+    if (act === 'shop-coin' || act === 'shop-points' || act === 'cos-coin' || act === 'cos-points') {
+      showEconomy('cosmetics', { tab: act.indexOf('coin') > 0 ? 'achievement' : 'studio' });
+      return true;
+    }
+    if (act === 'settle-close' || act === 'settle-menu') { showMenu(); return true; }
+    if (act === 'settle-pack') {
+      var s = QBS.UIState && QBS.UIState.settlement;
+      var kind = (s && s.result && s.result.packTriggered) || 'first';
+      showEconomy('pack', { kind: kind });
+      return true;
+    }
+    if (act && /^(shop-|free-|cos-|pack-|settle-)/.test(act) &&
+        QBS.ShopUI && QBS.ShopUI.screenAction &&
+        QBS.ShopUI.screenAction(act, node, ev) === true) return true;
     if (act === 'guide-brief-skip') {
       var l3b = (QBS.TUTORIAL && QBS.TUTORIAL.layer3) || {};
       storageSet((l3b.skip_persist && l3b.skip_persist.key) || 'tutorial.layer3.skipped', true);
@@ -618,6 +730,17 @@
   }
   function boot() {
     watchFonts();
+    if (QBS.Ledger) {
+      try { QBS.Ledger.load(); }
+      catch (e) { console.error('[QBS][ledger]', e); }
+    }
+    if (QBS.ShopUI && QBS.ShopUI.install) {
+      QBS.ShopUI.install({
+        rootEl: el('app'), sfx: sfx, broadcast: broadcast,
+        onStartMatch: function (o) { start(o); }, onShowMenu: showMenu,
+        onBackToCodex: showCodex
+      });
+    }
     if (QBS.SkillUX && QBS.SkillUX.install) {
       QBS.SkillUX.install({
         game: Main.game, broadcast: broadcast, sfx: sfx, dispatch: dispatch,
@@ -670,6 +793,9 @@
     else if (q === 'select') showSelection('duel', false);
     else if (q === 'duel') start({ mode: 'duel', seed: 7 });
     else if (q === 'identity8') start({ mode: 'identity8', seed: 9 });
+    else if (q === 'shop') showEconomy('shop');
+    else if (q === 'cosmetics') showEconomy('cosmetics');
+    else if (q === 'pack') showEconomy('pack');
     else if (q === 'guide') showStages();
     else if (q === 'brief') showSkillBrief((QBS.HEROES && QBS.HEROES[0] && QBS.HEROES[0].id) || '');
     else if (q === 'battle') {
@@ -701,6 +827,8 @@
   Main.showCodex = showCodex;
   Main.showStages = showStages;
   Main.showSkillBrief = showSkillBrief;
+  Main.showEconomy = showEconomy;
+  Main.settleOnce = settleOnce;
   Main.startTutorialStage = startTutorialStage;
   Main.armAudio = armAudio;
   Main.dispatch = dispatch;

@@ -242,11 +242,20 @@ def main():
             'js/ui/render.js', 'js/ui/skill-ux.js',
             'js/engine/core.js', 'js/engine/cards.js', 'js/engine/skills.js',
             'js/fx/visual.js', 'js/ai/ai.js',
+            'js/economy/ledger.js', 'js/ui/shop.js',
+            'js/data/economy.json', 'js/data/achievement.json',
+            'js/data/cosmetic.json', 'js/data/hero-pricing.json',
+            'js/data/main-menu.json', 'css/shop.css',
             'assets/fonts/qbs-serif-900.woff2', 'assets/fonts/qbs-serif-700.woff2',
             'assets/fonts/qbs-serif-400.woff2', 'assets/fonts/qbs-sans-700.woff2',
             'assets/fonts/qbs-sans-400.woff2', 'assets/fonts/qbs-num-700.woff2',
             'assets/table/table-scene.jpg', 'assets/ui/hall-scene.jpg'
         ]
+        cardfaces = sorted((src / 'assets' / 'cardfaces').glob('*'))
+        check('新卡面插画与统一浮雕框齐备（21 JPG + 1 SVG）',
+              len(cardfaces) == 22 and sum(1 for f in cardfaces if f.suffix == '.jpg') == 21 and
+              (src / 'assets' / 'cardfaces' / 'frame-emboss.svg').is_file())
+        compare += ['assets/cardfaces/' + f.name for f in cardfaces]
         for rel in compare:
             packed = 'assets/public/' + rel
             local = src / rel

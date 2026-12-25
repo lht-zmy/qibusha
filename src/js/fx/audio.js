@@ -328,6 +328,39 @@
     tap: function (t) {
       tone({ t: t, type: 'sine', freq: 500, gain: 0.045, dur: 0.045 });
       noise({ t: t, filter: 'bandpass', freq: 2000, q: 2.5, gain: 0.018, attack: 0.001, dur: 0.03 });
+    },
+
+    // 金币到账：极轻金属双响
+    coin: function (t) {
+      tone({ t: t, type: 'sine', freq: 1320, gain: 0.055, dur: 0.12 });
+      tone({ t: t + 0.055, type: 'sine', freq: 1760, gain: 0.04, dur: 0.18 });
+      noise({ t: t, filter: 'highpass', freq: 4200, gain: 0.014, attack: 0.002, dur: 0.06 });
+    },
+
+    // 开包：包纸撕裂 + 金光上扫（独立音效，不复用普通 UI 音）
+    packTear: function (t) {
+      noise({ t: t, filter: 'bandpass', freq: 900, sweepTo: 4200, sweepDur: 0.28, q: 1.1, gain: 0.13, attack: 0.012, dur: 0.34 });
+      tone({ t: t + 0.16, type: 'triangle', freq: 660, slideTo: 1320, slideDur: 0.28, gain: 0.065, attack: 0.02, dur: 0.34 });
+      tone({ t: t + 0.30, type: 'sine', freq: 2093, gain: 0.035, dur: 0.42 });
+    },
+
+    // 卡面装备：落点金光一闪
+    equipFace: function (t) {
+      tone({ t: t, type: 'triangle', freq: 784, slideTo: 1175, slideDur: 0.10, gain: 0.06, dur: 0.16 });
+      tone({ t: t + 0.08, type: 'sine', freq: 1568, gain: 0.045, dur: 0.24 });
+      noise({ t: t + 0.08, filter: 'highpass', freq: 5200, gain: 0.018, attack: 0.002, dur: 0.09 });
+    },
+
+    // 开包别名（商城 UI 调用名）
+    pack_open: function (t) { RECIPES.packTear(t); },
+
+    // 成就达成：铜铃上行四音
+    achievement: function (t) {
+      var notes = [392, 523.25, 659.25, 1046.5];
+      for (var i = 0; i < notes.length; i++) {
+        tone({ t: t + i * 0.075, type: 'triangle', freq: notes[i], gain: 0.075, attack: 0.008, dur: 0.28 });
+      }
+      noise({ t: t + 0.24, filter: 'highpass', freq: 5600, gain: 0.022, attack: 0.02, dur: 0.30 });
     }
   };
 

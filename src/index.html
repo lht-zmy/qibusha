@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/cards.css">
   <link rel="stylesheet" href="css/rebuild.css">
+  <link rel="stylesheet" href="css/shop.css">
 </head>
 <body>
   <div id="stage"><div id="app"></div></div>
@@ -53,6 +54,10 @@
     window.__qbsLoadJSON('TUTORIAL', 'js/data/tutorial.json');
     window.__qbsLoadJSON('MAIN_MENU', 'js/data/main-menu.json');
     window.__qbsLoadJSON('MODES', 'js/data/modes.json');
+    window.__qbsLoadJSON('ECONOMY', 'js/data/economy.json');
+    window.__qbsLoadJSON('ACHIEVEMENTS', 'js/data/achievement.json');
+    window.__qbsLoadJSON('COSMETICS', 'js/data/cosmetic.json');
+    window.__qbsLoadJSON('HERO_PRICING', 'js/data/hero-pricing.json');
     if (!window.__qbsLoadJSON('SG40_SPEC', 'js/data/sg40-spec.json')) {
       window.__qbsLoadJSON('SG40_SPEC', 'js/data/sg40-spec-fallback.json');
     }
@@ -104,6 +109,8 @@
   <script src="js/ui/render.js"></script>
   <script src="js/ui/input.js"></script>
   <script src="js/ui/skill-ux.js"></script>
+  <script src="js/economy/ledger.js"></script>
+  <script src="js/ui/shop.js"></script>
   <script src="js/main.js"></script>
   <script>
     (function () {

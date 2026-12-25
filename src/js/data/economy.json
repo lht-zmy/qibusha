@@ -1,0 +1,130 @@
+{
+  "version": "2.0",
+  "source": "docs/七步杀-金币商城与卡面体系提示词.md",
+  "currency": {
+    "coins": {
+      "only_from_matches": true,
+      "recharge": false
+    },
+    "points": {
+      "only_from_matches": true,
+      "recharge": false,
+      "per_match": {
+        "win": 12,
+        "lose": 6,
+        "first_win_bonus": 10
+      },
+      "daily_cap": 120
+    }
+  },
+  "match": {
+    "base": {
+      "pvp_win": 60,
+      "pvp_win_after_daily5": 20,
+      "pvp_loss": 25,
+      "ai_normal": 20,
+      "ai_hard": 45,
+      "ai_daily_counted_games": 3
+    },
+    "identity_bonus": {
+      "renegade_win": 30,
+      "lord_win": 20,
+      "loyalist_win": 15,
+      "rebel_win": 15
+    },
+    "duration_bonus": {
+      "min_ms": 720000,
+      "coins": 10
+    },
+    "lose_streak": {
+      "start_at": 2,
+      "step": 10,
+      "cap": 30
+    },
+    "first_win_daily": 80,
+    "soft_cap": 180,
+    "daily_cap": 1200,
+    "afk_min_actions": 3,
+    "surrender_half_after": 3
+  },
+  "shop": {
+    "avg_win_coins": 85,
+    "tiers": {
+      "normal": 1800,
+      "elite": 3200,
+      "legend": 6800
+    },
+    "free_seasons": [
+      "S1",
+      "S2",
+      "S3",
+      "S5",
+      "S6",
+      "S7"
+    ]
+  },
+  "cosmetics": {
+    "common_price": 600,
+    "fine_price": 1500,
+    "art_rect": {
+      "x": 0.06,
+      "y": 0.12,
+      "w": 0.88,
+      "h": 0.62
+    }
+  },
+  "pack": {
+    "first_match": true,
+    "second_at_games": 50,
+    "pending_days": 7,
+    "remind_before_days": 3,
+    "first_pool_tiers": [
+      "common",
+      "fine"
+    ],
+    "second_pool_max_tier": "epic"
+  },
+  "achievement_coins": {
+    "bronze": 100,
+    "silver": 200,
+    "gold": 400,
+    "legend": 800
+  },
+  "studio": {
+    "endpoint": "",
+    "timeout_ms": 20000,
+    "mode": "online_ai",
+    "cost_currency": "points",
+    "cost_points": {
+      "cardback_static": 60,
+      "cardface_static": 80,
+      "motion_rare": 150,
+      "motion_epic": 300
+    },
+    "blocked_keywords": [
+      "充值",
+      "色情",
+      "暴力血腥",
+      "他人肖像",
+      "政治敏感"
+    ],
+    "templates": [
+      {
+        "id": "tpl_gem",
+        "name": "七色宝石",
+        "prompt": "七色宝石镶嵌在暗色金属纹样中，暖金勾边，无文字，无卡框，无水印"
+      },
+      {
+        "id": "tpl_season",
+        "name": "赛季地貌",
+        "prompt": "荒原/丛林/圣殿/逆转/星舰/海域，$SEASON 地貌，写实厚涂，暗色基底，无文字"
+      },
+      {
+        "id": "tpl_bronze",
+        "name": "做旧铜铭",
+        "prompt": "做旧铜板浮雕铭纹，宣纸暗纹底，暖金主光，无文字，无水印"
+      }
+    ]
+  },
+  "note": "当前为离线 AI 对局；PVP 与 AI 两档公式均完整配置，由对局 report.opponent 选择。金币与积分仅从对局获得，成就金币仅作为对局达成奖励；卡背立绘消耗积分走在线 AI 生图。"
+}

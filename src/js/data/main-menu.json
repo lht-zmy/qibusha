@@ -28,7 +28,7 @@
    "action": "open_wallet",
    "align": "right",
    "data_source": "account.coins",
-   "enabled": false
+   "enabled": true
   },
   {
    "id": "gem_points",
@@ -36,7 +36,7 @@
    "action": "open_points",
    "align": "right",
    "data_source": "account.gem_points",
-   "enabled": false
+   "enabled": true
   },
   {
    "id": "settings",
@@ -71,17 +71,17 @@
     "id": "hero_shop",
     "label": "英雄商城",
     "sublabel": "选贤与金币定价",
-    "action": "open_hero_shop",
-    "enabled": false,
-    "phase": "next_version"
+   "action": "open_hero_shop",
+   "enabled": true,
+   "phase": "current_version"
    },
    {
     "id": "card_cosmetics",
     "label": "卡背卡面",
-    "sublabel": "静态与活动限定",
+    "sublabel": "卡面 · 卡背 · 成就 · 外观 · 工坊",
     "action": "open_card_cosmetics",
-    "enabled": false,
-    "phase": "next_version"
+    "enabled": true,
+    "phase": "current_version"
    },
    {
     "id": "replay",
@@ -118,8 +118,15 @@
     "text": "首次见到新牌名时同时显示原名，可在设置中始终显示",
     "action": "open_settings",
     "enabled": true
+   },
+   {
+    "id": "banner_achievement",
+    "title": "成就卡面",
+    "text": "内奸胜 10 局解锁「独行」；成就达成同时发放金币与卡面",
+    "action": "open_achievements",
+    "enabled": true
    }
   ]
  },
- "scope_note": "本轮范围仅「引导 + 图鉴 + 主界面」；英雄商城经济、卡背卡面、战绩回放、积分创作工坊相关入口保留信息架构但置 enabled=false，不实现交易与生成逻辑。"
+ "scope_note": "本轮开放「引导 + 图鉴 + 主界面 + 英雄商城 + 卡背卡面（含成就/外观/积分工坊）」；金币与积分仅由对局产出，无充值窗口；战绩回放保留信息架构并置 enabled=false。"
 }

@@ -110,6 +110,58 @@
   function learnedMap() { return storageGet('qbs.learned', {}); }
   var artFailed = Object.create(null);
   function baseKey(c) { return String((c && c.name_key) || '').replace(/^card\./, ''); }
+  function ledgerState() { return QBS.Ledger && QBS.Ledger.getState ? QBS.Ledger.getState() : null; }
+  function equippedAppearance(heroId) {
+    if (!QBS.Ledger || !QBS.Ledger.getAppearance) return { cardface: null, cardback: null };
+    try { return QBS.Ledger.getAppearance(heroId || 'default') || { cardface: null, cardback: null }; }
+    catch (e) { return { cardface: null, cardback: null }; }
+  }
+  function activeHeroId() {
+    return (QBS.UIState && QBS.UIState.activeHeroId) ||
+           (QBS.Ledger && QBS.Ledger.getDefaultHero && QBS.Ledger.getDefaultHero()) || 'default';
+  }
+  function cardCategoryOf(c) {
+    if (!c) return 'strike';
+    if (c.slot === 'weapon') return 'weapon';
+    if (c.sub_type === 'armor') return 'armor';
+    if (c.sub_type === 'mount_plus' || c.sub_type === 'mount_minus') return 'mount';
+    if (c.sub_type === 'heal' || c.sub_type === 'wine') return 'potion';
+    if (c.sub_type === 'dodge') return 'dodge';
+    if (c.sub_type === 'strike') return 'strike';
+    if (c.category === 'trick_delay' || c.name_key === 'card.starfall' || c.name_key === 'card.reverse' ||
+        c.name_key === 'card.paradox' || c.name_key === 'card.nightfall' || c.name_key === 'card.scorched') return 'trick_delay';
+    if (c.type === 'trick' || c.category === 'trick') return 'trick_normal';
+    return 'strike';
+  }
+  function cardbackVars(cb) {
+    if (!cb || !cb.palette) return '';
+    var p = cb.palette;
+    return '--cb-primary:' + esc(p.primary || '#8A6A3B') + ';--cb-secondary:' + esc(p.secondary || '#2B1D12') +
+      ';--cb-frame:' + esc(p.frame || '#C9A45C') + ';--cb-accent:' + esc(p.accent || '#F0C674') + ';';
+  }
+  function activeBackVars() {
+    var cb = equippedAppearance(activeHeroId()).cardback;
+    return cb ? cardbackVars(cb) : '';
+  }
+  function cardfaceLayerHtml(c) {
+    var L = QBS.Ledger;
+    if (!L || !L.getAppearance) return '';
+    var app = equippedAppearance(activeHeroId());
+    var face = app.cardface;
+    if (!face || !face.art_manifest) return '';
+    var cat = cardCategoryOf(c);
+    var art = face.art_manifest[cat];
+    if (!art) return '';
+    var vars = (QBS.ShopUI && QBS.ShopUI.cardfaceVars) ? QBS.ShopUI.cardfaceVars(face) : '';
+    var rect = face.art_rect || ((QBS.COSMETICS && QBS.COSMETICS.art_rect) || { x: .06, y: .12, w: .88, h: .62 });
+    var geo = 'left:' + (rect.x * 100).toFixed(1) + '%;top:' + (rect.y * 100).toFixed(1) +
+      '%;width:' + (rect.w * 100).toFixed(1) + '%;height:' + (rect.h * 100).toFixed(1) + '%;';
+    var ml = face.motion_level || 'L0';
+    return '<div class="qbs-cf-layer cf-' + esc(ml) + '" style="' + vars + '" data-cf="' + esc(face.cosmetic_id) + '">' +
+      '<div class="qbs-cf-art" style="' + geo + 'background-image:url(\'' + esc(art) + '\')">' +
+        (ml !== 'L0' && ml !== 'L1' ? '<div class="qbs-cf-fx"></div>' : '') +
+      '</div><div class="qbs-cf-frame"></div></div>';
+  }
   function baseArtUrl(key) { return 'assets/cards/art/cardbase-' + key + '.jpg'; }
   function baseArtHtml(key, cls) {
     if (!key || artFailed[key]) return '<div class="card-base-fallback' + (key ? '' : ' no-art') + '"></div>';
@@ -300,7 +352,8 @@
         '<div class="seat-row">' + (p.identity
           ? '<span class="identity ident-' + esc(p.identity) + '">' + esc(p.identityName) + '</span>'
           : '<span class="identity ident-unknown">？</span>') +
-          '<span class="hand-count">' + handCountText(p) + '</span></div>' +
+          '<span class="hand-count' + (p.id === state.self && activeBackVars() ? ' has-cardback' : '') +
+            '"' + (p.id === state.self ? ' style="' + activeBackVars() + '"' : '') + '>' + handCountText(p) + '</span></div>' +
         '<div class="seat-row hp">' + hpHtml(p) + '</div>' +
         '<div class="equip-row">' + equipHtml(p) + '</div>' +
         '<div class="mark-row">' + markHtml(p) + '</div>' +
@@ -354,7 +407,7 @@
       '<div class="skill-panel"><div class="card-meta-line">' + esc(meta) + '</div>' +
       '<div class="skill-text">' + esc(desc) + '</div></div>';
     return '<div class="' + cls + '" data-name-key="' + esc(c && c.name_key) + '">' +
-      baseArtHtml(key, 'base-fill') +
+      baseArtHtml(key, 'base-fill') + cardfaceLayerHtml(c) +
       (artFailed[key] ? fallback : '') + overlay +
     '</div>';
   }
@@ -388,7 +441,7 @@
     else if (c && c.sub_type === 'mount_minus') badge = '<span class="card-mount-badge">↓-1</span>';
     else if (c && c.sub_type === 'strike') badge = '<span class="card-element">' + esc(ATTR_ICON[c.damage_type] || '◆') + '</span>';
     var alias = (c && showAliasFor(c)) ? '<span class="card-alias">' + esc(aliasText(c)) + '</span>' : '';
-    return art +
+    return art + cardfaceLayerHtml(c) +
       (artFailed[key] || !key ? '<span class="card-badge" aria-hidden="true"></span>' : '') +
       '<span class="card-suit' + suitClass(c && c.suit) + '">' + suitIcon(c && c.suit) + '</span>' +
       '<span class="card-name">' + esc(displayName(c)) + '</span>' +
@@ -398,8 +451,10 @@
       (exhausted && c && c.sub_type === 'strike' ? '<span class="card-strike-lock">禁</span>' : '');
   }
   function cardKey(c, exhausted) {
+    var app = equippedAppearance(activeHeroId());
     return [c.card_id, c.name_key, c.suit, c.rank, showAliasFor(c) ? 'A' : 'N',
-      artFailed[baseKey(c)] ? 'F' : '', exhausted ? 'X' : ''].join('|');
+      artFailed[baseKey(c)] ? 'F' : '', exhausted ? 'X' : '',
+      app.cardface ? app.cardface.cosmetic_id : ''].join('|');
   }
   function respondLegalSet(state) {
     var set = {};
@@ -693,7 +748,9 @@
           '<span class="zone-label">判定区</span>' +
         '</section>' +
         '<div class="table-center" data-role="table-center">' +
-          '<div class="pile-stack deck" data-role="deck"><i class="pile-diamond"></i><b>' + state.deckCount + '</b><span class="pile-label">牌堆</span></div>' +
+          '<div class="pile-stack deck' + (activeBackVars() ? ' has-cardback' : '') + '"' +
+            (activeBackVars() ? ' style="' + activeBackVars() + '"' : '') +
+            ' data-role="deck"><i class="pile-diamond"></i><b>' + state.deckCount + '</b><span class="pile-label">牌堆</span></div>' +
           '<div class="pile-stack discard" data-role="discard"><i class="pile-diamond"></i><b>' + state.discardCount + '</b><span class="pile-label">弃牌堆</span></div>' +
         '</div>' +
         '<section class="play-zone" data-role="play-zone">' +
@@ -1134,8 +1191,8 @@
       '<div class="menu-topbar"></div>' +
       '<img class="menu-avatar" src="assets/heroes/s1_cowboy.jpg" alt="">' +
       '<div class="menu-nameplate paper-panel cut8">' + esc(root.playerName || '七步之内') + '</div>' +
-      '<div class="menu-stat coins">' + iconSvg('coin') + '<span>' + esc(topById('coins').label || '金币') + ' <b>' + (root.coins || 1200) + '</b></span></div>' +
-      '<div class="menu-stat gems">' + iconSvg('gem') + '<span>' + esc(topById('gem_points').label || '宝石积分') + ' <b>' + (root.gems || 0) + '</b></span></div>' +
+      '<div class="menu-stat coins" data-act="shop-coin">' + iconSvg('coin') + '<span>' + esc(topById('coins').label || '金币') + ' <b>' + (root.coins != null ? root.coins : (ledgerState() ? ledgerState().coins : 1200)) + '</b></span></div>' +
+      '<div class="menu-stat gems" data-act="shop-points">' + iconSvg('gem') + '<span>' + esc(topById('gem_points').label || '宝石积分') + ' <b>' + (root.gems != null ? root.gems : (ledgerState() ? ledgerState().points : 0)) + '</b></span></div>' +
       '<button class="menu-settings" data-act="settings" aria-label="设置">' + iconSvg('settings') + '</button>' +
       '<div class="menu-brand"><strong>七步杀</strong><span>六赛季群雄 · 三国名将同场</span></div>' +
       '<button class="menu-primary" data-act="menu-start"><span>' + esc((cfg.center_left && cfg.center_left.label) || '开始对局') + '</span><small>选择模式 · 组建你的牌局</small></button>' +
@@ -1146,6 +1203,7 @@
           '<div class="menu-entry-text"><span class="menu-entry-title">' + esc(e.label) + '</span>' +
           '<span class="menu-entry-sub">' + esc(e.sublabel || '') + '</span></div>' +
           (e.enabled ? '' : '<span class="menu-entry-tag">敬请期待</span>') +
+          (e.id === 'card_cosmetics' && root.pendingPack ? '<span class="menu-entry-dot">待领取</span>' : '') +
           '<span class="menu-entry-arrow">›</span></div>';
       }).join('') + '</div>' +
       '<div class="menu-banner" data-act="menu-banner">' +
@@ -1155,7 +1213,7 @@
         '<button class="menu-banner-next" data-act="menu-banner-next">›</button>' +
       '</div>' +
       '<div class="menu-banner-dots">' + items.map(function (_, i) { return '<i class="' + (i === idx ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
-      '<div class="menu-version">七步杀 · 最终试玩版 v1.0.5</div>' +
+      '<div class="menu-version">七步杀 · 最终试玩版 v1.0.7</div>' +
     '</div>';
     rootEl.innerHTML = html;
     refs = null; firstPaint = true; clearTimers();
@@ -1346,6 +1404,7 @@
           Array.apply(null, { length: 20 }).map(function (_, i) { return '<i class="' + (i < mastery ? 'on' : '') + '"></i>'; }).join('') +
         '</div></div>' +
         '<button class="copper-btn codex-buy-btn" data-act="codex-brief" data-hero-id="' + esc(h.id) + '">技能速读</button>' +
+        '<button class="paper-btn codex-buy-btn" data-act="codex-appearance" data-hero-id="' + esc(h.id) + '">外观装备</button>' +
       '</div>' +
       '<div class="codex-lightbox' + (uiCache.codexLightbox ? ' show' : '') + '" data-act="codex-lightbox-close">' +
         '<img src="' + esc(art) + '" alt="' + esc(name) + '">' +

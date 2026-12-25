@@ -1,0 +1,2367 @@
+{
+ "version": "2.0",
+ "art_rect": {
+  "x": 0.06,
+  "y": 0.12,
+  "w": 0.88,
+  "h": 0.62
+ },
+ "categories": [
+  "strike",
+  "dodge",
+  "potion",
+  "trick_normal",
+  "trick_delay",
+  "weapon",
+  "armor",
+  "mount"
+ ],
+ "category_art": {
+  "strike": "assets/cards/art/cardbase-strike.jpg",
+  "dodge": "assets/cards/art/cardbase-dodge.jpg",
+  "potion": "assets/cards/art/cardbase-heal.jpg",
+  "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+  "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+  "weapon": "assets/cards/art/cardbase-revolver.jpg",
+  "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+  "mount": "assets/cards/art/cardbase-iron_horse.jpg"
+ },
+ "cosmetics": [
+  {
+   "cosmetic_id": "CF_SUWEN_RED",
+   "type": "cardface",
+   "name": "素纹·赤",
+   "tier": "common",
+   "source": "shop",
+   "price_coins": 600,
+   "motion_level": "L0",
+   "frame_style": "matte_flat",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#B83A32",
+    "secondary": "#4A1B19",
+    "frame": "#8A6A3B",
+    "accent": "#F0C674"
+   },
+   "art_manifest": {
+    "strike": "assets/cardfaces/suwen_red_strike.jpg",
+    "dodge": "assets/cardfaces/suwen_red_dodge.jpg",
+    "potion": "assets/cardfaces/suwen_red_potion.jpg",
+    "trick_normal": "assets/cardfaces/suwen_red_trick.jpg",
+    "trick_delay": "assets/cardfaces/suwen_red_delay.jpg",
+    "weapon": "assets/cardfaces/suwen_red_weapon.jpg",
+    "armor": "assets/cardfaces/suwen_red_armor.jpg",
+    "mount": "assets/cardfaces/suwen_red_mount.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#B83A32",
+     "secondary": "#4A1B19",
+     "frame": "#8A6A3B",
+     "accent": "#F0C674"
+    },
+    "frame_style": "matte_flat",
+    "motion_level": "L0"
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CF_SUWEN_ORANGE",
+   "type": "cardface",
+   "name": "素纹·橙",
+   "tier": "common",
+   "source": "shop",
+   "price_coins": 600,
+   "motion_level": "L0",
+   "frame_style": "matte_flat",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#C86A28",
+    "secondary": "#4A2A16",
+    "frame": "#8A6A3B",
+    "accent": "#F5C97A"
+   },
+   "art_manifest": {
+    "strike": "assets/cardfaces/suwen_orange.jpg",
+    "dodge": "assets/cardfaces/suwen_orange.jpg",
+    "potion": "assets/cardfaces/suwen_orange.jpg",
+    "trick_normal": "assets/cardfaces/suwen_orange.jpg",
+    "trick_delay": "assets/cardfaces/suwen_orange.jpg",
+    "weapon": "assets/cardfaces/suwen_orange.jpg",
+    "armor": "assets/cardfaces/suwen_orange.jpg",
+    "mount": "assets/cardfaces/suwen_orange.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#C86A28",
+     "secondary": "#4A2A16",
+     "frame": "#8A6A3B",
+     "accent": "#F5C97A"
+    },
+    "frame_style": "matte_flat",
+    "motion_level": "L0"
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CF_SUWEN_YELLOW",
+   "type": "cardface",
+   "name": "素纹·黄",
+   "tier": "common",
+   "source": "shop",
+   "price_coins": 600,
+   "motion_level": "L0",
+   "frame_style": "matte_flat",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#C7A030",
+    "secondary": "#443716",
+    "frame": "#8A6A3B",
+    "accent": "#F7E09B"
+   },
+   "art_manifest": {
+    "strike": "assets/cardfaces/suwen_yellow.jpg",
+    "dodge": "assets/cardfaces/suwen_yellow.jpg",
+    "potion": "assets/cardfaces/suwen_yellow.jpg",
+    "trick_normal": "assets/cardfaces/suwen_yellow.jpg",
+    "trick_delay": "assets/cardfaces/suwen_yellow.jpg",
+    "weapon": "assets/cardfaces/suwen_yellow.jpg",
+    "armor": "assets/cardfaces/suwen_yellow.jpg",
+    "mount": "assets/cardfaces/suwen_yellow.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#C7A030",
+     "secondary": "#443716",
+     "frame": "#8A6A3B",
+     "accent": "#F7E09B"
+    },
+    "frame_style": "matte_flat",
+    "motion_level": "L0"
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CF_SUWEN_GREEN",
+   "type": "cardface",
+   "name": "素纹·绿",
+   "tier": "common",
+   "source": "shop",
+   "price_coins": 600,
+   "motion_level": "L0",
+   "frame_style": "matte_flat",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#3C8A56",
+    "secondary": "#173A26",
+    "frame": "#8A6A3B",
+    "accent": "#A8E0B4"
+   },
+   "art_manifest": {
+    "strike": "assets/cardfaces/suwen_green.jpg",
+    "dodge": "assets/cardfaces/suwen_green.jpg",
+    "potion": "assets/cardfaces/suwen_green.jpg",
+    "trick_normal": "assets/cardfaces/suwen_green.jpg",
+    "trick_delay": "assets/cardfaces/suwen_green.jpg",
+    "weapon": "assets/cardfaces/suwen_green.jpg",
+    "armor": "assets/cardfaces/suwen_green.jpg",
+    "mount": "assets/cardfaces/suwen_green.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#3C8A56",
+     "secondary": "#173A26",
+     "frame": "#8A6A3B",
+     "accent": "#A8E0B4"
+    },
+    "frame_style": "matte_flat",
+    "motion_level": "L0"
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CF_SUWEN_CYAN",
+   "type": "cardface",
+   "name": "素纹·青",
+   "tier": "common",
+   "source": "shop",
+   "price_coins": 600,
+   "motion_level": "L0",
+   "frame_style": "matte_flat",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#2C8F96",
+    "secondary": "#143A3E",
+    "frame": "#8A6A3B",
+    "accent": "#9BE4E8"
+   },
+   "art_manifest": {
+    "strike": "assets/cardfaces/suwen_cyan.jpg",
+    "dodge": "assets/cardfaces/suwen_cyan.jpg",
+    "potion": "assets/cardfaces/suwen_cyan.jpg",
+    "trick_normal": "assets/cardfaces/suwen_cyan.jpg",
+    "trick_delay": "assets/cardfaces/suwen_cyan.jpg",
+    "weapon": "assets/cardfaces/suwen_cyan.jpg",
+    "armor": "assets/cardfaces/suwen_cyan.jpg",
+    "mount": "assets/cardfaces/suwen_cyan.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#2C8F96",
+     "secondary": "#143A3E",
+     "frame": "#8A6A3B",
+     "accent": "#9BE4E8"
+    },
+    "frame_style": "matte_flat",
+    "motion_level": "L0"
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CF_SUWEN_BLUE",
+   "type": "cardface",
+   "name": "素纹·蓝",
+   "tier": "common",
+   "source": "shop",
+   "price_coins": 600,
+   "motion_level": "L0",
+   "frame_style": "matte_flat",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#2F5FA8",
+    "secondary": "#152B4A",
+    "frame": "#8A6A3B",
+    "accent": "#9CC4F5"
+   },
+   "art_manifest": {
+    "strike": "assets/cardfaces/suwen_blue.jpg",
+    "dodge": "assets/cardfaces/suwen_blue.jpg",
+    "potion": "assets/cardfaces/suwen_blue.jpg",
+    "trick_normal": "assets/cardfaces/suwen_blue.jpg",
+    "trick_delay": "assets/cardfaces/suwen_blue.jpg",
+    "weapon": "assets/cardfaces/suwen_blue.jpg",
+    "armor": "assets/cardfaces/suwen_blue.jpg",
+    "mount": "assets/cardfaces/suwen_blue.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#2F5FA8",
+     "secondary": "#152B4A",
+     "frame": "#8A6A3B",
+     "accent": "#9CC4F5"
+    },
+    "frame_style": "matte_flat",
+    "motion_level": "L0"
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CF_SUWEN_PURPLE",
+   "type": "cardface",
+   "name": "素纹·紫",
+   "tier": "common",
+   "source": "shop",
+   "price_coins": 600,
+   "motion_level": "L0",
+   "frame_style": "matte_flat",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#7844A0",
+    "secondary": "#2E1B42",
+    "frame": "#8A6A3B",
+    "accent": "#D3A9F2"
+   },
+   "art_manifest": {
+    "strike": "assets/cardfaces/suwen_purple.jpg",
+    "dodge": "assets/cardfaces/suwen_purple.jpg",
+    "potion": "assets/cardfaces/suwen_purple.jpg",
+    "trick_normal": "assets/cardfaces/suwen_purple.jpg",
+    "trick_delay": "assets/cardfaces/suwen_purple.jpg",
+    "weapon": "assets/cardfaces/suwen_purple.jpg",
+    "armor": "assets/cardfaces/suwen_purple.jpg",
+    "mount": "assets/cardfaces/suwen_purple.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#7844A0",
+     "secondary": "#2E1B42",
+     "frame": "#8A6A3B",
+     "accent": "#D3A9F2"
+    },
+    "frame_style": "matte_flat",
+    "motion_level": "L0"
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CF_SUWEN_INK",
+   "type": "cardface",
+   "name": "素纹·墨",
+   "tier": "common",
+   "source": "shop",
+   "price_coins": 600,
+   "motion_level": "L0",
+   "frame_style": "matte_flat",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#4A5266",
+    "secondary": "#1B2030",
+    "frame": "#8A6A3B",
+    "accent": "#CBD2E0"
+   },
+   "art_manifest": {
+    "strike": "assets/cardfaces/suwen_ink.jpg",
+    "dodge": "assets/cardfaces/suwen_ink.jpg",
+    "potion": "assets/cardfaces/suwen_ink.jpg",
+    "trick_normal": "assets/cardfaces/suwen_ink.jpg",
+    "trick_delay": "assets/cardfaces/suwen_ink.jpg",
+    "weapon": "assets/cardfaces/suwen_ink.jpg",
+    "armor": "assets/cardfaces/suwen_ink.jpg",
+    "mount": "assets/cardfaces/suwen_ink.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#4A5266",
+     "secondary": "#1B2030",
+     "frame": "#8A6A3B",
+     "accent": "#CBD2E0"
+    },
+    "frame_style": "matte_flat",
+    "motion_level": "L0"
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CF_SEASON_S1",
+   "type": "cardface",
+   "name": "赛季·狂野西部",
+   "tier": "fine",
+   "source": "shop",
+   "price_coins": 1500,
+   "motion_level": "L1",
+   "frame_style": "gilded_gradient",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#B8783A",
+    "secondary": "#3A2416",
+    "frame": "#C9A15A",
+    "accent": "#F5D89A"
+   },
+   "art_manifest": {
+    "strike": "assets/cardfaces/season_s1.jpg",
+    "dodge": "assets/cardfaces/season_s1.jpg",
+    "potion": "assets/cardfaces/season_s1.jpg",
+    "trick_normal": "assets/cardfaces/season_s1.jpg",
+    "trick_delay": "assets/cardfaces/season_s1.jpg",
+    "weapon": "assets/cardfaces/season_s1.jpg",
+    "armor": "assets/cardfaces/season_s1.jpg",
+    "mount": "assets/cardfaces/season_s1.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#B8783A",
+     "secondary": "#3A2416",
+     "frame": "#C9A15A",
+     "accent": "#F5D89A"
+    },
+    "frame_style": "gilded_gradient",
+    "motion_level": "L1"
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CF_SEASON_S2",
+   "type": "cardface",
+   "name": "赛季·丛林秘宝",
+   "tier": "fine",
+   "source": "shop",
+   "price_coins": 1500,
+   "motion_level": "L1",
+   "frame_style": "gilded_gradient",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#3C8A56",
+    "secondary": "#173A26",
+    "frame": "#C9A15A",
+    "accent": "#A8E0B4"
+   },
+   "art_manifest": {
+    "strike": "assets/cardfaces/season_s2.jpg",
+    "dodge": "assets/cardfaces/season_s2.jpg",
+    "potion": "assets/cardfaces/season_s2.jpg",
+    "trick_normal": "assets/cardfaces/season_s2.jpg",
+    "trick_delay": "assets/cardfaces/season_s2.jpg",
+    "weapon": "assets/cardfaces/season_s2.jpg",
+    "armor": "assets/cardfaces/season_s2.jpg",
+    "mount": "assets/cardfaces/season_s2.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#3C8A56",
+     "secondary": "#173A26",
+     "frame": "#C9A15A",
+     "accent": "#A8E0B4"
+    },
+    "frame_style": "gilded_gradient",
+    "motion_level": "L1"
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CF_SEASON_S3",
+   "type": "cardface",
+   "name": "赛季·宗教与魔法",
+   "tier": "fine",
+   "source": "shop",
+   "price_coins": 1500,
+   "motion_level": "L1",
+   "frame_style": "gilded_gradient",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#8C6BB0",
+    "secondary": "#2F2242",
+    "frame": "#D4B16A",
+    "accent": "#E8D3F5"
+   },
+   "art_manifest": {
+    "strike": "assets/cardfaces/season_s3.jpg",
+    "dodge": "assets/cardfaces/season_s3.jpg",
+    "potion": "assets/cardfaces/season_s3.jpg",
+    "trick_normal": "assets/cardfaces/season_s3.jpg",
+    "trick_delay": "assets/cardfaces/season_s3.jpg",
+    "weapon": "assets/cardfaces/season_s3.jpg",
+    "armor": "assets/cardfaces/season_s3.jpg",
+    "mount": "assets/cardfaces/season_s3.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#8C6BB0",
+     "secondary": "#2F2242",
+     "frame": "#D4B16A",
+     "accent": "#E8D3F5"
+    },
+    "frame_style": "gilded_gradient",
+    "motion_level": "L1"
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CF_SEASON_S5",
+   "type": "cardface",
+   "name": "赛季·终极逆转",
+   "tier": "fine",
+   "source": "shop",
+   "price_coins": 1500,
+   "motion_level": "L1",
+   "frame_style": "gilded_gradient",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#3B7FA8",
+    "secondary": "#162C40",
+    "frame": "#C9A15A",
+    "accent": "#9CC4F5"
+   },
+   "art_manifest": {
+    "strike": "assets/cardfaces/season_s5.jpg",
+    "dodge": "assets/cardfaces/season_s5.jpg",
+    "potion": "assets/cardfaces/season_s5.jpg",
+    "trick_normal": "assets/cardfaces/season_s5.jpg",
+    "trick_delay": "assets/cardfaces/season_s5.jpg",
+    "weapon": "assets/cardfaces/season_s5.jpg",
+    "armor": "assets/cardfaces/season_s5.jpg",
+    "mount": "assets/cardfaces/season_s5.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#3B7FA8",
+     "secondary": "#162C40",
+     "frame": "#C9A15A",
+     "accent": "#9CC4F5"
+    },
+    "frame_style": "gilded_gradient",
+    "motion_level": "L1"
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CF_SEASON_S6",
+   "type": "cardface",
+   "name": "赛季·未来狂想曲",
+   "tier": "fine",
+   "source": "shop",
+   "price_coins": 1500,
+   "motion_level": "L1",
+   "frame_style": "gilded_gradient",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#2C8F96",
+    "secondary": "#122C3A",
+    "frame": "#C9A15A",
+    "accent": "#9BE4E8"
+   },
+   "art_manifest": {
+    "strike": "assets/cardfaces/season_s6.jpg",
+    "dodge": "assets/cardfaces/season_s6.jpg",
+    "potion": "assets/cardfaces/season_s6.jpg",
+    "trick_normal": "assets/cardfaces/season_s6.jpg",
+    "trick_delay": "assets/cardfaces/season_s6.jpg",
+    "weapon": "assets/cardfaces/season_s6.jpg",
+    "armor": "assets/cardfaces/season_s6.jpg",
+    "mount": "assets/cardfaces/season_s6.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#2C8F96",
+     "secondary": "#122C3A",
+     "frame": "#C9A15A",
+     "accent": "#9BE4E8"
+    },
+    "frame_style": "gilded_gradient",
+    "motion_level": "L1"
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CF_SEASON_S7",
+   "type": "cardface",
+   "name": "赛季·海上战争",
+   "tier": "fine",
+   "source": "shop",
+   "price_coins": 1500,
+   "motion_level": "L1",
+   "frame_style": "gilded_gradient",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#2F5FA8",
+    "secondary": "#13243E",
+    "frame": "#C9A15A",
+    "accent": "#9CC4F5"
+   },
+   "art_manifest": {
+    "strike": "assets/cardfaces/season_s7.jpg",
+    "dodge": "assets/cardfaces/season_s7.jpg",
+    "potion": "assets/cardfaces/season_s7.jpg",
+    "trick_normal": "assets/cardfaces/season_s7.jpg",
+    "trick_delay": "assets/cardfaces/season_s7.jpg",
+    "weapon": "assets/cardfaces/season_s7.jpg",
+    "armor": "assets/cardfaces/season_s7.jpg",
+    "mount": "assets/cardfaces/season_s7.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#2F5FA8",
+     "secondary": "#13243E",
+     "frame": "#C9A15A",
+     "accent": "#9CC4F5"
+    },
+    "frame_style": "gilded_gradient",
+    "motion_level": "L1"
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CF_CHUHUO",
+   "type": "cardface",
+   "name": "初火",
+   "tier": "rare",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L2",
+   "frame_style": "embossed_sweep",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#C4602E",
+    "secondary": "#3A1E14",
+    "frame": "#B08E52",
+    "accent": "#F7CE8A"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#C4602E",
+     "secondary": "#3A1E14",
+     "frame": "#B08E52",
+     "accent": "#F7CE8A"
+    },
+    "frame_style": "embossed_sweep",
+    "motion_level": "L2"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_FIRST_BATTLE"
+   }
+  },
+  {
+   "cosmetic_id": "CF_SHOUKAI",
+   "type": "cardface",
+   "name": "首开",
+   "tier": "rare",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L2",
+   "frame_style": "embossed_sweep",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#C9963A",
+    "secondary": "#3A2A14",
+    "frame": "#C9A15A",
+    "accent": "#F9E1A4"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#C9963A",
+     "secondary": "#3A2A14",
+     "frame": "#C9A15A",
+     "accent": "#F9E1A4"
+    },
+    "frame_style": "embossed_sweep",
+    "motion_level": "L2"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_FIRST_WIN"
+   }
+  },
+  {
+   "cosmetic_id": "CF_BAIZHANWEN",
+   "type": "cardface",
+   "name": "百战纹",
+   "tier": "rare",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L2",
+   "frame_style": "embossed_sweep",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#8C8A82",
+    "secondary": "#27262A",
+    "frame": "#C9A15A",
+    "accent": "#F3D79B"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#8C8A82",
+     "secondary": "#27262A",
+     "frame": "#C9A15A",
+     "accent": "#F3D79B"
+    },
+    "frame_style": "embossed_sweep",
+    "motion_level": "L2"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_100_GAMES"
+   }
+  },
+  {
+   "cosmetic_id": "CF_LIANFENG",
+   "type": "cardface",
+   "name": "连锋",
+   "tier": "rare",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L2",
+   "frame_style": "embossed_sweep",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#B84A3A",
+    "secondary": "#3A1918",
+    "frame": "#C9A15A",
+    "accent": "#F5C088"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#B84A3A",
+     "secondary": "#3A1918",
+     "frame": "#C9A15A",
+     "accent": "#F5C088"
+    },
+    "frame_style": "embossed_sweep",
+    "motion_level": "L2"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_5_STREAK"
+   }
+  },
+  {
+   "cosmetic_id": "CF_YUJIN",
+   "type": "cardface",
+   "name": "余烬",
+   "tier": "rare",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L2",
+   "frame_style": "embossed_sweep",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#B05A2C",
+    "secondary": "#341B15",
+    "frame": "#B08E52",
+    "accent": "#F0B878"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#B05A2C",
+     "secondary": "#341B15",
+     "frame": "#B08E52",
+     "accent": "#F0B878"
+    },
+    "frame_style": "embossed_sweep",
+    "motion_level": "L2"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_EMBER"
+   }
+  },
+  {
+   "cosmetic_id": "CF_DUXING",
+   "type": "cardface",
+   "name": "独行",
+   "tier": "rare",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L2",
+   "frame_style": "embossed_sweep",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#2F6E7A",
+    "secondary": "#12262E",
+    "frame": "#C9A15A",
+    "accent": "#A8E6EA"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#2F6E7A",
+     "secondary": "#12262E",
+     "frame": "#C9A15A",
+     "accent": "#A8E6EA"
+    },
+    "frame_style": "embossed_sweep",
+    "motion_level": "L2"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_LONE_WALKER"
+   }
+  },
+  {
+   "cosmetic_id": "CF_QIANZHANBEI",
+   "type": "cardface",
+   "name": "千战碑",
+   "tier": "rare",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L2",
+   "frame_style": "embossed_sweep",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#7E7A6E",
+    "secondary": "#242320",
+    "frame": "#C9A15A",
+    "accent": "#EED6A0"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#7E7A6E",
+     "secondary": "#242320",
+     "frame": "#C9A15A",
+     "accent": "#EED6A0"
+    },
+    "frame_style": "embossed_sweep",
+    "motion_level": "L2"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_1000_GAMES"
+   }
+  },
+  {
+   "cosmetic_id": "CF_BULUO",
+   "type": "cardface",
+   "name": "不落",
+   "tier": "rare",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L2",
+   "frame_style": "embossed_sweep",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#4A6EA8",
+    "secondary": "#1A2740",
+    "frame": "#C9A15A",
+    "accent": "#BAD4F8"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#4A6EA8",
+     "secondary": "#1A2740",
+     "frame": "#C9A15A",
+     "accent": "#BAD4F8"
+    },
+    "frame_style": "embossed_sweep",
+    "motion_level": "L2"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_UNFALLEN"
+   }
+  },
+  {
+   "cosmetic_id": "CF_WEICHU",
+   "type": "cardface",
+   "name": "未触",
+   "tier": "rare",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L2",
+   "frame_style": "embossed_sweep",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#B3944C",
+    "secondary": "#332A1A",
+    "frame": "#C9A15A",
+    "accent": "#F7E5B0"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#B3944C",
+     "secondary": "#332A1A",
+     "frame": "#C9A15A",
+     "accent": "#F7E5B0"
+    },
+    "frame_style": "embossed_sweep",
+    "motion_level": "L2"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_UNTOUCHED"
+   }
+  },
+  {
+   "cosmetic_id": "CF_CANGJIA",
+   "type": "cardface",
+   "name": "藏家",
+   "tier": "rare",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L2",
+   "frame_style": "embossed_sweep",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#7B4EA0",
+    "secondary": "#2B1C3D",
+    "frame": "#C9A15A",
+    "accent": "#DDBBF5"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#7B4EA0",
+     "secondary": "#2B1C3D",
+     "frame": "#C9A15A",
+     "accent": "#DDBBF5"
+    },
+    "frame_style": "embossed_sweep",
+    "motion_level": "L2"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_COLLECTOR"
+   }
+  },
+  {
+   "cosmetic_id": "CF_BAISHENGYIN",
+   "type": "cardface",
+   "name": "百胜印",
+   "tier": "epic",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L3",
+   "frame_style": "gilded_relief_flow",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#C9A15A",
+    "secondary": "#3A2A16",
+    "frame": "#E0BE78",
+    "accent": "#FFF0BC"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#C9A15A",
+     "secondary": "#3A2A16",
+     "frame": "#E0BE78",
+     "accent": "#FFF0BC"
+    },
+    "frame_style": "gilded_relief_flow",
+    "motion_level": "L3"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_100_WINS"
+   }
+  },
+  {
+   "cosmetic_id": "CF_SHOUSHI",
+   "type": "cardface",
+   "name": "守誓",
+   "tier": "epic",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L3",
+   "frame_style": "gilded_relief_flow",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#4C84C2",
+    "secondary": "#1B2E48",
+    "frame": "#D9B66E",
+    "accent": "#C3DCF8"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#4C84C2",
+     "secondary": "#1B2E48",
+     "frame": "#D9B66E",
+     "accent": "#C3DCF8"
+    },
+    "frame_style": "gilded_relief_flow",
+    "motion_level": "L3"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_LOYAL_OATH"
+   }
+  },
+  {
+   "cosmetic_id": "CF_NIHUO",
+   "type": "cardface",
+   "name": "逆火",
+   "tier": "epic",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L3",
+   "frame_style": "gilded_relief_flow",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#C04A32",
+    "secondary": "#3C1816",
+    "frame": "#D9B66E",
+    "accent": "#F8B88C"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#C04A32",
+     "secondary": "#3C1816",
+     "frame": "#D9B66E",
+     "accent": "#F8B88C"
+    },
+    "frame_style": "gilded_relief_flow",
+    "motion_level": "L3"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_REBEL_FLAME"
+   }
+  },
+  {
+   "cosmetic_id": "CF_WANGZUO",
+   "type": "cardface",
+   "name": "王座",
+   "tier": "epic",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L3",
+   "frame_style": "gilded_relief_flow",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#C29A36",
+    "secondary": "#3A2B12",
+    "frame": "#E0BE78",
+    "accent": "#FFE7A6"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#C29A36",
+     "secondary": "#3A2B12",
+     "frame": "#E0BE78",
+     "accent": "#FFE7A6"
+    },
+    "frame_style": "gilded_relief_flow",
+    "motion_level": "L3"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_THRONE"
+   }
+  },
+  {
+   "cosmetic_id": "CF_JIANMO",
+   "type": "cardface",
+   "name": "缄默",
+   "tier": "epic",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L3",
+   "frame_style": "gilded_relief_flow",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#335A96",
+    "secondary": "#14233C",
+    "frame": "#D9B66E",
+    "accent": "#A9C9F5"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#335A96",
+     "secondary": "#14233C",
+     "frame": "#D9B66E",
+     "accent": "#A9C9F5"
+    },
+    "frame_style": "gilded_relief_flow",
+    "motion_level": "L3"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_SILENCE"
+   }
+  },
+  {
+   "cosmetic_id": "CF_QINGFU",
+   "type": "cardface",
+   "name": "倾覆",
+   "tier": "epic",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L3",
+   "frame_style": "gilded_relief_flow",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#A84238",
+    "secondary": "#301616",
+    "frame": "#D9B66E",
+    "accent": "#F4AE8E"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#A84238",
+     "secondary": "#301616",
+     "frame": "#D9B66E",
+     "accent": "#F4AE8E"
+    },
+    "frame_style": "gilded_relief_flow",
+    "motion_level": "L3"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_OVERTHROW"
+   }
+  },
+  {
+   "cosmetic_id": "CF_DUXINGZHIWANG",
+   "type": "cardface",
+   "name": "独行之王",
+   "tier": "legend",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L5",
+   "frame_style": "royal_breath_release",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#2D7C8A",
+    "secondary": "#102830",
+    "frame": "#E8C77A",
+    "accent": "#B4F2F5"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#2D7C8A",
+     "secondary": "#102830",
+     "frame": "#E8C77A",
+     "accent": "#B4F2F5"
+    },
+    "frame_style": "royal_breath_release",
+    "motion_level": "L5"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_LONE_KING"
+   },
+   "motion_stack": [
+    "L4",
+    "L5"
+   ]
+  },
+  {
+   "cosmetic_id": "CF_WANZHAN",
+   "type": "cardface",
+   "name": "万战",
+   "tier": "legend",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L5",
+   "frame_style": "royal_breath_release",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#B08E46",
+    "secondary": "#2E2414",
+    "frame": "#E8C77A",
+    "accent": "#FFF0C2"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#B08E46",
+     "secondary": "#2E2414",
+     "frame": "#E8C77A",
+     "accent": "#FFF0C2"
+    },
+    "frame_style": "royal_breath_release",
+    "motion_level": "L5"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_5000_GAMES"
+   },
+   "motion_stack": [
+    "L4",
+    "L5"
+   ]
+  },
+  {
+   "cosmetic_id": "CF_QUANZHI",
+   "type": "cardface",
+   "name": "全知",
+   "tier": "legend",
+   "source": "achievement",
+   "price_coins": null,
+   "motion_level": "L5",
+   "frame_style": "royal_breath_release",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#7B52AE",
+    "secondary": "#281B3C",
+    "frame": "#E8C77A",
+    "accent": "#E6C8FF"
+   },
+   "art_manifest": {
+    "strike": "assets/cards/art/cardbase-strike.jpg",
+    "dodge": "assets/cards/art/cardbase-dodge.jpg",
+    "potion": "assets/cards/art/cardbase-heal.jpg",
+    "trick_normal": "assets/cards/art/cardbase-duel.jpg",
+    "trick_delay": "assets/cards/art/cardbase-starfall.jpg",
+    "weapon": "assets/cards/art/cardbase-revolver.jpg",
+    "armor": "assets/cards/art/cardbase-iron_armor.jpg",
+    "mount": "assets/cards/art/cardbase-iron_horse.jpg",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    },
+    "palette": {
+     "primary": "#7B52AE",
+     "secondary": "#281B3C",
+     "frame": "#E8C77A",
+     "accent": "#E6C8FF"
+    },
+    "frame_style": "royal_breath_release",
+    "motion_level": "L5"
+   },
+   "unlock_rule": {
+    "type": "achievement",
+    "achievement_id": "ACH_ALL_KNOWING"
+   },
+   "motion_stack": [
+    "L4",
+    "L5"
+   ]
+  },
+  {
+   "cosmetic_id": "CB_PLAIN_RED",
+   "type": "cardback",
+   "name": "素面·赤",
+   "tier": "common",
+   "source": "shop",
+   "price_coins": 600,
+   "motion_level": "L0",
+   "frame_style": "matte_flat",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#B83A32",
+    "secondary": "#4A1B19",
+    "frame": "#8A6A3B",
+    "accent": "#F0C674"
+   },
+   "art_manifest": {
+    "back": "vector:CB_PLAIN_RED",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CB_PLAIN_ORANGE",
+   "type": "cardback",
+   "name": "素面·橙",
+   "tier": "common",
+   "source": "shop",
+   "price_coins": 600,
+   "motion_level": "L0",
+   "frame_style": "matte_flat",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#C86A28",
+    "secondary": "#4A2A16",
+    "frame": "#8A6A3B",
+    "accent": "#F5C97A"
+   },
+   "art_manifest": {
+    "back": "vector:CB_PLAIN_ORANGE",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CB_PLAIN_YELLOW",
+   "type": "cardback",
+   "name": "素面·黄",
+   "tier": "common",
+   "source": "shop",
+   "price_coins": 600,
+   "motion_level": "L0",
+   "frame_style": "matte_flat",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#C7A030",
+    "secondary": "#443716",
+    "frame": "#8A6A3B",
+    "accent": "#F7E09B"
+   },
+   "art_manifest": {
+    "back": "vector:CB_PLAIN_YELLOW",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CB_PLAIN_CYAN",
+   "type": "cardback",
+   "name": "素面·青",
+   "tier": "common",
+   "source": "shop",
+   "price_coins": 600,
+   "motion_level": "L0",
+   "frame_style": "matte_flat",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#2C8F96",
+    "secondary": "#143A3E",
+    "frame": "#8A6A3B",
+    "accent": "#9BE4E8"
+   },
+   "art_manifest": {
+    "back": "vector:CB_PLAIN_CYAN",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CB_PLAIN_BLUE",
+   "type": "cardback",
+   "name": "素面·蓝",
+   "tier": "common",
+   "source": "shop",
+   "price_coins": 600,
+   "motion_level": "L0",
+   "frame_style": "matte_flat",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#2F5FA8",
+    "secondary": "#152B4A",
+    "frame": "#8A6A3B",
+    "accent": "#9CC4F5"
+   },
+   "art_manifest": {
+    "back": "vector:CB_PLAIN_BLUE",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CB_PLAIN_PURPLE",
+   "type": "cardback",
+   "name": "素面·紫",
+   "tier": "common",
+   "source": "shop",
+   "price_coins": 600,
+   "motion_level": "L0",
+   "frame_style": "matte_flat",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#7844A0",
+    "secondary": "#2E1B42",
+    "frame": "#8A6A3B",
+    "accent": "#D3A9F2"
+   },
+   "art_manifest": {
+    "back": "vector:CB_PLAIN_PURPLE",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CB_SEASON_S1",
+   "type": "cardback",
+   "name": "赛季·狂野西部",
+   "tier": "fine",
+   "source": "shop",
+   "price_coins": 1500,
+   "motion_level": "L1",
+   "frame_style": "gilded_gradient",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#B8783A",
+    "secondary": "#3A2416",
+    "frame": "#C9A15A",
+    "accent": "#F5D89A"
+   },
+   "art_manifest": {
+    "back": "vector:CB_SEASON_S1",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CB_SEASON_S2",
+   "type": "cardback",
+   "name": "赛季·丛林秘宝",
+   "tier": "fine",
+   "source": "shop",
+   "price_coins": 1500,
+   "motion_level": "L1",
+   "frame_style": "gilded_gradient",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#3C8A56",
+    "secondary": "#173A26",
+    "frame": "#C9A15A",
+    "accent": "#A8E0B4"
+   },
+   "art_manifest": {
+    "back": "vector:CB_SEASON_S2",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CB_SEASON_S3",
+   "type": "cardback",
+   "name": "赛季·宗教与魔法",
+   "tier": "fine",
+   "source": "shop",
+   "price_coins": 1500,
+   "motion_level": "L1",
+   "frame_style": "gilded_gradient",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#8C6BB0",
+    "secondary": "#2F2242",
+    "frame": "#D4B16A",
+    "accent": "#E8D3F5"
+   },
+   "art_manifest": {
+    "back": "vector:CB_SEASON_S3",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CB_SEASON_S5",
+   "type": "cardback",
+   "name": "赛季·终极逆转",
+   "tier": "fine",
+   "source": "shop",
+   "price_coins": 1500,
+   "motion_level": "L1",
+   "frame_style": "gilded_gradient",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#3B7FA8",
+    "secondary": "#162C40",
+    "frame": "#C9A15A",
+    "accent": "#9CC4F5"
+   },
+   "art_manifest": {
+    "back": "vector:CB_SEASON_S5",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CB_SEASON_S6",
+   "type": "cardback",
+   "name": "赛季·未来狂想曲",
+   "tier": "fine",
+   "source": "shop",
+   "price_coins": 1500,
+   "motion_level": "L1",
+   "frame_style": "gilded_gradient",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#2C8F96",
+    "secondary": "#122C3A",
+    "frame": "#C9A15A",
+    "accent": "#9BE4E8"
+   },
+   "art_manifest": {
+    "back": "vector:CB_SEASON_S6",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CB_SEASON_S7",
+   "type": "cardback",
+   "name": "赛季·海上战争",
+   "tier": "fine",
+   "source": "shop",
+   "price_coins": 1500,
+   "motion_level": "L1",
+   "frame_style": "gilded_gradient",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#2F5FA8",
+    "secondary": "#13243E",
+    "frame": "#C9A15A",
+    "accent": "#9CC4F5"
+   },
+   "art_manifest": {
+    "back": "vector:CB_SEASON_S7",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "shop"
+   }
+  },
+  {
+   "cosmetic_id": "CB_MASTERY_GOLD",
+   "type": "cardback",
+   "name": "熟炼·鎏金",
+   "tier": "rare",
+   "source": "mastery",
+   "price_coins": null,
+   "motion_level": "L2",
+   "frame_style": "mastery_breath",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#C9A15A",
+    "secondary": "#3A2A16",
+    "frame": "#E0BE78",
+    "accent": "#FFF0BC"
+   },
+   "art_manifest": {
+    "back": "vector:CB_MASTERY_GOLD",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "mastery",
+    "level": 10
+   }
+  },
+  {
+   "cosmetic_id": "CB_MASTERY_IRON",
+   "type": "cardback",
+   "name": "熟炼·玄铁",
+   "tier": "rare",
+   "source": "mastery",
+   "price_coins": null,
+   "motion_level": "L1",
+   "frame_style": "mastery_relief",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#6E7482",
+    "secondary": "#22262E",
+    "frame": "#C9A15A",
+    "accent": "#C6CEDB"
+   },
+   "art_manifest": {
+    "back": "vector:CB_MASTERY_IRON",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "mastery",
+    "level": 10
+   }
+  },
+  {
+   "cosmetic_id": "CB_MASTERY_AZURE",
+   "type": "cardback",
+   "name": "熟炼·苍蓝",
+   "tier": "rare",
+   "source": "mastery",
+   "price_coins": null,
+   "motion_level": "L2",
+   "frame_style": "mastery_breath",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#3B7FA8",
+    "secondary": "#162C40",
+    "frame": "#C9A15A",
+    "accent": "#9CC4F5"
+   },
+   "art_manifest": {
+    "back": "vector:CB_MASTERY_AZURE",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "mastery",
+    "level": 10
+   }
+  },
+  {
+   "cosmetic_id": "CB_MASTERY_CRIMSON",
+   "type": "cardback",
+   "name": "熟炼·绯红",
+   "tier": "rare",
+   "source": "mastery",
+   "price_coins": null,
+   "motion_level": "L1",
+   "frame_style": "mastery_relief",
+   "art_rect": {
+    "x": 0.06,
+    "y": 0.12,
+    "w": 0.88,
+    "h": 0.62
+   },
+   "palette": {
+    "primary": "#B84A3A",
+    "secondary": "#3A1918",
+    "frame": "#C9A15A",
+    "accent": "#F5C088"
+   },
+   "art_manifest": {
+    "back": "vector:CB_MASTERY_CRIMSON",
+    "art_rect": {
+     "x": 0.06,
+     "y": 0.12,
+     "w": 0.88,
+     "h": 0.62
+    }
+   },
+   "unlock_rule": {
+    "type": "mastery",
+    "level": 10
+   }
+  }
+ ],
+ "achievement_templates": {
+  "CF_ZHUANJING_{season}": {
+   "achievement_id": "ACH_SEASON_MASTER",
+   "name_template": "专精·{season}",
+   "tier": "rare",
+   "motion_level": "L2",
+   "frame_style": "embossed_sweep",
+   "season_param": "season",
+   "seasons": [
+    "S1",
+    "S2",
+    "S3",
+    "S5",
+    "S6",
+    "S7"
+   ],
+   "variants": [
+    {
+     "season": "S1",
+     "cosmetic_id": "CF_ZHUANJING_{season}",
+     "resolved_id": "CF_ZHUANJING_S1",
+     "name": "专精·S1",
+     "tier": "rare",
+     "source": "achievement",
+     "price_coins": null,
+     "motion_level": "L2",
+     "palette": {
+      "primary": "#B8783A",
+      "secondary": "#3A2416",
+      "frame": "#C9A15A",
+      "accent": "#F5D89A"
+     },
+     "unlock_rule": {
+      "type": "achievement",
+      "achievement_id": "ACH_SEASON_MASTER"
+     }
+    },
+    {
+     "season": "S2",
+     "cosmetic_id": "CF_ZHUANJING_{season}",
+     "resolved_id": "CF_ZHUANJING_S2",
+     "name": "专精·S2",
+     "tier": "rare",
+     "source": "achievement",
+     "price_coins": null,
+     "motion_level": "L2",
+     "palette": {
+      "primary": "#3C8A56",
+      "secondary": "#173A26",
+      "frame": "#C9A15A",
+      "accent": "#A8E0B4"
+     },
+     "unlock_rule": {
+      "type": "achievement",
+      "achievement_id": "ACH_SEASON_MASTER"
+     }
+    },
+    {
+     "season": "S3",
+     "cosmetic_id": "CF_ZHUANJING_{season}",
+     "resolved_id": "CF_ZHUANJING_S3",
+     "name": "专精·S3",
+     "tier": "rare",
+     "source": "achievement",
+     "price_coins": null,
+     "motion_level": "L2",
+     "palette": {
+      "primary": "#8C6BB0",
+      "secondary": "#2F2242",
+      "frame": "#D4B16A",
+      "accent": "#E8D3F5"
+     },
+     "unlock_rule": {
+      "type": "achievement",
+      "achievement_id": "ACH_SEASON_MASTER"
+     }
+    },
+    {
+     "season": "S5",
+     "cosmetic_id": "CF_ZHUANJING_{season}",
+     "resolved_id": "CF_ZHUANJING_S5",
+     "name": "专精·S5",
+     "tier": "rare",
+     "source": "achievement",
+     "price_coins": null,
+     "motion_level": "L2",
+     "palette": {
+      "primary": "#3B7FA8",
+      "secondary": "#162C40",
+      "frame": "#C9A15A",
+      "accent": "#9CC4F5"
+     },
+     "unlock_rule": {
+      "type": "achievement",
+      "achievement_id": "ACH_SEASON_MASTER"
+     }
+    },
+    {
+     "season": "S6",
+     "cosmetic_id": "CF_ZHUANJING_{season}",
+     "resolved_id": "CF_ZHUANJING_S6",
+     "name": "专精·S6",
+     "tier": "rare",
+     "source": "achievement",
+     "price_coins": null,
+     "motion_level": "L2",
+     "palette": {
+      "primary": "#2C8F96",
+      "secondary": "#122C3A",
+      "frame": "#C9A15A",
+      "accent": "#9BE4E8"
+     },
+     "unlock_rule": {
+      "type": "achievement",
+      "achievement_id": "ACH_SEASON_MASTER"
+     }
+    },
+    {
+     "season": "S7",
+     "cosmetic_id": "CF_ZHUANJING_{season}",
+     "resolved_id": "CF_ZHUANJING_S7",
+     "name": "专精·S7",
+     "tier": "rare",
+     "source": "achievement",
+     "price_coins": null,
+     "motion_level": "L2",
+     "palette": {
+      "primary": "#2F5FA8",
+      "secondary": "#13243E",
+      "frame": "#C9A15A",
+      "accent": "#9CC4F5"
+     },
+     "unlock_rule": {
+      "type": "achievement",
+      "achievement_id": "ACH_SEASON_MASTER"
+     }
+    }
+   ]
+  }
+ }
+}

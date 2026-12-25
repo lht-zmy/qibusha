@@ -1,0 +1,747 @@
+{
+  "version": "2.0",
+  "source": [
+    "src/js/data/hero-meta.json",
+    "src/js/data/sg40-spec.json"
+  ],
+  "heroes": [
+    {
+      "hero_id": "s1_bartender",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S1",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s1_cowboy",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "S1",
+      "rating": "S",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s1_dancer",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S1",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s1_detective",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S1",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s1_goldminer",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S1",
+      "rating": "B",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s1_mayor",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S1",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s1_sheriff",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S1",
+      "rating": "B",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s2_adventurer",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S2",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s2_archaeologist",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S2",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s2_builder",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S2",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s2_chieftain",
+      "price": 6800,
+      "price_tier": "legend",
+      "is_free_slot": false,
+      "season": "S2",
+      "rating": "S+",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s2_savage",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "S2",
+      "rating": "S",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s2_savageking",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "S2",
+      "rating": "S",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s2_shaman",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S2",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s3_archmage",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "S3",
+      "rating": "S",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s3_bishop",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S3",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s3_diviner",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "S3",
+      "rating": "S",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s3_elementalist",
+      "price": 6800,
+      "price_tier": "legend",
+      "is_free_slot": false,
+      "season": "S3",
+      "rating": "S+",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s3_monk",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "S3",
+      "rating": "S",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s3_paladin",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "S3",
+      "rating": "S",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s3_priest",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "S3",
+      "rating": "S",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s5_boxer",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "S5",
+      "rating": "S",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s5_conjurer",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "S5",
+      "rating": "S",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s5_designer",
+      "price": 6800,
+      "price_tier": "legend",
+      "is_free_slot": false,
+      "season": "S5",
+      "rating": "S+",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s5_detective",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S5",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s5_gambler",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S5",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s5_hacker",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S5",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s5_prodigy",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S5",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s6_astronaut",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S6",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s6_hypnotist",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "S6",
+      "rating": "S",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s6_logician",
+      "price": 6800,
+      "price_tier": "legend",
+      "is_free_slot": false,
+      "season": "S6",
+      "rating": "S+",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s6_mechanic",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "S6",
+      "rating": "S",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s6_quantum",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S6",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s6_scientist",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S6",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s6_traveler",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S6",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s7_pirateking",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S7",
+      "rating": "B",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s7_navigator",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "S7",
+      "rating": "S",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s7_admiral",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S7",
+      "rating": "B",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s7_postman",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S7",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s7_mermaid",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "S7",
+      "rating": "S",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s7_lighthouse",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "S7",
+      "rating": "A",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "s7_islandking",
+      "price": 6800,
+      "price_tier": "legend",
+      "is_free_slot": false,
+      "season": "S7",
+      "rating": "S+",
+      "source": "hero-meta"
+    },
+    {
+      "hero_id": "sg_caocao",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_simayi",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_xiahoudun",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "B",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_zhangliao",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_xuchu",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "B",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_guojia",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_zhenji",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_caopi",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_caoren",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "B",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_xiahouyuan",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_liubei",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_guanyu",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_zhangfei",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "B",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_zhaoyun",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_machao",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_zhugeliang",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "S",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_huangyueying",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_huangzhong",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "B",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_weiyan",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "B",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_liushan",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_sunquan",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "S",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_ganning",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_lumeng",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "B",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_huanggai",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_zhouyu",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_daqiao",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_luxun",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_taishici",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_zhoutai",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "B",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_sunjian",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_lubu",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "S",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_diaoshan",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_huatuo",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_dongzhuo",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "S",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_jiaxu",
+      "price": 3200,
+      "price_tier": "elite",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "S",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_pangde",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_yanliangwenchou",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "B",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_menghuo",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "B",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_zhurong",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    },
+    {
+      "hero_id": "sg_zhangjiao",
+      "price": 1800,
+      "price_tier": "normal",
+      "is_free_slot": false,
+      "season": "SG40",
+      "rating": "A",
+      "source": "sg40-spec"
+    }
+  ]
+}

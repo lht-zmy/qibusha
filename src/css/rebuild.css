@@ -644,7 +644,54 @@ button, input, select { font-family: "QBS Sans", sans-serif; }
 .qbs-skill-inquiry { border-color: #3E6B5E; }
 .qbs-skill-inquiry .qbs-resp-copy { font-size: 16px; }
 
+/* ===== 卡面 / 卡背外观层（V2 硬约束：只覆盖插画区，牌名/花色/点数/效果文本在最上层 ===== */
+.qbs-cf-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.qbs-cf-art {
+  position: absolute; overflow: hidden; background-size: cover; background-position: center;
+  filter: var(--cf-filter, none); opacity: .92;
+  border: 1px solid var(--cf-frame, #8A6A3B); border-radius: 3px;
+  box-shadow: inset 0 0 12px rgba(0,0,0,.55);
+}
+.qbs-cf-art::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--cf-primary, #B83A32) 22%, transparent), transparent 55%),
+              linear-gradient(0deg, color-mix(in srgb, var(--cf-secondary, #2A1410) 34%, transparent), transparent 45%);
+}
+.qbs-cf-frame { position: absolute; inset: 0; border: 0; opacity: .98;
+  background: url('../assets/cardfaces/frame-emboss.svg') center / 100% 100% no-repeat;
+  box-shadow: inset 0 0 12px rgba(0,0,0,.55); }
+.qbs-cf-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.qbs-cf-fx::before { content: ''; position: absolute; inset: -40%; opacity: .35;
+  background: radial-gradient(circle at 50% 50%, var(--cf-accent, #F0C674), transparent 60%); }
+.qbs-cf-layer.cf-L2 .qbs-cf-frame { animation: qbsCfSweep 1.8s ease-in-out 0s 1; }
+.qbs-cf-layer.cf-L2 .qbs-cf-fx::before { animation: qbsCfSweep 1.8s ease-in-out 0s 1; }
+.qbs-cf-layer.cf-L3 .qbs-cf-fx::before { animation: qbsCfFlow 3s ease-in-out infinite; }
+.qbs-cf-layer.cf-L4 .qbs-cf-frame { animation: qbsCfBreathe 2.4s ease-in-out infinite; }
+.qbs-cf-layer.cf-L4 .qbs-cf-fx::before { animation: qbsCfFlow 3s ease-in-out infinite; }
+.qbs-cf-layer.cf-L5 .qbs-cf-frame { animation: qbsCfBreathe 2.4s ease-in-out infinite; }
+.qbs-cf-layer.cf-L5 .qbs-cf-fx::before { animation: qbsCfRelease .6s ease-out 1; }
+.qbs-cf-anim:nth-of-type(n+7) .qbs-cf-fx { animation: none !important; }
+@keyframes qbsCfSweep { 0% { transform: translate(-60%, -60%); opacity: .1; } 50% { opacity: .55; } 100% { transform: translate(60%, 60%); opacity: .1; } }
+@keyframes qbsCfFlow { 0%,100% { transform: translateY(-6%); opacity: .25; } 50% { transform: translateY(6%); opacity: .45; } }
+@keyframes qbsCfBreathe { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.06); } }
+@keyframes qbsCfRelease { 0% { transform: scale(.7); opacity: .9; } 100% { transform: scale(1.25); opacity: 0; } }
+.qbs-cf-static .qbs-cf-fx, .qbs-cf-static .qbs-cf-frame { animation: none !important; }
+.pile-stack.deck.has-cardback i.pile-diamond {
+  background: linear-gradient(145deg, var(--cb-frame), var(--cb-primary) 48%, var(--cb-secondary));
+  box-shadow: inset 0 0 0 1px var(--cb-accent), 0 0 10px color-mix(in srgb, var(--cb-accent) 45%, transparent);
+}
+.hand-count.has-cardback {
+  border-color: var(--cb-frame);
+  background: linear-gradient(135deg, var(--cb-secondary), var(--cb-primary)) !important;
+  box-shadow: inset 0 0 0 1px var(--cb-accent);
+}
+.menu-entry-dot { position: absolute; right: 112px; top: 34px; padding: 3px 8px; border-radius: 8px;
+  background: #A33229; color: #FFF4E4; font: 700 12px/1 "QBS Sans", sans-serif; }
+.menu-stat.coins, .menu-stat.gems { cursor: pointer; }
+.codex-buy-btn + .codex-buy-btn { margin-left: 12px; }
+
 @media (prefers-reduced-motion: reduce) {
   .menu-primary { animation: none; }
   .skill-btn.available, .seat.param-legal { animation: none; }
+  .qbs-cf-layer .qbs-cf-fx, .qbs-cf-layer .qbs-cf-frame { animation: none !important; }
 }

@@ -1,0 +1,763 @@
+/* =============================================================
+   七步杀 · 金币商城 / 选贤 / 卡面卡背 / 成就 / 外观 / 工坊 / 首局自选包
+   1600×900 设计坐标，随 #stage 等比缩放；配色沿用暖木/宣纸/做旧铜令牌。
+   ============================================================= */
+.screen.qbs-ec-screen {
+  width: 100%; height: 100%;
+  background: url("../assets/ui/hall-scene.jpg") center / cover no-repeat;
+  font-family: "QBS Sans";
+  color: var(--text-light);
+}
+.screen.qbs-ec-screen::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background: linear-gradient(180deg, rgba(18,12,8,.72), rgba(18,12,8,.42) 36%, rgba(18,12,8,.76));
+}
+.qbs-ec-layer { position: absolute; inset: 0; z-index: 1; overflow: hidden; }
+.qbs-ec-icon { width: 20px; height: 20px; display: block; flex: 0 0 auto; }
+.qbs-ec-num { font-family: "QBS Num"; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ---------- 顶栏与通用按钮 ---------- */
+.qbs-ec-topbar {
+  position: absolute; left: 0; top: 0; width: 100%; height: 76px; z-index: 20;
+  display: flex; align-items: center; gap: 20px; padding: 0 32px;
+  background: linear-gradient(180deg, rgba(24,15,9,.96), rgba(43,29,18,.88));
+  border-bottom: 2px solid var(--copper);
+  box-shadow: 0 6px 24px rgba(0,0,0,.42);
+}
+.qbs-ec-title {
+  margin: 0; font-family: "QBS Serif"; font-weight: 900; font-size: 30px; letter-spacing: .06em;
+  color: var(--copper-light); text-shadow: 0 2px 4px rgba(0,0,0,.55);
+}
+.qbs-ec-bar-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.qbs-ec-stat {
+  height: 48px; min-width: 132px; padding: 0 16px; display: flex; align-items: center; gap: 10px;
+  background: var(--paper-glass); border: 2px solid var(--copper);
+  color: var(--paper-ink); font-size: 20px; font-weight: 700;
+}
+.qbs-ec-stat-icon { color: var(--copper-deep); display: flex; }
+.qbs-ec-stat .qbs-ec-num { font-size: 22px; color: var(--master-brown-deep); }
+.qbs-ec-coin-bounce { animation: qbs-coin-bounce 400ms var(--fx-ease-back) 1; }
+@keyframes qbs-coin-bounce {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-7px) scale(1.28); }
+  100% { transform: translateY(0) scale(1); }
+}
+.qbs-ec-btn {
+  min-height: 44px; min-width: 96px; padding: 0 18px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: linear-gradient(165deg, var(--wood-light), var(--wood-base) 50%, var(--wood-deep));
+  border: 2px solid var(--copper); color: var(--text-light);
+  font-family: "QBS Sans"; font-size: 16px; font-weight: 700; cursor: pointer;
+}
+.qbs-ec-btn:active { transform: translateY(2px); border-color: var(--copper-light); }
+.qbs-ec-btn:disabled { opacity: .42; cursor: not-allowed; filter: grayscale(.6); }
+.qbs-ec-back { min-width: 104px; }
+.qbs-ec-btn-primary {
+  background: linear-gradient(180deg, var(--copper-light), var(--copper));
+  border-color: var(--copper-light); color: var(--text-on-copper);
+}
+.qbs-ec-btn-ghost {
+  background: var(--paper-glass); border-color: var(--copper); color: var(--paper-ink);
+}
+.qbs-ec-btn-gold {
+  background: linear-gradient(180deg, #E8C86A, var(--copper));
+  border-color: #F2D68E; color: var(--master-brown-deep);
+}
+.qbs-ec-btn-limit {
+  background: var(--paper-glass); border-color: var(--vermilion); color: var(--vermilion-deep);
+}
+.has-dot { position: relative; }
+.has-dot::after {
+  content: ""; position: absolute; right: -5px; top: -5px; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--vermilion); border: 2px solid var(--copper-light);
+  box-shadow: 0 0 8px rgba(176,74,60,.8);
+}
+.qbs-ec-select {
+  height: 44px; min-width: 132px; padding: 0 10px;
+  background: var(--paper-glass); border: 1px solid var(--copper);
+  color: var(--paper-ink); font-family: "QBS Sans"; font-size: 14px; font-weight: 700;
+}
+
+/* ---------- 弹窗（位于 #stage 内，非 fixed） ---------- */
+.qbs-ec-modal { position: absolute; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; }
+.qbs-ec-modal-mask { position: absolute; inset: 0; background: rgba(10,7,4,.74); }
+.qbs-ec-modal-card {
+  position: relative; width: 560px; max-width: 92%; padding: 28px 32px;
+  background: var(--paper-glass); border: 3px solid var(--copper);
+  box-shadow: 0 18px 48px rgba(0,0,0,.62), inset 0 0 0 2px var(--paper-line);
+  color: var(--paper-ink);
+}
+.qbs-ec-modal-card h2 {
+  margin: 0 0 14px; font-family: "QBS Serif"; font-weight: 900; font-size: 26px; color: var(--master-brown-deep);
+}
+.qbs-ec-modal-body { margin: 0 0 22px; font-size: 17px; line-height: 1.65; color: var(--master-brown); }
+.qbs-ec-modal-body b { color: var(--vermilion-deep); }
+.qbs-ec-modal-actions { display: flex; justify-content: flex-end; gap: 16px; }
+.qbs-ec-modal-actions .qbs-ec-btn { min-height: 48px; min-width: 136px; }
+
+/* ---------- 英雄商城 ---------- */
+.qbs-ec-daily {
+  position: absolute; left: 32px; right: 32px; top: 88px; height: 52px; z-index: 5;
+  display: flex; align-items: center; gap: 16px; padding: 0 18px;
+  background: var(--paper-glass); border: 1px solid var(--copper); color: var(--paper-ink);
+}
+.qbs-ec-daily-label { font-size: 15px; font-weight: 700; white-space: nowrap; color: var(--master-brown-deep); }
+.qbs-ec-daily-track {
+  flex: 1; height: 14px; background: rgba(74,59,42,.22); border: 1px solid var(--copper-deep); overflow: hidden;
+}
+.qbs-ec-daily-fill { height: 100%; background: linear-gradient(90deg, var(--copper), var(--copper-light)); }
+.qbs-ec-daily-filters { display: flex; gap: 8px; }
+.qbs-ec-shop-stage {
+  position: absolute; left: 0; right: 0; top: 152px; height: 552px; overflow: hidden;
+}
+.qbs-ec-shop-track {
+  position: absolute; inset: 0; display: flex; align-items: center; gap: 24px;
+  padding: 0 40px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+.qbs-ec-shop-track::-webkit-scrollbar { display: none; }
+.qbs-ec-vignette {
+  position: absolute; top: 0; bottom: 0; width: 24px; z-index: 4; pointer-events: none;
+}
+.qbs-ec-vignette.left { left: 0; background: linear-gradient(90deg, rgba(20,12,6,.90), transparent); }
+.qbs-ec-vignette.right { right: 0; background: linear-gradient(270deg, rgba(20,12,6,.90), transparent); }
+.qbs-ec-arrow {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 5;
+  width: 44px; height: 64px; border: 2px solid var(--copper);
+  background: rgba(43,29,18,.84); color: var(--copper-light);
+  font-family: "QBS Serif"; font-weight: 900; font-size: 28px; cursor: pointer;
+}
+.qbs-ec-arrow.left { left: 4px; }
+.qbs-ec-arrow.right { right: 4px; }
+.qbs-ec-hero-card {
+  position: relative; flex: 0 0 260px; width: 260px; height: 380px;
+  background: var(--paper-glass); border: 3px solid var(--copper);
+  box-shadow: 0 10px 26px rgba(0,0,0,.48), inset 0 0 0 1px var(--paper-line);
+  cursor: pointer; scroll-snap-align: start; overflow: hidden;
+  display: flex; flex-direction: column;
+  transition: transform 180ms var(--fx-ease-out), border-color 180ms;
+}
+.qbs-ec-hero-card:hover { transform: translateY(-4px); border-color: var(--copper-light); }
+.qbs-ec-hero-card.is-owned { border-color: #5E8A5A; }
+.qbs-ec-hero-card.is-free_slot { border-color: #E8C86A; }
+.qbs-ec-hero-card.is-insufficient { border-color: var(--vermilion); }
+.qbs-ec-hero-card.is-locked { cursor: not-allowed; filter: grayscale(.75); }
+.qbs-ec-hero-card.is-unlocked { border-color: #F2D68E; box-shadow: 0 0 24px rgba(232,200,106,.72); }
+.qbs-ec-hero-art-wrap {
+  position: relative; flex: 1; overflow: hidden;
+  background: linear-gradient(165deg, var(--master-brown), var(--master-brown-deep));
+  border-bottom: 2px solid var(--season-color, var(--copper));
+}
+.qbs-ec-hero-art { width: 100%; height: 100%; object-fit: cover; display: block; }
+.qbs-ec-art-fallback { display: none; position: absolute; inset: 0; align-items: flex-end; justify-content: center; padding-bottom: 28px; }
+.qbs-ec-hero-art-wrap.no-art .qbs-ec-art-fallback,
+.qbs-ec-detail-art.no-art .qbs-ec-art-fallback,
+.qbs-ec-free-thumb.no-art .qbs-ec-art-fallback,
+.qbs-ec-free-owner-art.no-art .qbs-ec-art-fallback {
+  display: flex;
+  background: repeating-linear-gradient(135deg, rgba(232,220,192,.05) 0 6px, transparent 6px 12px),
+              linear-gradient(160deg, var(--master-brown), var(--master-brown-deep));
+}
+.qbs-ec-art-fallback span {
+  font-family: "QBS Serif"; font-weight: 900; font-size: 24px; color: var(--paper);
+  padding: 4px 14px; background: rgba(43,29,18,.82); border: 1px solid var(--copper);
+}
+.qbs-ec-lock-veil {
+  position: absolute; inset: 0 0 96px 0; z-index: 6;
+  background: rgba(34,26,20,.72); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 8px;
+  color: var(--text-muted); font-size: 16px; font-weight: 700;
+}
+.qbs-ec-lock-veil .qbs-ec-icon { width: 34px; height: 34px; }
+.qbs-ec-hero-meta {
+  position: absolute; left: 12px; top: 12px; z-index: 3; display: flex; gap: 6px;
+}
+.qbs-ec-season-tag {
+  padding: 3px 9px; font-size: 12px; font-weight: 700; color: var(--text-light);
+  background: var(--season-color, var(--copper)); border: 1px solid var(--copper-light);
+}
+.qbs-ec-rating {
+  padding: 3px 8px; font-family: "QBS Serif"; font-weight: 700; font-size: 12px;
+  background: var(--paper-glass); color: var(--master-brown-deep); border: 1px solid var(--copper);
+}
+.qbs-ec-hero-name {
+  position: absolute; left: 0; right: 0; bottom: 88px; z-index: 3;
+  text-align: center; font-family: "QBS Serif"; font-weight: 900; font-size: 24px;
+  color: var(--text-light); text-shadow: 0 2px 6px rgba(0,0,0,.92);
+}
+.qbs-ec-hero-badge {
+  height: 88px; flex: 0 0 88px; padding: 10px 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  background: var(--paper-glass); color: var(--paper-ink);
+}
+.qbs-ec-price { display: inline-flex; align-items: center; gap: 6px; font-size: 22px; font-weight: 700; color: var(--master-brown-deep); }
+.qbs-ec-price .qbs-ec-icon { color: var(--copper-deep); }
+.qbs-ec-price-short { color: var(--vermilion-deep); }
+.qbs-ec-price-short .qbs-ec-icon { color: var(--vermilion); }
+.qbs-ec-estimate { font-size: 12px; color: var(--master-brown); }
+.qbs-ec-shortage { font-size: 13px; color: var(--vermilion-deep); font-weight: 700; }
+.qbs-ec-capsule {
+  display: inline-block; padding: 7px 20px; font-size: 16px; font-weight: 700;
+  border: 1px solid var(--copper); color: var(--text-on-copper);
+}
+.qbs-ec-capsule-jade { background: #5E8A5A; color: var(--text-light); border-color: #8FB98B; }
+.qbs-ec-capsule-gold { background: linear-gradient(180deg, #E8C86A, var(--copper)); color: var(--master-brown-deep); }
+.qbs-ec-capsule-gray { background: rgba(74,59,42,.36); color: var(--text-muted); }
+.qbs-ec-gold-sweep {
+  position: absolute; inset: 0; z-index: 8; pointer-events: none;
+  background: linear-gradient(115deg, transparent 20%, rgba(242,214,142,.85) 48%, transparent 76%);
+  animation: qbs-gold-sweep 600ms ease-out 1 forwards;
+}
+@keyframes qbs-gold-sweep { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
+.qbs-ec-shop-bottom {
+  position: absolute; left: 32px; right: 32px; bottom: 24px; height: 76px; z-index: 5;
+  display: flex; align-items: center; gap: 16px; padding: 0 20px;
+  background: rgba(43,29,18,.92); border: 2px solid var(--copper);
+}
+.qbs-ec-shop-links { margin-left: auto; display: flex; gap: 12px; }
+
+/* ---------- 英雄详情 ---------- */
+.qbs-ec-detail {
+  position: absolute; inset: 76px 0 0 0; z-index: 30;
+  display: flex; gap: 28px; padding: 26px 40px;
+  background: rgba(20,13,8,.93);
+}
+.qbs-ec-detail-art {
+  position: relative; flex: 0 0 360px; height: 100%; overflow: hidden;
+  border: 3px solid var(--season-color, var(--copper));
+  box-shadow: 0 12px 32px rgba(0,0,0,.55);
+}
+.qbs-ec-detail-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.qbs-ec-detail-art.no-art .qbs-ec-art-fallback span { font-size: 36px; }
+.qbs-ec-detail-body { flex: 1; display: flex; flex-direction: column; min-width: 0; color: var(--paper); }
+.qbs-ec-detail-head { display: flex; align-items: baseline; gap: 16px; }
+.qbs-ec-detail-head h2 { margin: 0; font-family: "QBS Serif"; font-weight: 900; font-size: 38px; color: var(--copper-light); }
+.qbs-ec-detail-sub { font-size: 16px; color: var(--text-muted); }
+.qbs-ec-detail-quote { margin-top: 6px; font-size: 15px; color: var(--paper-deep); font-style: italic; }
+.qbs-ec-detail-main { flex: 1; margin-top: 18px; display: flex; gap: 24px; min-height: 0; }
+.qbs-ec-detail-skills {
+  flex: 1; overflow-y: auto; padding: 16px 20px;
+  background: var(--paper-glass); border: 2px solid var(--copper); color: var(--paper-ink);
+}
+.qbs-ec-detail-skills h3, .qbs-ec-detail-radar h3 {
+  margin: 0 0 12px; font-family: "QBS Serif"; font-weight: 700; font-size: 18px; color: var(--master-brown-deep);
+}
+.qbs-ec-skill-row { margin-bottom: 14px; }
+.qbs-ec-skill-name { font-family: "QBS Serif"; font-weight: 700; font-size: 18px; color: var(--vermilion-deep); }
+.qbs-ec-skill-text { margin-top: 4px; font-size: 14px; line-height: 1.55; color: var(--master-brown); white-space: pre-wrap; }
+.qbs-ec-detail-radar {
+  flex: 0 0 240px; padding: 16px; text-align: center;
+  background: var(--paper-glass); border: 2px solid var(--copper); color: var(--paper-ink);
+}
+.qbs-ec-radar { width: 196px; height: 196px; display: block; margin: 0 auto; }
+.qbs-ec-radar-empty { font-size: 13px; line-height: 1.6; color: var(--master-brown); padding: 42px 6px; }
+.qbs-ec-detail-foot {
+  margin-top: 18px; padding: 14px 18px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  background: rgba(43,29,18,.92); border: 2px solid var(--copper);
+}
+.qbs-ec-detail-price { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 700; color: var(--copper-light); }
+.qbs-ec-detail-btns { margin-left: auto; display: flex; gap: 12px; }
+.qbs-ec-unlock-actions { width: 100%; display: flex; justify-content: flex-end; gap: 12px; padding-top: 10px; border-top: 1px solid var(--copper-deep); }
+
+/* ---------- 选贤 ---------- */
+.qbs-ec-free-intro {
+  position: absolute; left: 32px; right: 32px; top: 90px; padding: 12px 18px;
+  background: var(--paper-glass); border: 1px solid var(--copper); color: var(--paper-ink); font-size: 15px;
+}
+.qbs-ec-free-grid {
+  position: absolute; left: 24px; right: 24px; top: 146px; bottom: 92px;
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px;
+}
+.qbs-ec-free-col {
+  display: flex; flex-direction: column; min-height: 0;
+  background: rgba(43,29,18,.86); border: 2px solid var(--copper);
+}
+.qbs-ec-free-col-head {
+  padding: 10px 8px; background: var(--season-color, var(--copper));
+  color: var(--text-light); font-size: 15px; font-weight: 700; text-align: center;
+}
+.qbs-ec-free-col-head em { display: block; font-style: normal; font-size: 12px; font-weight: 400; color: var(--paper); }
+.qbs-ec-free-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.qbs-ec-free-pick {
+  position: relative; display: flex; align-items: center; gap: 8px;
+  min-height: 66px; padding: 4px 8px 4px 4px;
+  background: var(--paper-glass); border: 2px solid transparent;
+  color: var(--paper-ink); cursor: pointer; text-align: left;
+}
+.qbs-ec-free-pick.is-selected { border-color: #E8C86A; background: #F2D68E; }
+.qbs-ec-free-thumb {
+  position: relative; width: 52px; height: 56px; flex: 0 0 52px; overflow: hidden;
+  border: 1px solid var(--season-color, var(--copper));
+}
+.qbs-ec-free-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.qbs-ec-free-thumb .qbs-ec-art-fallback span { font-size: 12px; padding: 1px 4px; }
+.qbs-ec-free-pick-name { font-family: "QBS Serif"; font-weight: 700; font-size: 15px; }
+.qbs-ec-free-check { margin-left: auto; color: var(--copper-deep); }
+.qbs-ec-free-check .qbs-ec-icon { width: 18px; height: 18px; }
+.qbs-ec-free-foot {
+  position: absolute; left: 32px; right: 32px; bottom: 20px; height: 60px;
+  display: flex; align-items: center; justify-content: flex-end; gap: 24px;
+}
+.qbs-ec-free-count { font-size: 16px; color: var(--paper); }
+.qbs-ec-free-done {
+  position: absolute; left: 60px; right: 60px; top: 120px; text-align: center;
+  color: var(--paper); font-family: "QBS Sans";
+}
+.qbs-ec-free-done h2 { margin: 0 0 6px; font-family: "QBS Serif"; font-weight: 900; font-size: 30px; color: var(--copper-light); }
+.qbs-ec-free-done p { margin: 0 0 24px; font-size: 15px; color: var(--text-muted); }
+.qbs-ec-free-owners { display: flex; justify-content: center; gap: 20px; margin-bottom: 28px; }
+.qbs-ec-free-owner {
+  width: 180px; padding: 10px; background: var(--paper-glass); border: 2px solid var(--copper); color: var(--paper-ink);
+}
+.qbs-ec-free-owner-art { position: relative; height: 210px; overflow: hidden; border: 1px solid var(--season-color, var(--copper)); }
+.qbs-ec-free-owner-art img { width: 100%; height: 100%; object-fit: cover; }
+.qbs-ec-free-owner-art .qbs-ec-art-fallback span { font-size: 16px; }
+.qbs-ec-free-owner-name { margin-top: 8px; font-family: "QBS Serif"; font-weight: 900; font-size: 20px; }
+.qbs-ec-free-owner-season { font-size: 12px; color: var(--master-brown); }
+
+/* ---------- 首局卡面自选包：三段演出 ---------- */
+.qbs-ec-pack-stage { position: absolute; inset: 76px 0 0 0; overflow: hidden; }
+.qbs-pack-shake { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.qbs-pack-envelope {
+  position: absolute; left: -110px; top: -165px; width: 220px; height: 330px;
+  background: linear-gradient(155deg, #6E5228, #2B1D12 52%, #8A6631);
+  border: 4px solid #E8C86A;
+  box-shadow: inset 0 0 0 3px #A9803F, 0 18px 40px rgba(0,0,0,.68);
+  animation: qbs-pack-drop 1200ms cubic-bezier(.36,.06,.24,1) 1 both;
+}
+.qbs-pack-crest {
+  position: absolute; inset: 76px 24px; display: flex; align-items: center; justify-content: center;
+  border: 2px solid #D4AE6E; color: #F2D68E;
+  font-family: "QBS Serif"; font-weight: 900; font-size: 42px; letter-spacing: .18em;
+}
+@keyframes qbs-pack-drop {
+  0% { transform: translateY(-640px) rotate(-8deg); opacity: 0; }
+  72% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  84% { transform: translateY(-4px) rotate(1deg); }
+  100% { transform: translateY(0) rotate(0deg); opacity: 1; }
+}
+.qbs-pack-shake { animation: qbs-pack-shake 1200ms linear 1; }
+@keyframes qbs-pack-shake {
+  0%, 70%, 100% { transform: translate(50%, 50%); }
+  74% { transform: translate(calc(50% - 4px), calc(50% + 4px)); }
+  78% { transform: translate(calc(50% + 4px), calc(50% - 4px)); }
+  82% { transform: translate(calc(50% - 4px), calc(50% - 4px)); }
+  86% { transform: translate(calc(50% + 4px), calc(50% + 4px)); }
+}
+.qbs-pack-dust-field { position: absolute; left: -260px; top: 130px; width: 520px; height: 120px; }
+.qbs-pack-dust {
+  position: absolute; bottom: 0; width: 7px; height: 7px; border-radius: 50%;
+  background: #E8C86A; opacity: 0; animation: qbs-pack-dust 900ms ease-out 700ms 1;
+}
+@keyframes qbs-pack-dust {
+  0% { opacity: .9; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx, 80px), var(--dy, -40px)) scale(.2); }
+}
+.qbs-pack-dust.d1 { left: 46%; --dx: -150px; --dy: -54px; } .qbs-pack-dust.d2 { left: 48%; --dx: -110px; --dy: -74px; }
+.qbs-pack-dust.d3 { left: 50%; --dx: -74px; --dy: -36px; } .qbs-pack-dust.d4 { left: 52%; --dx: -38px; --dy: -70px; }
+.qbs-pack-dust.d5 { left: 54%; --dx: -12px; --dy: -44px; } .qbs-pack-dust.d6 { left: 46%; --dx: 14px; --dy: -66px; }
+.qbs-pack-dust.d7 { left: 48%; --dx: 44px; --dy: -40px; } .qbs-pack-dust.d8 { left: 50%; --dx: 78px; --dy: -78px; }
+.qbs-pack-dust.d9 { left: 52%; --dx: 112px; --dy: -48px; } .qbs-pack-dust.d10 { left: 54%; --dx: 148px; --dy: -60px; }
+.qbs-pack-dust.d11 { left: 47%; --dx: -180px; --dy: -28px; } .qbs-pack-dust.d12 { left: 53%; --dx: 180px; --dy: -30px; }
+.qbs-pack-caption {
+  position: absolute; left: 0; right: 0; bottom: 70px; text-align: center;
+  font-family: "QBS Serif"; font-weight: 900; font-size: 28px; color: var(--copper-light);
+}
+.qbs-pack-beam {
+  position: absolute; left: 50%; top: 100%; width: 260px; height: 120%;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, rgba(242,214,142,.85), rgba(232,200,106,.18) 60%, transparent);
+  filter: blur(8px); animation: qbs-pack-beam 800ms ease-out 1 forwards;
+}
+@keyframes qbs-pack-beam { from { top: 100%; opacity: .95; } to { top: -40%; opacity: 0; } }
+.qbs-pack-crack {
+  position: absolute; left: 50%; top: 42%; width: 16px; height: 220px; transform: translateX(-50%);
+  background: linear-gradient(180deg, transparent, #F2D68E 30%, #FFF2CF 50%, #F2D68E 70%, transparent);
+  box-shadow: 0 0 36px #E8C86A; animation: qbs-pack-crack 800ms ease-out 1 forwards;
+}
+@keyframes qbs-pack-crack { from { opacity: 0; transform: translateX(-50%) scaleY(.1); } 40% { opacity: 1; } to { opacity: .3; transform: translateX(-50%) scaleY(1); } }
+.qbs-pack-arc { position: absolute; inset: 120px 180px 140px 180px; }
+.qbs-pack-float {
+  position: absolute; left: calc(50% + var(--x, 0px)); top: calc(50% + var(--y, 0px));
+  width: 112px; height: 156px; padding: 4px;
+  background: var(--cf-frame, var(--copper)); border: 2px solid var(--copper-light);
+  box-shadow: 0 10px 26px rgba(0,0,0,.6);
+  animation: qbs-pack-float 800ms var(--fx-ease-back) 1 both, qbs-pack-hover 3s ease-in-out 800ms infinite;
+}
+@keyframes qbs-pack-float { from { opacity: 0; transform: translateY(180px) scale(.4) rotate(-16deg); } to { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); } }
+@keyframes qbs-pack-hover { 0%, 100% { margin-top: 0; } 50% { margin-top: -8px; } }
+.qbs-pack-float .qbs-cf-art {
+  position: absolute; left: 6%; top: 12%; width: 88%; height: 62%; overflow: hidden;
+  background: linear-gradient(160deg, var(--cf-primary, var(--copper)), var(--cf-secondary, var(--master-brown-deep)));
+}
+.qbs-pack-float .qbs-cf-art-bg { position: absolute; inset: 0; background: var(--cf-frame, var(--copper)); opacity: .45; }
+.qbs-pack-float-name {
+  position: absolute; left: 0; right: 0; bottom: 8px; text-align: center;
+  font-size: 11px; font-weight: 700; color: var(--copper-light); text-shadow: 0 1px 3px rgba(0,0,0,.9);
+}
+.qbs-pack-expand {
+  position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%);
+  min-width: 180px; min-height: 52px; font-size: 20px; font-family: "QBS Serif"; font-weight: 700;
+}
+.qbs-ec-pack-skip {
+  position: absolute; right: 32px; top: 90px; z-index: 40; min-height: 44px; padding: 0 18px;
+  background: rgba(43,29,18,.9); border: 1px solid var(--copper); color: var(--paper);
+  font-family: "QBS Sans"; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.qbs-ec-pack-choose { position: absolute; inset: 76px 0 0 0; display: flex; gap: 20px; padding: 60px 32px 22px; }
+.qbs-ec-pack-preview {
+  flex: 0 0 560px; padding: 16px 20px; overflow: hidden;
+  background: rgba(43,29,18,.9); border: 2px solid var(--copper);
+  display: flex; flex-direction: column;
+}
+.qbs-ec-pack-title { font-family: "QBS Serif"; font-weight: 900; font-size: 20px; color: var(--copper-light); margin-bottom: 10px; }
+.qbs-ec-pack-note { margin-top: auto; font-size: 12px; color: var(--text-muted); }
+.qbs-ec-pack-right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.qbs-ec-pack-count { font-size: 14px; color: var(--paper); margin-bottom: 10px; }
+.qbs-ec-pack-grid {
+  flex: 1; overflow-y: auto; display: grid;
+  grid-template-columns: repeat(4, 200px); gap: 14px; padding: 12px 8px 18px;
+  align-content: start;
+}
+.qbs-ec-pack-item {
+  width: 200px; height: 280px; padding: 8px;
+  background: var(--paper-glass); border: 2px solid var(--copper);
+  color: var(--paper-ink); cursor: pointer; text-align: center;
+  transition: transform 180ms var(--fx-ease-out), border-color 180ms, box-shadow 180ms;
+}
+.qbs-ec-pack-item.is-selected {
+  border: 2px solid #F2D68E; transform: translateY(-12px) scale(1.06);
+  box-shadow: 0 0 20px rgba(242,214,142,.6), 0 12px 24px rgba(0,0,0,.5); z-index: 2;
+}
+.qbs-ec-pack-thumb {
+  position: relative; height: 216px; overflow: hidden;
+  background: linear-gradient(160deg, var(--cf-primary, var(--copper)), var(--cf-secondary, var(--master-brown-deep)));
+  border: 2px solid var(--copper-deep);
+}
+.qbs-ec-pack-thumb .qbs-cf-art {
+  position: absolute; left: 6%; top: 12%; width: 88%; height: 62%; overflow: hidden;
+  background: var(--cf-frame, var(--copper)); opacity: .55;
+}
+.qbs-ec-pack-thumb .qbs-cf-art-bg { position: absolute; inset: 0; background-color: transparent; background-size: cover; background-position: center; opacity: .86; }
+.qbs-ec-pack-seal {
+  position: absolute; right: 8px; top: 8px; padding: 4px 10px;
+  background: #E8C86A; border: 1px solid var(--copper-deep); color: var(--master-brown-deep);
+  font-size: 12px; font-weight: 700;
+}
+.qbs-ec-pack-item-name { margin-top: 8px; font-family: "QBS Serif"; font-weight: 700; font-size: 15px; }
+.qbs-ec-pack-item-tier { font-size: 12px; color: var(--master-brown); }
+.qbs-ec-pack-actions { display: flex; justify-content: flex-end; gap: 14px; padding: 10px 8px 0; }
+.qbs-ec-pack-done {
+  position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 18px;
+  background: rgba(18,12,8,.88); color: var(--paper); font-size: 18px;
+}
+.qbs-ec-seal {
+  padding: 10px 28px; border: 4px double #F2D68E; color: #F2D68E;
+  font-family: "QBS Serif"; font-weight: 900; font-size: 32px; transform: rotate(-8deg);
+}
+
+/* ---------- 卡面真实牌面预览与动效层级 ---------- */
+.qbs-cf-preview {
+  position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+  gap: 24px; padding: 14px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 42%, rgba(232,200,106,.12), transparent 62%), rgba(20,13,8,.72);
+  border: 1px solid var(--copper-deep);
+}
+.qbs-cf-preview-hand { display: flex; align-items: flex-end; gap: 8px; transform: rotate(-4deg) scale(.86); transform-origin: center; }
+.qbs-cf-preview-center { transform: scale(.82); transform-origin: center; }
+.qbs-cf-preview-caption {
+  position: absolute; left: 12px; bottom: 8px; font-size: 12px; color: var(--text-muted);
+}
+.qbs-cf-card {
+  position: relative; overflow: hidden; color: var(--text-light);
+  border: 3px solid var(--copper); box-shadow: 0 8px 20px rgba(0,0,0,.6);
+  background: linear-gradient(165deg, var(--cf-secondary, var(--master-brown-deep)), var(--copper-deep));
+}
+.qbs-cf-card.card { width: 104px; height: 146px; border-radius: 5px; }
+.qbs-cf-card.tall-card.game-card { width: 212px; height: 296px; border-radius: 6px; }
+/* 全站统一暗金浮雕框（四角云雷纹 + 4 颗宝石镶嵌位，仅镶嵌色随套变化） */
+.qbs-cf-frame {
+  position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  border: 0; background: url('../assets/cardfaces/frame-emboss.svg') center / 100% 100% no-repeat;
+  box-shadow: inset 0 0 12px rgba(0,0,0,.55);
+}
+/* 插画区固定 x:6% y:12% w:88% h:62%，动效严格裁切在其内 */
+.qbs-cf-art {
+  position: absolute; left: 6%; top: 12%; width: 88%; height: 62%; z-index: 2;
+  overflow: hidden; filter: var(--cf-filter, none);
+  background: linear-gradient(155deg, var(--cf-primary, var(--copper)), var(--cf-secondary, var(--master-brown-deep)));
+  border: 1px solid var(--cf-accent, var(--copper-light));
+}
+.qbs-cf-art-bg {
+  position: absolute; inset: 0; background-size: cover; background-position: center;
+  opacity: .86;
+}
+.qbs-cf-fx { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; opacity: 0; }
+.qbs-cf-card .game-name {
+  position: absolute; left: 6%; top: 2%; width: 88%; height: 10%; z-index: 8;
+  display: flex; align-items: center; justify-content: center;
+  font-family: "QBS Serif"; font-weight: 700; font-size: 15px; color: var(--text-light);
+  text-shadow: 0 1px 3px rgba(0,0,0,.95); white-space: nowrap; overflow: hidden;
+}
+.qbs-cf-card.tall-card .game-name { font-size: 21px; }
+.qbs-cf-card .game-suit {
+  position: absolute; left: 7%; top: 14%; z-index: 8; font-size: 14px; font-weight: 700; color: var(--paper);
+  text-shadow: 0 1px 2px rgba(0,0,0,.9);
+}
+.qbs-cf-card .game-suit.red, .qbs-cf-card .game-rank.red { color: #F0C0A8; }
+.qbs-cf-card .game-rank {
+  position: absolute; right: 7%; bottom: 22%; z-index: 8; font-family: "QBS Num"; font-weight: 700; font-size: 15px;
+  color: var(--paper); text-shadow: 0 1px 2px rgba(0,0,0,.9);
+}
+.qbs-cf-card .game-effect {
+  position: absolute; left: 7%; right: 7%; bottom: 3%; height: 18%; z-index: 8;
+  padding: 3px 4px; overflow: hidden; background: rgba(20,13,8,.76);
+  border: 1px solid var(--copper-deep); color: var(--text-light);
+  font-size: 9px; line-height: 1.3;
+}
+.qbs-cf-card.tall-card .game-effect { font-size: 11px; padding: 5px 6px; height: 20%; }
+/* L1 静态烫金：无动画 */
+.qbs-cf-motion-L1 .qbs-cf-frame { box-shadow: inset 0 0 12px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,240,208,.65); }
+/* L2 扫光 1.8s / 每 4s 一次；首帧为静态图 */
+.qbs-cf-motion-L2 .qbs-cf-fx {
+  background: linear-gradient(115deg, transparent 25%, rgba(255,240,208,.55) 48%, transparent 70%);
+  transform: translateX(-120%);
+  animation: qbs-cf-sweep 1.8s linear 4s infinite;
+}
+@keyframes qbs-cf-sweep { 0% { transform: translateX(-120%); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { transform: translateX(120%); opacity: 0; } }
+/* L3 插画内流动 3s 无缝循环，首帧透明即完整静态图 */
+.qbs-cf-motion-L3 .qbs-cf-fx {
+  background: radial-gradient(circle at 30% 70%, rgba(242,214,142,.42), transparent 42%),
+              radial-gradient(circle at 74% 32%, rgba(232,200,106,.32), transparent 38%);
+  animation: qbs-cf-flow 3s ease-in-out infinite;
+}
+@keyframes qbs-cf-flow {
+  0%, 100% { opacity: 0; transform: translateY(8px); }
+  50% { opacity: .75; transform: translateY(-8px); }
+}
+/* L4 框体呼吸 2.4s，只作用于 .qbs-cf-frame，不作用于文字 */
+.qbs-cf-motion-L4 .qbs-cf-frame, .qbs-cf-motion-L5 .qbs-cf-frame {
+  animation: qbs-cf-breathe 2.4s ease-in-out infinite;
+}
+@keyframes qbs-cf-breathe {
+  0%, 100% { filter: brightness(1.00); }
+  50% { filter: brightness(1.06); }
+}
+/* L5 出牌释放 0.6s 一次性 */
+.qbs-cf-motion-L5.is-played .qbs-cf-fx {
+  background: radial-gradient(circle at 50% 46%, rgba(255,240,208,.85), rgba(232,200,106,.35) 45%, transparent 72%);
+  animation: qbs-cf-release 600ms ease-out 1 forwards;
+}
+@keyframes qbs-cf-release { 0% { opacity: 0; transform: scale(.5); } 30% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1); } }
+/* 真实对局手牌 / 出牌区由 render.js 注入的 .qbs-cf-layer（z-index 1，文字层 z-index 3 恒在其上） */
+.qbs-cf-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.qbs-cf-layer .qbs-cf-art {
+  position: absolute; overflow: hidden; background-size: cover; background-position: center;
+  filter: var(--cf-filter, none); border: 1px solid var(--cf-accent, var(--copper-light));
+}
+.qbs-cf-layer .qbs-cf-frame { box-shadow: inset 0 0 8px rgba(0,0,0,.55); }
+.qbs-cf-layer.cf-L2 .qbs-cf-fx {
+  background: linear-gradient(115deg, transparent 25%, rgba(255,240,208,.5) 48%, transparent 70%);
+  transform: translateX(-120%); animation: qbs-cf-sweep 1.8s linear 4s infinite;
+}
+.qbs-cf-layer.cf-L3 .qbs-cf-fx {
+  background: radial-gradient(circle at 30% 70%, rgba(242,214,142,.4), transparent 42%),
+              radial-gradient(circle at 74% 32%, rgba(232,200,106,.3), transparent 38%);
+  animation: qbs-cf-flow 3s ease-in-out infinite;
+}
+.qbs-cf-layer.cf-L4 .qbs-cf-frame, .qbs-cf-layer.cf-L5 .qbs-cf-frame {
+  animation: qbs-cf-breathe 2.4s ease-in-out infinite;
+}
+.qbs-cf-layer.cf-L5.is-played .qbs-cf-fx {
+  background: radial-gradient(circle at 50% 46%, rgba(255,240,208,.85), transparent 72%);
+  animation: qbs-cf-release 600ms ease-out 1 forwards;
+}
+/* 同屏最多 6 张动效牌，第 7 张起全部静态 */
+.qbs-cf-anim:nth-of-type(n+7), .qbs-cf-anim:nth-of-type(n+7) .qbs-cf-fx,
+.qbs-cf-anim:nth-of-type(n+7) .qbs-cf-frame,
+.qbs-cf-layer:nth-of-type(n+7) .qbs-cf-fx, .qbs-cf-layer:nth-of-type(n+7) .qbs-cf-frame,
+.card.hand-card:nth-of-type(n+7) .qbs-cf-fx, .card.hand-card:nth-of-type(n+7) .qbs-cf-frame {
+  animation: none !important;
+}
+
+/* ---------- 卡面 / 卡背 / 成就 / 外观 / 工坊 ---------- */
+.qbs-ec-tabs {
+  position: absolute; left: 32px; bottom: 16px; z-index: 25;
+  display: flex; gap: 10px;
+}
+.qbs-ec-tab {
+  min-width: 128px; min-height: 48px; padding: 0 18px;
+  background: rgba(43,29,18,.92); border: 2px solid var(--copper);
+  color: var(--paper); font-family: "QBS Serif"; font-weight: 700; font-size: 18px; cursor: pointer;
+}
+.qbs-ec-tab.is-active { background: linear-gradient(180deg, var(--copper-light), var(--copper)); color: var(--text-on-copper); }
+.qbs-ec-cos-split {
+  position: absolute; left: 24px; right: 24px; top: 92px; bottom: 80px;
+  display: flex; gap: 18px;
+}
+.qbs-ec-cos-preview {
+  flex: 0 0 540px; display: flex; flex-direction: column; padding: 14px;
+  background: rgba(43,29,18,.92); border: 2px solid var(--copper);
+}
+.qbs-ec-cos-preview-name {
+  font-family: "QBS Serif"; font-weight: 900; font-size: 22px; color: var(--copper-light); margin-bottom: 10px;
+}
+.qbs-ec-cos-preview-meta { margin-top: 10px; font-size: 13px; color: var(--paper); }
+.qbs-ec-cos-preview-hint { margin-top: 6px; font-size: 12px; color: var(--text-muted); }
+.qbs-ec-preview-empty {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  color: var(--text-muted); font-size: 14px; border: 1px dashed var(--copper-deep);
+}
+.qbs-cf-back-preview {
+  flex: 0 0 236px; width: 236px; height: 330px; margin: 12px auto; position: relative;
+  border: 4px solid var(--copper); box-shadow: 0 10px 26px rgba(0,0,0,.6);
+}
+.qbs-cf-back-inner {
+  position: absolute; inset: 12px; border: 2px solid var(--copper-light);
+  background: radial-gradient(circle at 50% 50%, rgba(242,214,142,.28), transparent 48%);
+}
+.qbs-ec-cos-list { flex: 1; min-width: 0; overflow-y: auto; padding-right: 8px; }
+.qbs-ec-cos-note { margin-bottom: 10px; padding: 8px 12px; background: var(--paper-glass); color: var(--paper-ink); font-size: 13px; }
+.qbs-ec-cos-group { margin-bottom: 20px; }
+.qbs-ec-cos-group h3 {
+  margin: 0 0 8px; font-family: "QBS Serif"; font-weight: 700; font-size: 18px; color: var(--copper-light);
+}
+.qbs-ec-cos-group h3 small { font-size: 12px; color: var(--text-muted); }
+.qbs-ec-cos-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.qbs-ec-cos-card {
+  padding: 8px; background: var(--paper-glass); border: 2px solid var(--copper); color: var(--paper-ink);
+}
+.qbs-ec-cos-card.is-selected { border-color: #F2D68E; box-shadow: 0 0 14px rgba(242,214,142,.5); }
+.qbs-ec-cos-thumb {
+  position: relative; height: 132px; overflow: hidden;
+  background: linear-gradient(160deg, var(--cf-primary, var(--copper)), var(--cf-secondary, var(--master-brown-deep)));
+  border: 2px solid var(--copper-deep);
+}
+.qbs-ec-cos-thumb .qbs-cf-art { background: rgba(18,12,8,.55); opacity: 1; }
+.qbs-ec-pack-thumb .qbs-cf-art { background: rgba(18,12,8,.55); opacity: 1; }
+.qbs-ec-cb-thumb {
+  position: relative; height: 132px; border: 2px solid var(--copper-deep); overflow: hidden;
+}
+.qbs-ec-cb-thumb .qbs-cf-back-inner { inset: 12px; }
+.qbs-ec-equipped-tag {
+  position: absolute; right: 4px; top: 4px; z-index: 9; padding: 2px 7px;
+  background: #E8C86A; border: 1px solid var(--copper-deep); color: var(--master-brown-deep);
+  font-size: 11px; font-weight: 700;
+}
+.qbs-ec-cos-name { margin-top: 6px; font-family: "QBS Serif"; font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qbs-ec-cos-meta { margin-top: 2px; font-size: 11px; color: var(--master-brown); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qbs-ec-cos-foot { margin-top: 6px; display: flex; justify-content: center; }
+.qbs-ec-mini-btn {
+  min-height: 36px; min-width: 78px; padding: 0 10px;
+  background: var(--paper); border: 1px solid var(--copper); color: var(--paper-ink);
+  font-family: "QBS Sans"; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.qbs-ec-mini-btn.primary { background: linear-gradient(180deg, var(--copper-light), var(--copper)); color: var(--text-on-copper); }
+.qbs-ec-locked-tag { display: flex; align-items: center; font-size: 11px; color: var(--master-brown); }
+.qbs-ec-ach-wrap { position: absolute; left: 40px; right: 40px; top: 92px; bottom: 80px; overflow-y: auto; padding-right: 8px; }
+.qbs-ec-ach-section { margin-bottom: 24px; }
+.qbs-ec-ach-section h3 { margin: 0 0 10px; font-family: "QBS Serif"; font-weight: 900; font-size: 20px; color: var(--copper-light); }
+.qbs-ec-ach-section.spy h3 { color: #F2D68E; border-left: 4px solid var(--vermilion); padding-left: 10px; }
+.qbs-ec-ach-row {
+  display: flex; gap: 14px; margin-bottom: 10px; padding: 10px 14px;
+  background: var(--paper-glass); border: 2px solid var(--copper); color: var(--paper-ink);
+}
+.qbs-ec-ach-row.is-done { border-color: #E8C86A; }
+.qbs-ec-ach-badge {
+  flex: 0 0 60px; width: 60px; height: 60px; padding: 4px;
+  background: linear-gradient(145deg, var(--copper-light), var(--copper-deep));
+  border: 2px solid var(--copper-light);
+}
+.qbs-ec-ach-badge-art { width: 100%; height: 100%; background: repeating-linear-gradient(45deg, rgba(242,214,142,.25) 0 3px, transparent 3px 7px); }
+.qbs-ec-ach-info { flex: 1; }
+.qbs-ec-ach-head { display: flex; align-items: baseline; gap: 10px; }
+.qbs-ec-ach-head b { font-family: "QBS Serif"; font-weight: 900; font-size: 17px; }
+.qbs-ec-ach-tier { padding: 2px 8px; background: var(--copper); color: var(--text-on-copper); font-size: 11px; font-weight: 700; }
+.qbs-ec-ach-desc { font-size: 13px; color: var(--master-brown); }
+.qbs-ec-ach-track { height: 10px; margin: 6px 0; background: rgba(74,59,42,.22); border: 1px solid var(--copper-deep); }
+.qbs-ec-ach-fill { height: 100%; background: linear-gradient(90deg, var(--copper), var(--copper-light)); }
+.qbs-ec-ach-foot { display: flex; justify-content: space-between; font-size: 12px; color: var(--master-brown); }
+.qbs-ec-ach-reward { display: inline-flex; align-items: center; gap: 4px; color: var(--vermilion-deep); font-weight: 700; }
+.qbs-ec-ach-reward .qbs-ec-icon { width: 14px; height: 14px; }
+.qbs-ec-ach-locked { color: var(--master-brown); }
+.qbs-ec-app-wrap { position: absolute; left: 40px; right: 40px; top: 92px; bottom: 80px; overflow-y: auto; }
+.qbs-ec-app-bar {
+  display: flex; align-items: center; gap: 20px; padding: 12px 16px; margin-bottom: 16px;
+  background: var(--paper-glass); border: 2px solid var(--copper); color: var(--paper-ink); font-size: 15px;
+}
+.qbs-ec-app-bar label { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.qbs-ec-app-note { font-size: 12px; color: var(--master-brown); }
+.qbs-ec-app-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.qbs-ec-app-slot { background: rgba(43,29,18,.9); border: 2px solid var(--copper); padding: 14px; }
+.qbs-ec-app-slot-head { display: flex; justify-content: space-between; color: var(--copper-light); font-size: 16px; }
+.qbs-ec-app-slot-head span { font-size: 12px; color: var(--text-muted); }
+.qbs-ec-app-slot-body { height: 356px; display: flex; align-items: center; justify-content: center; margin-top: 10px; }
+.qbs-ec-app-slot-body .qbs-cf-preview { width: 100%; height: 100%; }
+.qbs-ec-app-slot-body .qbs-cf-back-preview { margin: 0 auto; }
+.qbs-ec-app-slot-foot { margin-top: 12px; display: flex; align-items: center; gap: 10px; }
+.qbs-ec-app-slot-foot span { flex: 1; font-family: "QBS Serif"; font-weight: 700; color: var(--paper); }
+.qbs-ec-studio-wrap { position: absolute; left: 40px; right: 40px; top: 92px; bottom: 80px; display: flex; gap: 20px; }
+.qbs-ec-studio-side {
+  flex: 0 0 340px; padding: 18px; background: var(--paper-glass);
+  border: 2px solid var(--copper); color: var(--paper-ink);
+}
+.qbs-ec-studio-side h3, .qbs-ec-studio-main h3 {
+  margin: 0 0 10px; font-family: "QBS Serif"; font-weight: 900; font-size: 18px; color: var(--master-brown-deep);
+}
+.qbs-ec-studio-points { display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 700; }
+.qbs-ec-studio-side p { font-size: 12px; color: var(--master-brown); }
+.qbs-ec-studio-costs { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.qbs-ec-studio-costs div { display: flex; justify-content: space-between; border-bottom: 1px solid var(--paper-line); padding-bottom: 6px; }
+.qbs-ec-studio-main { flex: 1; overflow-y: auto; padding: 18px; background: rgba(43,29,18,.9); border: 2px solid var(--copper); color: var(--paper); }
+.qbs-ec-studio-tpls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+.qbs-ec-tpl {
+  padding: 12px; text-align: left; background: var(--paper-glass);
+  border: 2px solid var(--copper); color: var(--paper-ink); cursor: pointer;
+}
+.qbs-ec-tpl b { display: block; font-family: "QBS Serif"; font-weight: 700; font-size: 16px; }
+.qbs-ec-tpl span { display: block; margin-top: 4px; font-size: 12px; line-height: 1.4; color: var(--master-brown); }
+.qbs-ec-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 14px; }
+.qbs-ec-field input, .qbs-ec-field textarea {
+  padding: 10px 12px; background: var(--paper-glass); border: 1px solid var(--copper);
+  color: var(--paper-ink); font-family: "QBS Sans"; font-size: 14px; resize: none;
+}
+.qbs-ec-studio-actions { display: flex; align-items: center; gap: 14px; }
+.qbs-ec-studio-actions span { font-size: 12px; color: var(--text-muted); }
+.qbs-ec-studio-result { margin-top: 14px; padding: 10px 14px; background: var(--paper-glass); color: var(--paper-ink); display: flex; align-items: center; gap: 14px; }
+.qbs-ec-studio-error { margin-top: 14px; padding: 10px 14px; border: 1px solid var(--vermilion); background: rgba(140,43,34,.18); color: var(--paper); }
+
+/* ---------- 结算面板 ---------- */
+.qbs-ec-settle {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 45;
+  width: 640px; max-height: 780px; overflow-y: auto; padding: 24px 28px;
+  background: var(--paper-glass); border: 3px solid var(--copper); color: var(--paper-ink);
+  box-shadow: 0 20px 54px rgba(0,0,0,.68);
+}
+.qbs-ec-settle-head { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.qbs-ec-settle-head h2 { margin: 0; font-family: "QBS Serif"; font-weight: 900; font-size: 28px; }
+.qbs-ec-settle-total { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; color: var(--vermilion-deep); }
+.qbs-ec-settle-total .qbs-ec-icon { color: var(--copper-deep); }
+.qbs-ec-settle-points { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--master-brown); }
+.qbs-ec-settle-cap { margin-top: 12px; padding: 8px 12px; background: rgba(140,43,34,.14); border: 1px solid var(--vermilion); color: var(--vermilion-deep); font-size: 13px; font-weight: 700; }
+.qbs-ec-settle-toggle {
+  margin-top: 14px; min-height: 44px; width: 100%; padding: 0 14px; text-align: left;
+  background: rgba(169,128,63,.16); border: 1px solid var(--copper); color: var(--paper-ink);
+  font-family: "QBS Sans"; font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.qbs-ec-settle-drawer { display: none; margin-top: 8px; padding: 10px 14px; border: 1px solid var(--paper-line); }
+.qbs-ec-settle-drawer.is-open { display: block; }
+.qbs-ec-settle-drawer h4 { margin: 8px 0 6px; font-family: "QBS Serif"; font-weight: 700; font-size: 15px; }
+.qbs-ec-detail-line { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; color: var(--master-brown); }
+.qbs-ec-detail-line b { color: var(--master-brown-deep); }
+.qbs-ec-detail-line b.neg { color: var(--vermilion-deep); }
+.qbs-ec-settle-ach { margin-top: 14px; }
+.qbs-ec-settle-ach h4 { margin: 0 0 8px; font-family: "QBS Serif"; font-weight: 700; font-size: 16px; }
+.qbs-ec-settle-ach-card {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 8px; padding: 8px 12px;
+  background: linear-gradient(120deg, rgba(232,200,106,.32), rgba(232,220,192,.7));
+  border: 2px solid var(--copper-light); font-size: 14px;
+}
+.qbs-ec-settle-ach-card span { display: inline-flex; align-items: center; gap: 4px; color: var(--vermilion-deep); }
+.qbs-ec-settle-actions { margin-top: 18px; display: flex; justify-content: flex-end; gap: 12px; }
