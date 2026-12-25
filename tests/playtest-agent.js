@@ -283,6 +283,57 @@ async function main() {
         '我按流程玩，中间有一关走不下去。', '修复对应闭环');
     }
 
+    /* ===== 协议迭代：新增「弹窗遮挡 / 8 人局 / 多浮层并发」检查 ===== */
+    for (const vp of [{ width: 1078, height: 500 }, { width: 1920, height: 1080 }]) {
+      await page.setViewportSize(vp);
+      await page.waitForTimeout(150); // 等视口重排与浮层清理稳定
+      const overlap = await page.evaluate(() => {
+        QBS.Main.start({ mode: 'identity8', humanHeroId: 's1_cowboy', seed: 7 });
+        const g = QBS.Main.game();
+        g.raw.current = 0; g.raw.phase = 'play'; g.raw.pending = { type: 'play', pid: 0 };
+        const Data = QBS.Core.Data;
+        Data.skillById['qbs_probe_duel'] = {
+          skill_id: 'qbs_probe_duel', trigger: 'BEFORE_USE_CARD', type: 'normal',
+          condition: 'always', cost: 'discard_hand:1', limit_domain: 'PER_TURN',
+          effects: ['EFF_CHOICE:TARGET']
+        };
+        Data.lang.skills['qbs_probe_duel'] = { name: '决斗', text: '测试选目标' };
+        const me = g.raw.players[0]; me.heroId = 's1_cowboy';
+        Data.heroById['s1_cowboy'].skills = ['qbs_probe_duel'];
+        QBS.Render.render(g.getState(0));
+        const btn = document.querySelector('.skill-btn[data-skill-id="qbs_probe_duel"]');
+        if (!btn) return { error: 'no skill button' };
+        btn.click();
+        const card = document.querySelector('.hand-card.param-legal');
+        if (card) card.click();
+        const area = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+                              Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+        const bar = document.getElementById('skill-param');
+        const r = bar.getBoundingClientRect();
+        let seatOverlap = 0, handOverlap = 0, respOverlap = 0;
+        document.querySelectorAll('.seat').forEach(n => { seatOverlap += area(r, n.getBoundingClientRect()); });
+        document.querySelectorAll('.hand-card').forEach(n => { handOverlap += area(r, n.getBoundingClientRect()); });
+        const resp = document.querySelector('.qbs-resp-bar');
+        if (resp) respOverlap = area(r, resp.getBoundingClientRect());
+        const seats = Array.from(document.querySelectorAll('.seat'));
+        seats.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+        const sr = seats[0].getBoundingClientRect();
+        const hit = document.elementFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2);
+        return { seatOverlap: Math.round(seatOverlap), handOverlap: Math.round(handOverlap),
+                 respOverlap: Math.round(respOverlap), seatCount: seats.length,
+                 hitCls: hit && (hit.tagName + '.' + hit.className + '#' + hit.id),
+                 topSeatClickable: !!(hit && hit.closest && hit.closest('.seat')),
+                 clipped: r.top < 0 || r.bottom > innerHeight + 1 };
+      });
+      if (overlap.error || overlap.seatOverlap > 0 || overlap.handOverlap > 0 ||
+          overlap.respOverlap > 0 || !overlap.topSeatClickable || overlap.clipped) {
+        addDefect('P1', vp.width + ' 8 人局技能提示框', '提示框遮挡座位/手牌/询问条或上排座位点不到',
+          '零重叠、上排座位可点且不裁切', JSON.stringify(overlap),
+          '提示框挡住了最上面的玩家，我根本点不到他。', '按视口高度分档定位提示框到牌桌空白区');
+      }
+      metrics['overlap_' + vp.width] = overlap;
+    }
+
     /* ===== 闭环验证 ===== */
     const loops = await page.evaluate(() => {
       QBS.UIRouter.reset(); QBS.Main.showMenu();

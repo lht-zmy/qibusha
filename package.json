@@ -1,6 +1,6 @@
 {
   "name": "qibusha",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "private": true,
   "description": "七步杀 · 纯前端单机身份局手游（Capacitor 打包 Android APK）",
   "scripts": {

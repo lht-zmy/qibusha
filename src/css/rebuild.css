@@ -614,19 +614,26 @@ button, input, select { font-family: "QBS Sans", sans-serif; }
 .skill-reason.show { display: block; }
 .skill-param {
   position: fixed; display: none; z-index: 68;
-  left: 50%; top: 12px; right: auto; bottom: auto; transform: translateX(-50%);
-  width: min(820px, calc(100vw - 24px)); min-height: 56px;
-  max-height: calc(100vh - 24px); overflow-y: auto; box-sizing: border-box;
+  /* 落在牌桌正中空白区：避开上排/左右座位卡与底部手牌，选目标时所有座位均可点 */
+  left: 50%; top: 28%; right: auto; bottom: auto; transform: translateX(-50%);
+  width: min(520px, 48vw); min-height: 56px;
+  max-height: 32vh; overflow-y: auto; box-sizing: border-box;
   background: rgba(16,26,48,.96); border: 1px solid #C9A227; border-radius: 8px;
   box-shadow: 0 10px 28px rgba(0,0,0,.55); padding: 10px 14px;
   display: none; align-items: center; gap: 10px; flex-wrap: wrap;
+  pointer-events: auto;
 }
 .skill-param.show { display: flex; }
 .skill-param-copy { flex: 1 1 100%; min-width: 0; font: 700 16px/1.4 "QBS Sans", sans-serif; color: #F2EDE4;
   white-space: normal; overflow-wrap: anywhere; }
 .skill-param-step { font: 700 14px/1 "QBS Num", "QBS Sans", sans-serif; color: #E8C86A; }
 .skill-param-opts { display: flex; flex-wrap: wrap; gap: 8px; width: 100%;
-  max-height: 168px; overflow-y: auto; }
+  max-height: min(140px, 16vh); overflow-y: auto; }
+@media (min-height: 800px) { .skill-param { top: 40%; } }
+/* 设置按钮视口级物理热区 ≥48px（小屏拇指可达） */
+.menu-settings { width: calc(48px / var(--qbs-stage-scale, 1)); height: calc(48px / var(--qbs-stage-scale, 1));
+  right: calc(12px / var(--qbs-stage-scale, 1)); top: calc(8px / var(--qbs-stage-scale, 1)); }
+.menu-settings .ui-icon { width: calc(24px / var(--qbs-stage-scale, 1)); height: calc(24px / var(--qbs-stage-scale, 1)); }
 .skill-param-opt { flex: 1; min-height: 44px; border: 1px solid #8A6A2F; border-radius: 4px;
   background: rgba(16,26,48,.9); color: #F2EDE4; font: 700 14px/1.3 "QBS Sans", sans-serif; cursor: pointer; }
 .skill-param-opt.selected { background: #6E5228; border-color: #E8C86A; }
