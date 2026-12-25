@@ -102,10 +102,48 @@
     }
     return { type: 'choose', pid: pid, option: best };
   }
+  function skillScore(state, pid, level, a) {
+    var hand = handOf(state, pid);
+    var spec = (QBS && QBS.Core && QBS.Core.Data && QBS.Core.Data.skillById &&
+                QBS.Core.Data.skillById[a.skillId]) || {};
+    var cost = String(spec.cost || '');
+    var effs = (spec.effects || []).join('|');
+    var sc = 0;
+    var m = /discard_hand:(\d+)/.exec(cost);
+    if (m) {
+      var need = Number(m[1]) || 1;
+      if (hand.length <= need) return -100; // 弃完就没手牌可用，不发动
+      sc += hand.length >= need + 2 ? 3 : 1;
+    }
+    if (/EFF_ADD_MARKER/.test(effs)) sc += 2;
+    if (/EFF_EXTRA_TARGET/.test(effs) || /EFF_DAMAGE_MOD/.test(effs)) sc += 3;
+    if (/EFF_DRAW/.test(effs)) sc += 2;
+    if (a.targets && a.targets.length) sc += 1;
+    if (level >= 3 && /SOLDIER/.test(effs)) {
+      // 困难：有开火在手时优先存士兵标记，便于额外指定目标
+      if (hand.some(function (c) { return /strike/.test(c.sub_type || ''); })) sc += 3;
+    }
+    return sc + rnd() * (level >= 3 ? 0.5 : 2);
+  }
+  function chooseManualSkill(state, pid, level, manual) {
+    if (level === 1) {
+      // 简单：偶尔随手发动，且不挑最优
+      return rnd() < 0.4 ? manual[Math.floor(rnd() * manual.length)] : null;
+    }
+    var scored = manual.map(function (a) { return { a: a, s: skillScore(state, pid, level, a) }; });
+    scored.sort(function (x, y) { return y.s - x.s; });
+    var best = scored[0];
+    if (best.s < -50) return null;
+    if (level === 2) return rnd() < 0.85 ? best.a : null; // 一般：像正常玩家稳定发动
+    return best.a;                                         // 困难：始终按收益灵活发动
+  }
   function decidePlay(state, pid, level) {
     // Manual active skills are bounded once per turn by the engine.
     var manual = (state.legal || []).filter(function (a) { return a.type === 'skill' && a.cardUid; });
-    if (manual.length && (level >= 2 || rnd() < 0.4)) return manual[0];
+    if (manual.length) {
+      var chosenSkill = chooseManualSkill(state, pid, level, manual);
+      if (chosenSkill) return chosenSkill;
+    }
     var legal = (state.legal || []).filter(function (a) { return a.type === 'play'; });
     if (!legal.length) return { type: 'pass', pid: pid };
     var me = state.players[pid];

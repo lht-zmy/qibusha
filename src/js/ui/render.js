@@ -569,7 +569,7 @@
         ' data-reason="' + esc(sk.reason || '') + '"' +
         (act && act.cardUid ? ' data-card-uid="' + esc(act.cardUid) + '"' : '') +
         ' aria-label="' + esc(sk.name) + '" title="' + esc(sk.name + ' · ' + (sk.description || '')) + '"' +
-        ' type="button">' + skillSymbolSvg(sk.type) + arc + count + '</button>';
+        ' type="button"><span class="skill-name">' + esc(sk.name) + '</span>' + arc + count + '</button>';
     }).join('');
     return '<div class="skill-bar-inner' + grid + '">' + out + '</div>';
   }

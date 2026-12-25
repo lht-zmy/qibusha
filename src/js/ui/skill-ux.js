@@ -322,7 +322,7 @@
     var stepTag = isConfirm ? ('确认 · ' + f.steps.length + '/' + f.steps.length) :
       ((f.stepIdx + 1) + '/' + f.steps.length);
     node.innerHTML =
-      '<div class="skill-param-copy">' + esc(prompt) + '</div>' +
+      '<div class="skill-param-copy">【' + esc(f.info && f.info.name || '') + '】' + esc(prompt) + '</div>' +
       '<span class="skill-param-step">' + esc(stepTag) + '</span>' +
       optsHtml +
       '<div class="skill-param-actions">' +
@@ -441,7 +441,8 @@
       selected: { targets: [], cards: [], option: null },
       startAt: Date.now(), collecting: false, confirm: false, btn: btn
     };
-    broadcast(meName(s) + ' 发动了技能【' + info.name + '】');
+    var firstHint = flow.steps.length ? (' · ' + flow.steps[0].prompt) : '';
+    broadcast(meName(s) + ' 发动了技能【' + info.name + '】' + firstHint, 2600);
     sfx('skill');
     btn.classList.add('is-resolving');
     var bar = document.querySelector('.skill-bar');

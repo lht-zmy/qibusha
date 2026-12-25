@@ -898,6 +898,27 @@ button, input, select { font-family: "QBS Sans", sans-serif; }
 .qbs-result-card p { margin: 0 0 24px; color: #E6DFD3; font: 400 15px/1.5 "QBS Sans", sans-serif; }
 .qbs-result-actions { display: flex; justify-content: center; gap: 16px; }
 .qbs-result-actions .btn { min-width: 150px; min-height: 48px; font: 700 16px/1.2 "QBS Sans", sans-serif; }
+/* 技能按钮：左下角，按技能名称显示，点击后有操作提示 */
+.skill-bar { left: calc(24px / var(--qbs-stage-scale, 1)); right: auto; top: auto;
+  bottom: calc(20px / var(--qbs-stage-scale, 1)); width: calc(380px / var(--qbs-stage-scale, 1)); height: auto;
+  align-items: flex-end; justify-content: flex-start; }
+.skill-bar-inner, .skill-bar-inner.is-grid {
+  display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start;
+  gap: calc(8px / var(--qbs-stage-scale, 1)); max-width: calc(380px / var(--qbs-stage-scale, 1));
+}
+.skill-btn { width: auto; min-width: calc(92px / var(--qbs-stage-scale, 1));
+  max-width: calc(176px / var(--qbs-stage-scale, 1)); min-height: calc(48px / var(--qbs-stage-scale, 1)); height: auto;
+  padding: calc(8px / var(--qbs-stage-scale, 1)) calc(12px / var(--qbs-stage-scale, 1));
+  border-radius: 8px; clip-path: none;
+  background: linear-gradient(160deg, #6b4b25, #2b1c10); border: 1px solid #C9A227;
+  box-shadow: 0 4px 12px rgba(0,0,0,.55);
+  font: 700 calc(14px / var(--qbs-stage-scale, 1))/1.3 "QBS Serif", serif; color: #E8C86A;
+  white-space: normal; overflow-wrap: anywhere; }
+.skill-btn::before { display: none; }
+.skill-btn.available { border-color: #E8C86A; box-shadow: 0 0 0 1px #E8C86A, 0 0 12px rgba(232,200,106,.35); }
+.skill-btn.disabled { filter: grayscale(.6) brightness(.7); }
+.skill-btn .skill-name { position: relative; z-index: 2; }
+.skill-btn .skill-count { right: 4px; top: -6px; }
 
 /* ===== 行动展示与结算可见性 P0→P3 ===== */
 #qbs-action-fx { position: fixed; inset: 0; z-index: 42; pointer-events: none; overflow: hidden; }

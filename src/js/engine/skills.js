@@ -264,8 +264,19 @@
     var reg = checkRegistry(g, api);
     ctx = ctx || {};
     reg.stats.dispatched++;
-    var primaries = (reg.byTiming[timing] || []).slice();
-    var hooks = (reg.hooks[timing] || []).slice();
+    // 手动发动主动技时，按 skill_id 定位其 primary 效果，不受 spec.trigger 注册时机限制
+    var primaries;
+    if (ctx.manual && ctx.skill_id) {
+      primaries = [];
+      Object.keys(reg.byTiming).forEach(function (t) {
+        reg.byTiming[t].forEach(function (h) {
+          if (h.primary && h.spec && h.spec.skill_id === ctx.skill_id) primaries.push(h);
+        });
+      });
+    } else {
+      primaries = (reg.byTiming[timing] || []).slice();
+    }
+    var hooks = (ctx.manual && ctx.skill_id) ? [] : (reg.hooks[timing] || []).slice();
     for (var i = 0; i < primaries.length; i++) {
       var h = primaries[i];
       runHandler(g, api, reg, h, ctx, true);
@@ -359,6 +370,8 @@
   function runHandler(g, api, reg, entry, ctx, isPrimary) {
     if (g.gameOver || !g.players[entry.owner] || g.players[entry.owner].dead) return;
     var spec = entry.spec;
+    // 主动技只能由玩家/AI 点选发动，禁止 PHASE_START 等时机自动消费其次数
+    if (isPrimary && !ctx.manual && Core && Core.isManualSkill && Core.isManualSkill(spec)) return;
     var owner = entry.owner;
     // Lord skills require current identity = lord (never kingdom inference; mode_spec 4.4).
     if (Core && Core.Data && Core.Data.isLordSkill && Core.Data.isLordSkill(spec.skill_id)) {
@@ -374,7 +387,8 @@
     var domain = spec.limit_domain || LIMIT.LIMIT_NONE;
     var maxUses = spec.limit_count != null ? Number(spec.limit_count) : 1;
     if (!isPrimary && domain === LIMIT.PER_GAME && g.players[owner].flags['ultimate.' + spec.skill_id]) return;
-    if (!api.canUseLimited(owner, spec.skill_id, domain)) return;
+    // 手动发动时次数已由 core.step 的 consumeLimit 消费，此处不再重复拦截
+    if (!(ctx.manual && ctx.skill_id === spec.skill_id) && !api.canUseLimited(owner, spec.skill_id, domain)) return;
     if (isPrimary && !evalCond(spec.condition, g, api, owner, ctx)) return;
 
     var localCtx = Object.assign({}, ctx, {

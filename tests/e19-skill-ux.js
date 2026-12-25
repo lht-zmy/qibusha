@@ -52,7 +52,7 @@ async function main() {
     const btns = [...document.querySelectorAll('.skill-btn')].map(b => {
       const r = b.getBoundingClientRect();
       return { id: b.getAttribute('data-skill-id'), avail: b.getAttribute('data-available') === '1',
-        reason: b.getAttribute('data-reason'), w: r.width, h: r.height, bottom: r.bottom,
+        reason: b.getAttribute('data-reason'), w: r.width, h: r.height, bottom: r.bottom, left: r.left,
         svg: !!b.querySelector('svg'), text: b.textContent.trim(), title: b.getAttribute('title') };
     });
     return { legalSkills: s.legalSkills, btns, seatBottom: seat.bottom,
@@ -66,11 +66,12 @@ async function main() {
       uiMap[s.skill_id].reason === s.reason),
     'J1 getLegalSkills 与 UI available/reason 一致',
     JSON.stringify(engineActive.map(s => ({ id: s.skill_id, available: s.available, reason: s.reason }))));
-  assert(bar.btns.length && bar.btns.every(b => b.w >= 43.9 && b.h >= 43.9 && Math.abs(b.bottom - bar.seatBottom) <= 8),
-    'J2 圆形图标物理直径≥44 且底对齐座位卡',
-    JSON.stringify({ sizes: bar.btns.map(b => [b.w, b.h]), iconBottom: bar.btns[0] && bar.btns[0].bottom, seatBottom: bar.seatBottom }));
-  assert(bar.btns.every(b => b.svg && !b.text && b.title && b.title.indexOf('·') > 0),
-    'J2 图标为内联 SVG 无文字且 title 保留全文');
+  assert(bar.btns.length && bar.btns.every(b => b.w >= 43.9 && b.h >= 43.9 &&
+      b.left < 400 && b.bottom > 240),
+    'J2 技能按钮位于左下角且高度≥44',
+    JSON.stringify({ sizes: bar.btns.map(b => [b.w, b.h, b.left, b.bottom]) }));
+  assert(bar.btns.every(b => b.text && b.text.length > 0 && b.title && b.title.indexOf('·') > 0),
+    'J2 技能按钮按技能名称显示且 title 保留全文');
   assert(bar.legalSkills.filter(s => s.type === 'TRIGGERED' || s.type === 'LOCKED').length === bar.dots,
     'J2 被动/锁定技不占图标，改挂座位下沿宝石点', JSON.stringify(bar.dots));
   await shot(page, '08-skill-icon-844');

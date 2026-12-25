@@ -1380,6 +1380,19 @@
     function manualSkillCard(pid, spec) {
       var p = g.players[pid];
       if (!Cards || !Cards.canPlay) return null;
+      // 代价为弃置/交出/失去手牌时，任意手牌均可作为代价锚点，不要求该牌“可打出”
+      if (requiredHandCost(spec.cost) > 0) {
+        for (var k = 0; k < p.hand.length; k++) {
+          var costCard = p.hand[k];
+          var costCtx = { card: costCard, targets: [], target: null, pid: pid, actor: pid, source: pid };
+          if (Skills && Skills.evalCond && !Skills.evalCond(spec.condition, g, api, pid, costCtx)) continue;
+          // 技能目标由技能规范决定，代价牌的 targetsFor 不适用；提供全部存活其他角色供 SkillUX 选择
+          var costTargets = alivePlayers().filter(function (t) { return t !== pid; })
+            .map(function (t) { return t.id; });
+          return { cardUid: costCard.card_id, targets: costTargets, isCost: true };
+        }
+        return null;
+      }
       for (var i = 0; i < p.hand.length; i++) {
         var c = p.hand[i];
         if (!Cards.canPlay(g, api, pid, c)) continue;
@@ -1387,7 +1400,10 @@
         if (!targets.length) continue;
         var ctx = { card: c, targets: targets, target: targets[0], pid: pid, actor: pid, source: pid };
         if (Skills && Skills.evalCond && Skills.evalCond(spec.condition, g, api, pid, ctx)) {
-          return { cardUid: c.card_id, targets: targets };
+          // 技能目标由技能规范决定，提供全部存活其他角色供 SkillUX 选择
+          var allTargets = alivePlayers().filter(function (t) { return t !== pid; })
+            .map(function (t) { return t.id; });
+          return { cardUid: c.card_id, targets: allTargets.length ? allTargets : targets };
         }
       }
       return null;
@@ -1416,15 +1432,25 @@
       ACTIVE: '主动技', TRIGGERED: '触发技', LOCKED: '锁定技',
       LIMITED: '限定技', AWAKEN: '觉醒技'
     };
+    // 统一主动技判定：skills-spec.json 的 manual 字段普遍缺失，需按阶段/代价/效果保守推断
+    function isManualSkill(spec) {
+      if (!spec) return false;
+      if (spec.type === 'locked' || spec.type === 'awakening') return false;
+      if (spec.manual === true || spec.trigger === 'BEFORE_USE_CARD') return true;
+      if (!/phase==play/.test(String(spec.condition || ''))) return false;
+      var cost = String(spec.cost || '');
+      if (cost && cost !== 'none' && /discard|give_equip|lose_hp|max_hp|remove_marker|hand/.test(cost)) return true;
+      var effs = spec.effects || [];
+      return effs.some(function (e) { return /^EFF_CHOICE:/.test(e) || /^EFF_ADD_MARKER:/.test(e); });
+    }
+    Core.isManualSkill = isManualSkill;
     function skillTypeInfo(spec) {
       if (spec.type === 'locked') return { type: 'LOCKED', label: SKILL_TYPE_LABEL.LOCKED };
       if (spec.type === 'awakening') return { type: 'AWAKEN', label: SKILL_TYPE_LABEL.AWAKEN };
       if (spec.type === 'ultimate' || spec.limit_domain === Core.LIMIT.PER_GAME) {
         return { type: 'LIMITED', label: SKILL_TYPE_LABEL.LIMITED };
       }
-      if (spec.manual || spec.trigger === 'BEFORE_USE_CARD') {
-        return { type: 'ACTIVE', label: SKILL_TYPE_LABEL.ACTIVE };
-      }
+      if (isManualSkill(spec)) return { type: 'ACTIVE', label: SKILL_TYPE_LABEL.ACTIVE };
       return { type: 'TRIGGERED', label: SKILL_TYPE_LABEL.TRIGGERED };
     }
     // Lossless 1:1 mapping of condition DSL atoms to Chinese; unmappable expressions stay empty.
@@ -1502,8 +1528,8 @@
       return heroSkills(pid).map(function (sid) {
         var spec = Data.skillById[sid] || {};
         var ti = skillTypeInfo(spec);
-        var clickable = ti.type !== 'LOCKED' && ti.type !== 'TRIGGERED' &&
-          (spec.manual || spec.trigger === 'BEFORE_USE_CARD') && spec.trigger !== 'GAME_START';
+        var clickable = isManualSkill(spec) && ti.type !== 'LOCKED' && ti.type !== 'TRIGGERED' &&
+          spec.trigger !== 'GAME_START';
         var domain = spec.limit_domain || Core.LIMIT.LIMIT_NONE;
         var maxTimes = null, remainingTimes = null;
         if (domain !== Core.LIMIT.LIMIT_NONE) {
@@ -1568,7 +1594,7 @@
           if (!lordSkillActive(pid, sid)) return;
           var spec = Data.skillById[sid];
           if (!spec || spec.type === 'locked' || spec.trigger === 'GAME_START') return;
-          if (!spec.manual && spec.trigger !== 'BEFORE_USE_CARD') return;
+          if (!isManualSkill(spec)) return;
           if (!manualSkillReady(pid, sid) || !api.canUseLimited(pid, sid, spec.limit_domain)) return;
           var anchor = manualSkillCard(pid, spec);
           if (!anchor) return;
@@ -1732,7 +1758,7 @@
         var sid = action.skillId;
         var spec = Data.skillById[sid];
         var owned = heroSkills(pid).indexOf(sid) >= 0 && lordSkillActive(pid, sid);
-        var anchor = owned && spec && (spec.manual || spec.trigger === 'BEFORE_USE_CARD') &&
+        var anchor = owned && spec && isManualSkill(spec) &&
                      spec.type !== 'locked' ? manualSkillCard(pid, spec) : null;
         if (anchor && manualSkillReady(pid, sid) && api.canUseLimited(pid, sid, spec.limit_domain)) {
           var uid = action.cardUid === anchor.cardUid ? action.cardUid : anchor.cardUid;
