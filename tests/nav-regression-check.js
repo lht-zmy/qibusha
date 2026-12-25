@@ -103,6 +103,14 @@ async function main() {
     });
     check('设置点遮罩可退回主界面', !byMask.shown && byMask.top === 'menu', JSON.stringify(byMask));
 
+    const menuBanner = await page.evaluate(() => {
+      QBS.UIRouter.reset(); QBS.Main.showMenu();
+      return { banner: document.querySelectorAll('.menu-banner').length,
+               dots: document.querySelectorAll('.menu-banner-dots').length };
+    });
+    check('主界面底部新手引导轮播横幅已移除', menuBanner.banner === 0 && menuBanner.dots === 0,
+      JSON.stringify(menuBanner));
+
     check('无页面异常', errors.length === 0, JSON.stringify(errors));
   } finally {
     await browser.close();

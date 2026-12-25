@@ -1254,9 +1254,6 @@
     currentScreen = 'menu';
     if (!rootEl) return;
     var cfg = menuCfg();
-    var items = (cfg.bottom_banner && cfg.bottom_banner.items) || [];
-    var idx = uiCache.bannerIndex % Math.max(1, items.length);
-    var item = items[idx] || { title: '', text: '' };
     var entries = (cfg.center_right && cfg.center_right.entries) || [];
     var entryIcons = { hero_codex: 'codex', hero_shop: 'shop', card_cosmetics: 'cards', replay: 'history' };
     var top = cfg.top_bar || [];
@@ -1281,22 +1278,10 @@
           (e.id === 'card_cosmetics' && root.pendingPack ? '<span class="menu-entry-dot">待领取</span>' : '') +
           '<span class="menu-entry-arrow">›</span></div>';
       }).join('') + '</div>' +
-      '<div class="menu-banner" data-act="menu-banner">' +
-        '<div class="menu-banner-tab">' + esc(item.title) + '</div>' +
-        '<div class="menu-banner-body"><span class="menu-banner-title">' + esc(item.title) + '</span>' +
-        '<span class="menu-banner-text">' + esc(item.text) + '</span></div>' +
-        '<button class="menu-banner-next" data-act="menu-banner-next">›</button>' +
-      '</div>' +
-      '<div class="menu-banner-dots">' + items.map(function (_, i) { return '<i class="' + (i === idx ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
       '<div class="menu-version">七步杀 · 最终试玩版 v1.0.8</div>' +
     '</div>';
     rootEl.innerHTML = html;
     refs = null; firstPaint = true; clearTimers();
-    if (cfg.bottom_banner && cfg.bottom_banner.auto_rotate && items.length > 1) {
-      later(function () {
-        if (currentScreen === 'menu') { uiCache.bannerIndex = (uiCache.bannerIndex + 1) % items.length; renderMenu(); }
-      }, 5000);
-    }
   }
   Render.renderMenu = renderMenu;
 
