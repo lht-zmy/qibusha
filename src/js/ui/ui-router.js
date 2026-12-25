@@ -69,9 +69,11 @@
   }
 
   // 记录当前界面为栈顶：同 id 已存在时先 PopTo 它下方再入栈（单例语义）
+  var restoring = false;
   function record(id, opts) {
     var o = opts || {};
     if (o.type === 'overlay') return null;
+    if (restoring && o.type !== 'modal') return top(); // restore 重入保护，避免重复压栈
     var idx = find(id);
     if (idx >= 0) {
       if (idx === stack.length - 1) return stack[idx]; // 已在栈顶，复用不重复入栈
@@ -89,7 +91,8 @@
     cleanup(layer);
     if (layer.onClose) layer.onClose();
     log('Pop(' + layer.id + ')', 'life=' + (Date.now() - layer.openedAt) + 'ms');
-    restore(top());
+    restoring = true;
+    try { restore(top()); } finally { restoring = false; }
     return layer;
   }
   function popTo(id) {
@@ -150,16 +153,17 @@
         if (e.button === 2) { e.preventDefault(); handleBack(); }
       });
     }
-    if (root && root.addEventListener) {
-      root.addEventListener('popstate', function () {
-        handleBack();
-        try { root.history.pushState({ qbs: 1 }, '', root.location.href); } catch (e) {}
-      });
-      try { root.history.pushState({ qbs: 1 }, '', root.location.href); } catch (e) {}
-    }
-    // Capacitor Android 物理返回键
+    // 不用 popstate 驱动游戏返回：Capacitor WebView 会在非返回操作时发出 popstate，
+    // 导致「进入学堂/商城后立刻闪回主界面」。返回只认显式意图（Esc / 右键 / 物理返回键）。
+    // Capacitor Android 物理返回键（250ms 节流，防插件与 WebView 双重上报）
+    var lastBackAt = 0;
     if (root && root.Capacitor && root.Capacitor.Plugins && root.Capacitor.Plugins.App) {
-      root.Capacitor.Plugins.App.addListener('backButton', function () { handleBack(); });
+      root.Capacitor.Plugins.App.addListener('backButton', function () {
+        var now = Date.now();
+        if (now - lastBackAt < 250) return;
+        lastBackAt = now;
+        handleBack();
+      });
     }
   }
   function dump() {

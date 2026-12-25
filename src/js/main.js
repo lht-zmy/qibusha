@@ -429,6 +429,7 @@
   function showMenu() {
     stopLoop();
     ensureMounted();
+    if (QBS.ActionFX) QBS.ActionFX.reset(); // 离开战斗时清除战报/播报/展示区，绝不残留到主界面
     routerRecord('menu', showMenu, { closableByBack: false });
     QBS.UIState = QBS.UIState || {};
     refreshMenuStats();
@@ -655,6 +656,12 @@
     }
     return false;
   }
+  function closeSettingsPanel() {
+    var node = el('settings-panel');
+    if (node) node.classList.remove('show');
+    var R = QBS.UIRouter;
+    if (R && R.top() && R.top().id === 'settings-modal') R.pop();
+  }
   function toastModal(text) {
     var node = el('settings-panel');
     if (!node) return;
@@ -663,8 +670,14 @@
       '<div class="settings-actions"><button class="btn primary" data-set="close">关闭</button></div></div>';
     node.classList.add('show');
     node.onclick = function (e) {
-      if (e.target && e.target.getAttribute && e.target.getAttribute('data-set') === 'close') node.classList.remove('show');
+      if (e.target === node || (e.target && e.target.getAttribute && e.target.getAttribute('data-set') === 'close')) {
+        closeSettingsPanel();
+      }
     };
+    if (QBS.UIRouter) QBS.UIRouter.record('settings-modal', {
+      type: 'modal', closableByBack: true, closableByMask: true,
+      onClose: function () { node.classList.remove('show'); }
+    });
   }
   Main.screenAction = screenAction;
 
@@ -712,11 +725,12 @@
         if (sp) applySpeed(sp.value);
       };
       panel.onclick = function (e) {
+        if (e.target === panel) { closeSettingsPanel(); return; }
         var b = e.target.closest && e.target.closest('[data-set]');
         if (!b) return;
         var what = b.getAttribute('data-set');
         sfx('button');
-        if (what === 'close') { panel.classList.remove('show'); return; }
+        if (what === 'close') { closeSettingsPanel(); return; }
         var sp = panel.querySelector('[data-field="speed"]');
         applySpeed(sp ? sp.value : '600');
         var fxSel = panel.querySelector('[data-field="fxlevel"]');
@@ -727,13 +741,17 @@
           st[aliasKey] = !!aliasChk.checked;
           QBS.Render.saveSettings(st);
         }
-        panel.classList.remove('show');
+        closeSettingsPanel();
         restart();
       };
     }
     var idSel = panel.querySelector('[data-field="identity"]');
     if (idSel) idSel.value = String(selfSlot);
     panel.classList.add('show');
+    if (QBS.UIRouter) QBS.UIRouter.record('settings-modal', {
+      type: 'modal', closableByBack: true, closableByMask: true,
+      onClose: function () { panel.classList.remove('show'); }
+    });
   }
   function applySpeed(v) {
     if (v === '180') { speedMode = 'fx'; speed = 180; }
