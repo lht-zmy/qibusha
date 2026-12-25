@@ -7,6 +7,9 @@
   <meta name="theme-color" content="#2B1D12">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%232B1D12'/><text x='16' y='23' font-size='20' text-anchor='middle' fill='%23C9A45C'>七</text></svg>">
   <title>七步杀 · 横屏牌桌</title>
+  <link rel="preload" href="assets/fonts/qbs-serif-900.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/qbs-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/qbs-num-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/cards.css">
   <link rel="stylesheet" href="css/rebuild.css">
@@ -14,6 +17,10 @@
 <body>
   <div id="stage"><div id="app"></div></div>
   <div id="settings-panel" class="settings-panel"></div>
+  <!-- 视口级浮层，不参与 #stage 缩放：物理 px 字号与触控尺寸 -->
+  <div id="skill-modal" class="skill-modal" aria-hidden="true"></div>
+  <div id="qbs-broadcast" class="qbs-broadcast" aria-live="polite"></div>
+  <div id="qbs-autopilot" class="qbs-autopilot" hidden>托管</div>
   <div class="rotate-hint" aria-hidden="true">
     <div class="rotate-emblem">七步杀</div>
     <div class="rotate-copy">请横屏游玩</div>
@@ -96,6 +103,7 @@
   <script src="js/ai/ai.js"></script>
   <script src="js/ui/render.js"></script>
   <script src="js/ui/input.js"></script>
+  <script src="js/ui/skill-ux.js"></script>
   <script src="js/main.js"></script>
   <script>
     (function () {

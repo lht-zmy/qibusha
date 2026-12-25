@@ -203,11 +203,13 @@
       if (!hasKeyInHand(g, id, 'pendant')) continue;
       api.pushResp({
         pid: id, allow: 'pendant', prompt: 'response.pendant',
+        chainDepth: (chain.depth || 0) + 1,
+        sourcePid: actor, sourceCard: api.cardView(trick),
         filter: function (c) { return isPendant(def(c)); },
         onDone: function (c) {
           if (c) {
             // The pendant itself may be negated by a deeper pendant (unlimited nesting).
-            var sub = { nullified: false, asked: {} };
+            var sub = { nullified: false, asked: {}, depth: (chain.depth || 0) + 1 };
             askPendant(g, api, c, id, sub, function () {
               if (!sub.nullified) {
                 chain.nullified = !chain.nullified;
@@ -252,6 +254,8 @@
       if (left <= 0) { cb && cb(true); return; }
       api.pushResp({
         pid: target, allow: 'dodge', prompt: 'response.dodge',
+        sourcePid: source, sourceCard: api.cardView(card),
+        damageType: effectiveDamageType(g, api, source, card),
         filter: function (c) { return matchesAllow(c, 'dodge'); },
         onDone: function (c) {
           if (c) {
@@ -358,7 +362,7 @@
       return;
     }
     api.emit('trick', { pid: actor, card: api.cardView(card) });
-    askPendant(g, api, card, actor, { nullified: false, asked: {} }, function (nullified) {
+    askPendant(g, api, card, actor, { nullified: false, asked: {}, depth: 0 }, function (nullified) {
       if (nullified) {
         api.ruleLog('TRICK_NEGATED', { src: actor, by: 'card:' + card.card_id });
         api.emit('trickNegated', { pid: actor, card: api.cardView(card) });
@@ -508,6 +512,7 @@
           if (!alive(g, cur) || !alive(g, other) || g.gameOver) return;
           api.pushResp({
             pid: cur, allow: 'strike', prompt: 'response.strike',
+            sourcePid: other, sourceCard: api.cardView(card),
             filter: function (c) { return isStrike(def(c)); },
             onDone: function (c) {
               if (c) duelTurn(other, cur);
@@ -531,6 +536,7 @@
           if (checkArmorIntercept(g, api, id, card, actor)) { nightfallStep(idx + 1); return; }
           api.pushResp({
             pid: id, allow: 'strike', prompt: 'response.strike',
+            sourcePid: actor, sourceCard: api.cardView(card),
             filter: function (c) { return isStrike(def(c)); },
             onDone: function (c) {
               if (!c) api.damage(id, 1, actor, card, { damage_type: 'normal' });
@@ -551,6 +557,8 @@
           if (checkArmorIntercept(g, api, id, card, actor)) { barrageStep(idx + 1); return; }
           api.pushResp({
             pid: id, allow: 'dodge', prompt: 'response.dodge',
+            sourcePid: actor, sourceCard: api.cardView(card),
+            damageType: effectiveDamageType(g, api, actor, card),
             filter: function (c) { return matchesAllow(c, 'dodge'); },
             onDone: function (c) {
               if (!c) api.damage(id, 1, actor, card, { damage_type: 'normal' });

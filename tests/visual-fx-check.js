@@ -263,6 +263,7 @@ ok('fx 层级低于设置(50)/详情(60)',
 // D6. 横屏布局红线（T15 §1 / §3 / §5 / §6A / §9）
 var cssMain = rd('src/css/main.css');
 var cssCards = rd('src/css/cards.css');
+var cssReb = rd('src/css/rebuild.css');
 ok('手牌 104×146 固定扇形（T15 §3）',
   /--hand-card-w:\s*104px/.test(cssMain) && /--hand-card-h:\s*146px/.test(cssMain) &&
   /\.hand-card\s*\{[^}]*width:\s*104px;\s*height:\s*146px/.test(cssMain) &&
@@ -285,10 +286,10 @@ ok('固定舞台 1600×900 + scale 居中 + table-bg.jpg 唯一铺底',
 ok('点击区缩放后 ≥44px（s=0.8 时设计尺寸 ≥56px）',
   /\.btn\s*\{[^}]*min-height:\s*44px/.test(cssMain) &&
   /\.icon-btn\s*\{[^}]*min-width:\s*56px[^}]*min-height:\s*56px/.test(cssMain) &&
-  /\.skill-btn\s*\{[^}]*width:\s*68px;\s*height:\s*76px/.test(cssMain) &&
+  /\.skill-btn\s*\{[^}]*width:\s*calc\(44px \/ var\(--qbs-stage-scale, 1\)\);\s*height:\s*calc\(44px \/ var\(--qbs-stage-scale, 1\)\)/.test(cssReb) &&
   /\.end-turn\s*\{[^}]*width:\s*96px;\s*height:\s*96px/.test(cssMain) &&
   /\.seat\s*\{[^}]*width:\s*96px;\s*height:\s*96px/.test(cssMain),
-  'btn 44 / icon 56 / skill 68×76 / end 96 / seat 96 设计 px');
+  'btn 44 / icon 56 / skill 44 物理 px / end 96 / seat 96（E19 新口径）');
 ok('布局容器 max-width:480px + safe-area 未改',
   /max-width:\s*480px/.test(css) && /env\(safe-area-inset/.test(css));
 ok('prefers-reduced-motion 降级存在', /prefers-reduced-motion:\s*reduce/.test(css) && /reduced/.test(visualSrc));

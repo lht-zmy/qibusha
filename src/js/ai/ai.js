@@ -103,6 +103,9 @@
     return { type: 'choose', pid: pid, option: best };
   }
   function decidePlay(state, pid, level) {
+    // Manual active skills are bounded once per turn by the engine.
+    var manual = (state.legal || []).filter(function (a) { return a.type === 'skill' && a.cardUid; });
+    if (manual.length && (level >= 2 || rnd() < 0.4)) return manual[0];
     var legal = (state.legal || []).filter(function (a) { return a.type === 'play'; });
     if (!legal.length) return { type: 'pass', pid: pid };
     var me = state.players[pid];

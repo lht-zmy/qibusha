@@ -97,7 +97,7 @@
     if (s === 'turn_owner==actor') return ctx.actor != null && g.current === ctx.actor;
     if ((m = /^(\w+)\.sub_type==(\w+)$/.exec(s))) {
       var cd = api.defOf(ctx.card);
-      return !!cd && cd[m[1]] === m[2];
+      return !!cd && cd.sub_type === m[2];
     }
     if ((m = /^(\w+)\.category==(\w+)$/.exec(s))) {
       var cd2 = api.defOf(ctx.card);
@@ -182,16 +182,25 @@
       stats: { dispatched: 0, executed: 0, degraded: 0, hooks: 0, degraded_ids: {} }
     };
     var specs = (Core && Core.Data.skillsSpec) || [];
+    var heroList = (Core && Core.Data && (Core.Data.heroList || Core.Data.heroes)) || [];
     specs.forEach(function (spec) {
       var owner = -1;
-      if (spec.hero_index != null) owner = Number(spec.hero_index) - 1;
-      else if (spec.hero_id) {
-        for (var pi = 0; pi < g.players.length; pi++) {
-          if (g.players[pi].heroId === spec.hero_id) { owner = pi; break; }
-        }
+      var targetHeroId = null;
+      if (spec.hero_index != null) {
+        // hero_index (1..42) is the hero catalogue ordinal, NOT a seat index.
+        var hero = heroList[Number(spec.hero_index) - 1];
+        targetHeroId = hero && hero.id;
+      } else if (spec.hero_id) {
+        targetHeroId = spec.hero_id;
       }
-      if (!g.players[owner]) return;
-      g.players[owner].skillId = spec.skill_id;
+      if (!targetHeroId) return;
+      for (var pi = 0; pi < g.players.length; pi++) {
+        if (g.players[pi].heroId === targetHeroId) { owner = pi; break; }
+      }
+      if (owner < 0 || !g.players[owner]) return;
+      if (g.players[owner].heroId === targetHeroId) {
+        g.players[owner].skillId = spec.skill_id;
+      }
       registerPrimary(reg, owner, spec, spec.trigger);
       (spec.extra_triggers || []).forEach(function (t) {
         registerExtra(reg, owner, spec, t);
@@ -359,6 +368,7 @@
     if (ctx.is_transmitted && ctx.source === owner &&
         (entry.timing === 'BEFORE_DAMAGE' || entry.timing === 'ON_DAMAGE' || entry.timing === 'AFTER_DAMAGE')) return;
     if (g._skillDepth > MAX_DEPTH) return;
+    if (ctx.manual && ctx.skill_id && spec.skill_id !== ctx.skill_id) return;
     if (g.flags.disabledSkills && g.flags.disabledSkills[owner] &&
         g.flags.disabledSkills[owner][spec.skill_id]) return;
     var domain = spec.limit_domain || LIMIT.LIMIT_NONE;
@@ -392,7 +402,16 @@
       }
     }
     if (!payCost(g, api, owner, spec, localCtx)) return;
-    if (isPrimary) api.consumeLimit(owner, spec.skill_id, domain);
+    if (isPrimary) {
+      api.consumeLimit(owner, spec.skill_id, domain);
+      if (entry.timing !== 'GAME_START' && api.emit) {
+        api.emit('skillTrigger', {
+          pid: owner, skill_id: spec.skill_id, name: api.skillText(spec.skill_id),
+          type: (spec.type === 'locked' || spec.type === 'awakening' || spec.type === 'ultimate') ? spec.type : 'normal',
+          timing: entry.timing
+        });
+      }
+    }
     reg.inBranch = false;
     g._skillDepth = (g._skillDepth || 0) + 1;
     try {

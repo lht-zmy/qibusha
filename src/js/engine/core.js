@@ -135,6 +135,7 @@
   });
   Data.heroById = Object.create(null);
   Data.heroes.forEach(function (h) { Data.heroById[h.id] = h; });
+  Data.heroList = Data.heroes; // 1-based hero_index catalogue (skills-spec.json)
   Data.skillById = Object.create(null);
   Data.lordSkillIds = Object.create(null);
   Data.skillsSpec.forEach(function (s) {
@@ -371,7 +372,7 @@
         immuneFlip: {}, immuneDiscardEquip: {}, damageAsHeal: {},
         preventDamage: {}, rangeMod: {}, rangeOverride: {}, distMod: {},
         canUseStrike: {}, canUseTrick: {}, skippedDraw: {}, skippedPlay: {},
-        usedSkills: {}, revealedHands: {}, dodgeRequired: {}, ignoreArmor: {},
+        usedSkills: {}, manualSkillUsed: {}, revealedHands: {}, dodgeRequired: {}, ignoreArmor: {},
         ignoreDistance: {}, ignoreStrikeLimit: {}, banUse: {}
       },
       judgeQueue: [],
@@ -462,7 +463,19 @@
       frame.type = 'respond';
       frame.state = 'active';
       g.resp.push(frame);
+      // Response-window metadata for the UI (D-I): LIFO depth, timeout, decline policy.
+      if (frame.chainDepth == null) frame.chainDepth = g.resp.length;
+      frame.createdAt = Date.now();
+      frame.timeoutMs = responseTimeoutMs(frame);
+      if (frame.canDecline == null) frame.canDecline = frame.allow !== 'strike';
       return pushFrame(frame);
+    }
+    function responseTimeoutMs(frame) {
+      var n = g.players.length;
+      var base = n <= 2 ? 12000 : (n <= 5 ? 15000 : 18000);
+      if (frame.allow === 'strike') base = 20000; // forced response
+      if (g.flags.novice) base += 5000;
+      return base;
     }
 
     // -----------------------------------------------------------------------
@@ -998,6 +1011,7 @@
         pushResp({
           pid: id, allow: 'heal',
           prompt: 'response.heal',
+          sourcePid: d.pid, sourceCard: null,
           filter: function (c) { var def = defOf(c); return def && (def.sub_type === 'heal' || def.sub_type === 'wine'); },
           onDone: function (c) {
             if (c) {
@@ -1220,6 +1234,7 @@
         return;
       }
       clearLimits(pid, [Core.LIMIT.PER_TURN, Core.LIMIT.PER_PHASE]);
+      g.flags.manualSkillUsed[pid] = {};
       g.flags.strikeUsed[pid] = 0;
       g.flags.strikeLimit[pid] = 1;
       g.flags.wineUsed[pid] = false;
@@ -1322,6 +1337,181 @@
       if (g.mode === 'duel') return false;
       return g.players[pid].role === 'lord'; // by current identity, never by kingdom
     }
+    function manualSkillReady(pid, sid) {
+      var used = g.flags.manualSkillUsed[pid] || (g.flags.manualSkillUsed[pid] = {});
+      return !used[sid];
+    }
+    function manualSkillCard(pid, spec) {
+      var p = g.players[pid];
+      if (!Cards || !Cards.canPlay) return null;
+      for (var i = 0; i < p.hand.length; i++) {
+        var c = p.hand[i];
+        if (!Cards.canPlay(g, api, pid, c)) continue;
+        var targets = (Cards.targetsFor && Cards.targetsFor(g, api, pid, c)) || [];
+        if (!targets.length) continue;
+        var ctx = { card: c, targets: targets, target: targets[0], pid: pid, actor: pid, source: pid };
+        if (Skills && Skills.evalCond && Skills.evalCond(spec.condition, g, api, pid, ctx)) {
+          return { cardUid: c.card_id, targets: targets };
+        }
+      }
+      return null;
+    }
+    var MISSING_SKILL_FIELDS = ['usable_phase', 'frequency', 'max_times', 'targets', 'options',
+      'condition_text', 'description', 'effect_hint'];
+    var warnedSkillConfig = false;
+    function warnMissingSkillConfig() {
+      if (warnedSkillConfig || typeof console === 'undefined' || !console.warn) return;
+      warnedSkillConfig = true;
+      var counts = {}, samples = {};
+      MISSING_SKILL_FIELDS.forEach(function (f) { counts[f] = 0; samples[f] = []; });
+      Object.keys(Data.skillById || {}).forEach(function (sid) {
+        var spec = Data.skillById[sid] || {};
+        MISSING_SKILL_FIELDS.forEach(function (f) {
+          if (spec[f] == null || spec[f] === '') {
+            counts[f]++;
+            if (samples[f].length < 3) samples[f].push(sid);
+          }
+        });
+      });
+      console.warn('[QBS][skill-config] 技能数据缺少规范字段（已留空，不编造规则）',
+        JSON.stringify({ counts: counts, samples: samples }));
+    }
+    var SKILL_TYPE_LABEL = {
+      ACTIVE: '主动技', TRIGGERED: '触发技', LOCKED: '锁定技',
+      LIMITED: '限定技', AWAKEN: '觉醒技'
+    };
+    function skillTypeInfo(spec) {
+      if (spec.type === 'locked') return { type: 'LOCKED', label: SKILL_TYPE_LABEL.LOCKED };
+      if (spec.type === 'awakening') return { type: 'AWAKEN', label: SKILL_TYPE_LABEL.AWAKEN };
+      if (spec.type === 'ultimate' || spec.limit_domain === Core.LIMIT.PER_GAME) {
+        return { type: 'LIMITED', label: SKILL_TYPE_LABEL.LIMITED };
+      }
+      if (spec.manual || spec.trigger === 'BEFORE_USE_CARD') {
+        return { type: 'ACTIVE', label: SKILL_TYPE_LABEL.ACTIVE };
+      }
+      return { type: 'TRIGGERED', label: SKILL_TYPE_LABEL.TRIGGERED };
+    }
+    // Lossless 1:1 mapping of condition DSL atoms to Chinese; unmappable expressions stay empty.
+    var CONDITION_ATOM_TEXT = {
+      'always': '无额外条件',
+      'phase==play': '出牌阶段',
+      'phase==prepare': '准备阶段',
+      'phase==draw': '摸牌阶段',
+      'turn_owner==self': '自己的回合',
+      'turn_owner==actor': '发动者的回合',
+      'outside_turn': '回合外',
+      'dmg.target==self': '自己成为伤害目标时',
+      'dmg.src==self': '自己造成伤害时',
+      'dmg.src!=nil': '存在伤害来源时',
+      'dmg.src!=self': '伤害来源不是自己时',
+      'dmg.value>=1': '伤害值至少 1 点',
+      'card.sub_type==strike': '使用【开火】时',
+      'target==self': '目标是自己时',
+      'target!=self': '目标不是自己时',
+      'actor!=self': '发动者不是自己时',
+      'hp_change>0': '体力增加时',
+      'dead_count==0': '无人阵亡时',
+      'played.rank==1': '打出点数为 1 的牌时',
+      'judge.owner==self': '判定牌属于自己时',
+      '!used_last_turn': '上回合未使用过',
+      'hp(self)==1': '自身体力为 1',
+      'hp(self)>=3': '自身体力至少 3 点',
+      'equipped_count(self)>=1': '已装备至少 1 件装备',
+      'cum_hp_lost(self)>=2': '累计已失去至少 2 点体力',
+      'strike_count(actor,this_turn)==2': '发动者本回合已使用 2 张【开火】'
+    };
+    function splitConditionTopLevel(expr, op) {
+      var parts = [], depth = 0, buf = '', i = 0;
+      while (i < expr.length) {
+        var ch = expr.charAt(i);
+        if (ch === '(') depth++;
+        else if (ch === ')') depth--;
+        if (depth === 0 && expr.slice(i, i + op.length) === op) {
+          parts.push(buf.trim()); buf = ''; i += op.length; continue;
+        }
+        buf += ch; i++;
+      }
+      parts.push(buf.trim());
+      return parts;
+    }
+    function deriveConditionText(expr) {
+      if (typeof expr !== 'string' || !expr.trim()) return '';
+      var s = expr.trim();
+      if (Object.prototype.hasOwnProperty.call(CONDITION_ATOM_TEXT, s)) return CONDITION_ATOM_TEXT[s];
+      var orParts = splitConditionTopLevel(s, '||');
+      if (orParts.length > 1) {
+        var orTexts = orParts.map(deriveConditionText);
+        return orTexts.every(Boolean) ? orTexts.join(' 或 ') : '';
+      }
+      var andParts = splitConditionTopLevel(s, '&&');
+      if (andParts.length > 1) {
+        var andTexts = andParts.map(deriveConditionText);
+        return andTexts.every(Boolean) ? andTexts.join('，') : '';
+      }
+      return '';
+    }
+    function requiredHandCost(cost) {
+      var s = String(cost || '');
+      var m = /^(?:discard_hand|play_card_from_hand):(\d+)$/.exec(s);
+      if (m) return Number(m[1]);
+      if (s === 'discard_all_hand' || s === 'lose_all_hand') return 1;
+      return 0;
+    }
+    function getLegalSkills(pid) {
+      if (!g.players[pid]) return [];
+      var p = g.players[pid];
+      var legalMap = {};
+      legalActions(pid).forEach(function (a) { if (a.type === 'skill') legalMap[a.skillId] = a; });
+      var canPlayPhase = !!(g.pending && g.pending.pid === pid && g.pending.type === 'play');
+      return heroSkills(pid).map(function (sid) {
+        var spec = Data.skillById[sid] || {};
+        var ti = skillTypeInfo(spec);
+        var clickable = ti.type !== 'LOCKED' && ti.type !== 'TRIGGERED' &&
+          (spec.manual || spec.trigger === 'BEFORE_USE_CARD') && spec.trigger !== 'GAME_START';
+        var domain = spec.limit_domain || Core.LIMIT.LIMIT_NONE;
+        var maxTimes = null, remainingTimes = null;
+        if (domain !== Core.LIMIT.LIMIT_NONE) {
+          var key = limitKey(sid, domain);
+          maxTimes = (p.limits[key] === undefined) ? 1 : p.limits[key];
+          remainingTimes = Math.max(0, maxTimes - (p.limits[key + ':used'] || 0));
+        }
+        if (clickable && !manualSkillReady(pid, sid)) {
+          maxTimes = maxTimes == null ? 1 : maxTimes;
+          remainingTimes = 0;
+        }
+        var reason = '', available = false;
+        if (clickable) {
+          var limitOk = api.canUseLimited(pid, sid, domain);
+          if (!lordSkillActive(pid, sid)) reason = '身份限定技能，当前身份不可发动';
+          else if (g.gameOver) reason = '对局已结束';
+          else if (!canPlayPhase) reason = '不在出牌阶段';
+          else if (!manualSkillReady(pid, sid) || !limitOk) {
+            reason = domain === Core.LIMIT.PER_GAME ? '本局已使用' : '本阶段已使用';
+          } else {
+            var need = requiredHandCost(spec.cost);
+            if (need > p.hand.length) reason = need === 1 ? '手牌不足' : ('需要至少 ' + need + ' 张手牌');
+            else if (!legalMap[sid]) reason = '无合法目标';
+            else available = true;
+          }
+        }
+        var langEntry = (Data.lang && Data.lang.skills && Data.lang.skills[sid]) || {};
+        return {
+          skill_id: sid, name: skillText(sid), type: ti.type, type_label: ti.label,
+          available: available, reason: reason,
+          remaining_times: remainingTimes, max_times: maxTimes,
+          condition_text: spec.condition_text || deriveConditionText(spec.condition),
+          usable_phase: spec.usable_phase || '',
+          cost: spec.cost && spec.cost !== 'none' ? spec.cost : '',
+          targets: spec.targets || null,
+          options: spec.options || null,
+          description: spec.description || langEntry.text || '',
+          effect_hint: spec.effect_hint || '',
+          trigger: spec.trigger || null,
+          limit_domain: domain,
+          action: available ? legalMap[sid] : null
+        };
+      });
+    }
     function legalActions(pid) {
       if (g.gameOver || !g.players[pid] || g.players[pid].dead) return [];
       var out = [];
@@ -1341,11 +1531,13 @@
         heroSkills(pid).forEach(function (sid) {
           if (!lordSkillActive(pid, sid)) return;
           var spec = Data.skillById[sid];
-          if (spec && (spec.trigger === 'BEFORE_USE_CARD' || spec.manual)) {
-            if (api.canUseLimited(pid, sid, spec.limit_domain)) {
-              out.push({ type: 'skill', pid: pid, skillId: sid, name: skillText(sid) });
-            }
-          }
+          if (!spec || spec.type === 'locked' || spec.trigger === 'GAME_START') return;
+          if (!spec.manual && spec.trigger !== 'BEFORE_USE_CARD') return;
+          if (!manualSkillReady(pid, sid) || !api.canUseLimited(pid, sid, spec.limit_domain)) return;
+          var anchor = manualSkillCard(pid, spec);
+          if (!anchor) return;
+          out.push({ type: 'skill', pid: pid, skillId: sid, name: skillText(sid),
+                     cardUid: anchor.cardUid, targets: anchor.targets, choose: null });
         });
         out.push({ type: 'pass', pid: pid });
       } else if (g.pending.type === 'respond') {
@@ -1400,14 +1592,22 @@
             var disabled = !lordSkillActive(p.id, sid);
             return { id: sid, skill_id: sid, name: skillText(sid), text: skillText(sid, 'text'),
                      trigger: spec.trigger || null, limit_domain: spec.limit_domain || Core.LIMIT.LIMIT_NONE,
-                     type: spec.type || 'normal', is_lord_skill: !!isLordSkill(sid), disabled: disabled };
+                     type: spec.type || 'normal', manual: !!spec.manual,
+                     is_lord_skill: !!isLordSkill(sid), disabled: disabled };
           })
         };
       });
+      var respFrame = g.resp.length ? g.resp[g.resp.length - 1] : null;
       var pending = g.pending ? {
         type: g.pending.type, pid: g.pending.pid, allow: g.pending.allow,
         prompt: promptText(g.pending.prompt, g.pending.allow),
-        need: g.pending.need, options: g.pending.options
+        need: g.pending.need, options: g.pending.options,
+        chainDepth: respFrame ? respFrame.chainDepth : 0,
+        timeoutMs: respFrame ? respFrame.timeoutMs : 0,
+        canDecline: respFrame ? !!respFrame.canDecline : true,
+        sourcePid: respFrame ? (respFrame.sourcePid != null ? respFrame.sourcePid : null) : null,
+        sourceCard: respFrame && respFrame.sourceCard ? respFrame.sourceCard : null,
+        damageType: respFrame ? (respFrame.damageType || null) : null
       } : null;
       return {
         self: self, players: ps, current: g.current, phase: g.phase, round: g.round,
@@ -1418,7 +1618,7 @@
         firstPlayer: g.firstPlayer, duelBalance: g.duelBalance,
         maxDistance: Core.MODES[g.mode].maxDistance,
         banMust: Data.banMustIds.slice(), banSuggest: Data.banSuggestIds.slice(),
-        log: g.log.slice(-30), legal: legalActions(self),
+        log: g.log.slice(-30), legal: legalActions(self), legalSkills: getLegalSkills(self),
         knownHands: g.flags.revealedHands[self] || {},
         roundLimit: Core.MAX_ROUNDS, seed: g.seed, lastJudge: g.lastJudge
       };
@@ -1495,11 +1695,22 @@
       if (action.type === 'skill' && g.pending.type === 'play') {
         var sid = action.skillId;
         var spec = Data.skillById[sid];
-        if (spec && api.canUseLimited(pid, sid, spec.limit_domain)) {
+        var owned = heroSkills(pid).indexOf(sid) >= 0 && lordSkillActive(pid, sid);
+        var anchor = owned && spec && (spec.manual || spec.trigger === 'BEFORE_USE_CARD') &&
+                     spec.type !== 'locked' ? manualSkillCard(pid, spec) : null;
+        if (anchor && manualSkillReady(pid, sid) && api.canUseLimited(pid, sid, spec.limit_domain)) {
+          var uid = action.cardUid === anchor.cardUid ? action.cardUid : anchor.cardUid;
+          var card = uid ? handCard(pid, uid) : null;
+          var targets = (action.targets && action.targets.length) ? action.targets : anchor.targets;
+          g.flags.manualSkillUsed[pid][sid] = true;
           consumeLimit(pid, sid, spec.limit_domain);
           ruleLog('SKILL', { src: pid, extra: sid });
           emit('skill', { pid: pid, skill_id: sid, name: skillText(sid) });
-          trigger(TIMING.BEFORE_USE_CARD, { pid: pid, skill_id: sid, manual: true });
+          trigger(TIMING.BEFORE_USE_CARD, {
+            pid: pid, skill_id: sid, manual: true, card: card,
+            targets: targets, target: targets[0] != null ? targets[0] : pid,
+            choose: action.choose || null, actor: pid, source: pid
+          });
         }
         advance();
         return getState(pid);
@@ -1560,6 +1771,7 @@
     // Bootstrap
     // -----------------------------------------------------------------------
     if (opts.disableSkills) g.flags.disableSkills = true;
+    warnMissingSkillConfig();
     if (!opts.disableSkills && Skills && Skills.init) Skills.init(g, api);
     for (var pi = 0; pi < seatCount; pi++) {
       draw(pi, (mode !== 'duel' && pi === 0) ? 5 : 4, true); // duel has no lord HP/draw bonus
@@ -1578,6 +1790,7 @@
       api: api,
       step: step,
       legalActions: legalActions,
+      getLegalSkills: getLegalSkills,
       getState: getState,
       on: on,
       emit: emit,
@@ -1598,6 +1811,7 @@
   };
   Core.step = function (action) { return Core.current ? Core.current.step(action) : null; };
   Core.legalActions = function (pid) { return Core.current ? Core.current.legalActions(pid) : []; };
+  Core.getLegalSkills = function (pid) { return Core.current ? Core.current.getLegalSkills(pid) : []; };
   Core.getState = function (pid) { return Core.current ? Core.current.getState(pid) : null; };
   Core.on = function (e, cb) { return Core.current ? Core.current.on(e, cb) : function () {}; };
   Core.version = '2.0.0';

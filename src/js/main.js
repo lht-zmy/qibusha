@@ -19,7 +19,9 @@
   var game = null;
   var selfSlot = 0;
   var level = 2;
-  var speed = 420;
+  var speed = 600;
+  var speedMode = 'fixed'; // 'fixed' | 'fx'
+  var keyFxDeadline = 0;
   var timer = null;
   var steps = 0;
   var armed = false;
@@ -28,6 +30,12 @@
   var RING_MS = 30000;
   var ringTurnKey = '';
   var ringStartAt = Date.now();
+  var broadcastTimer = null;
+  var respKey = '';
+  var respTimeoutTimer = null;
+  var autoPilot = false;
+  var timeoutStreak = 0;
+  var KEY_FX_FALLBACK = { playCard: 380, trick: 420, damage: 800, skill: 380, turnStart: 380 };
 
   function FX() { return QBS.FX || (root && root.QBS && root.QBS.FX) || null; }
   function fx(kind, payload) {
@@ -62,6 +70,7 @@
     stage.classList.toggle('is-wide', w / h > 16 / 9 + .02);
     document.documentElement.style.setProperty('--qbs-viewport-w', w + 'px');
     document.documentElement.style.setProperty('--qbs-viewport-h', h + 'px');
+    document.documentElement.style.setProperty('--qbs-stage-scale', s.toFixed(6));
   }
   function updateRing() {
     var c = typeof document !== 'undefined' && document.querySelector && document.querySelector('[data-role="turn-ring"]');
@@ -74,11 +83,72 @@
     if (key !== ringTurnKey) { ringTurnKey = key; ringStartAt = Date.now(); }
     updateRing();
   }
+  function broadcast(text, ms) {
+    var node = el('qbs-broadcast');
+    if (!node || !text) return;
+    node.textContent = String(text);
+    node.classList.add('show');
+    clearTimeout(broadcastTimer);
+    broadcastTimer = setTimeout(function () { node.classList.remove('show'); }, ms || 2000);
+  }
+  function playerName(pid) {
+    if (!game || pid == null) return '';
+    var p = game.raw.players[pid];
+    return p ? (p.heroName || p.name || ('座位' + pid)) : '';
+  }
+  function cardDisplayName(card) {
+    if (!card) return '';
+    return card.displayName || card.name || '';
+  }
+  function syncResponseAssist(state) {
+    var pend = state.pending;
+    var badge = el('qbs-autopilot');
+    if (badge) badge.hidden = !autoPilot;
+    var key = pend && pend.type === 'respond' && pend.pid === selfSlot
+      ? (pend.allow + '|' + (pend.chainDepth || 0) + '|' + (pend.prompt || '') + '|' +
+         (state.legal || []).filter(function (a) { return a.type === 'respond' && a.cardUid; })
+           .map(function (a) { return a.cardUid; }).join(','))
+      : '';
+    if (key === respKey) return;
+    respKey = key;
+    clearTimeout(respTimeoutTimer);
+    if (!key) return;
+    var legalCards = (state.legal || []).filter(function (a) { return a.type === 'respond' && a.cardUid; });
+    var allow = pend.allow;
+    if (!legalCards.length) {
+      // 无合法牌且无可用技能：不弹询问条、不读条，只播报「未响应」并立即默认 PASS。
+      respTimeoutTimer = setTimeout(function () {
+        if (respKey !== key || !game) return;
+        broadcast('未响应');
+        applyAction({ type: 'respond', pid: selfSlot, cardUid: null, allow: allow }, false);
+      }, 140);
+      return;
+    }
+    if (autoPilot) {
+      respTimeoutTimer = setTimeout(function () {
+        if (respKey !== key || !game) return;
+        broadcast('托管 · 未响应');
+        applyAction({ type: 'respond', pid: selfSlot, cardUid: null, allow: allow }, false);
+      }, 180);
+      return;
+    }
+    var ms = Number(pend.timeoutMs) || 15000;
+    respTimeoutTimer = setTimeout(function () {
+      if (respKey !== key || !game) return;
+      timeoutStreak++;
+      try { game.raw.log.push({ t: state.round || 0, text: '[timeout] 响应超时，执行默认 PASS' }); } catch (e) {}
+      if (timeoutStreak >= 2) { autoPilot = true; broadcast('连续 2 次超时，本回合托管'); }
+      else broadcast('未响应（超时）');
+      applyAction({ type: 'respond', pid: selfSlot, cardUid: null, allow: allow }, false);
+    }, ms);
+  }
   function renderNow() {
     if (!game) return;
     var state = game.getState(selfSlot);
     QBS.Render.render(state);
     syncRing(state);
+    syncResponseAssist(state);
+    if (QBS.SkillUX && QBS.SkillUX.sync) QBS.SkillUX.sync(state, selfSlot);
   }
   function schedule(fn, ms) {
     clearTimeout(timer);
@@ -92,11 +162,19 @@
   }
   function stopLoop() {
     clearTimeout(timer);
+    clearTimeout(respTimeoutTimer);
+    respKey = '';
+    keyFxDeadline = 0;
+    timeoutStreak = 0;
+    autoPilot = false;
+    var badge = el('qbs-autopilot'); if (badge) badge.hidden = true;
+    var bc = el('qbs-broadcast'); if (bc) bc.classList.remove('show');
     unbindEvents.forEach(function (off) { try { if (typeof off === 'function') off(); } catch (e) {} });
     unbindEvents = [];
     game = null;
     if (QBS.Render && QBS.Render.ui) QBS.Render.ui.guideMode = false;
     if (QBS.Input && QBS.Input.abort) QBS.Input.abort();
+    if (QBS.SkillUX && QBS.SkillUX.reset) QBS.SkillUX.reset();
     clearFx();
   }
   function bindEngineEvents(g) {
@@ -110,12 +188,45 @@
       var off = g.on(ev, function (payload) {
         sfx(map[ev], payload);
         fx(ev, payload);
+        if (KEY_FX_FALLBACK[ev]) {
+          var fh = FX();
+          var rem = fh && typeof fh.remainingMs === 'function' ? fh.remainingMs() : 0;
+          var base = speedMode === 'fx' ? Math.max(180, rem) : Math.max(speed, rem || KEY_FX_FALLBACK[ev]);
+          keyFxDeadline = Date.now() + Math.min(950, Math.max(380, base));
+        }
         if (ev === 'playCard' && payload && payload.card) {
           QBS.Render.markLearned(payload.card.uid || payload.card.card_id);
+          broadcast(playerName(payload.pid) + ' 使用【' + cardDisplayName(payload.card) + '】');
+        } else if (ev === 'dodge' && payload) {
+          broadcast(playerName(payload.pid) + ' 打出【' + (payload.card ? cardDisplayName(payload.card) : '闪避') + '】');
         }
       });
       unbindEvents.push(off);
     });
+    unbindEvents.push(g.on('ruleLog', function (p) {
+      if (!p || !p.data) return;
+      if (p.event === 'USE_CARD' && p.data.dst != null) {
+        var node = el('qbs-broadcast');
+        if (node && node.classList.contains('show')) node.textContent += ' → ' + playerName(p.data.dst);
+      } else if (p.event === 'PASS_RESPONSE') {
+        broadcast('未响应');
+      } else if (p.event === 'ARMOR_INTERCEPT' || /抵挡/.test(p.line || '')) {
+        broadcast(String(p.line || '').replace(/^\[[^\]]+\]\s*/, ''));
+      }
+    }));
+    unbindEvents.push(g.on('skillTrigger', function (p) {
+      if (!p || !p.name) return;
+      var pn = playerName(p.pid);
+      if (p.type === 'awakening') {
+        QBS.SkillUX.awakenTip('【' + p.name + '】觉醒条件达成');
+        broadcast(pn + ' 触发觉醒技【' + p.name + '】');
+      } else if (p.type === 'locked') {
+        broadcast(pn + ' 触发锁定技【' + p.name + '】');
+        if (p.pid != null) QBS.SkillUX.flashSeat(p.pid);
+      } else if (p.type === 'ultimate') {
+        broadcast(pn + ' 触发限定技【' + p.name + '】');
+      }
+    }));
     unbindEvents.push(g.on('win', function (p) {
       if (p && p.pid === selfSlot) bgm('win');
       sfx('win', p); fx('win', p);
@@ -124,6 +235,16 @@
       if (p && p.pid === selfSlot) bgm('lose');
       sfx('lose', p); fx('lose', p);
     }));
+  }
+  function nextWait(minMs) {
+    var wait = speed;
+    if (keyFxDeadline > Date.now()) {
+      var remain = keyFxDeadline - Date.now();
+      wait = speedMode === 'fx'
+        ? Math.max(180, Math.min(950, remain + 40))
+        : Math.max(speed, Math.min(950, remain));
+    }
+    return Math.max(minMs || 0, wait);
   }
   function loop() {
     if (!game) return;
@@ -138,17 +259,23 @@
     var state = game.getState(pid);
     var action = QBS.AI.aiDecide(state, pid, level);
     game.step(action);
-    schedule(loop, speed);
+    schedule(loop, nextWait(0));
   }
-  function dispatch(action) {
+  function applyAction(action, isManual) {
     if (!game) return;
+    if (isManual) { autoPilot = false; timeoutStreak = 0; }
     try {
       if (action && action.cardUid) QBS.Render.markLearned(action.cardUid);
       game.step(action);
-    } catch (e) { sfx('error'); }
+    } catch (e) {
+      console.warn('[QBS][dispatch]', e);
+      broadcast('操作未能执行：' + ((e && e.message) || '未知错误'));
+      sfx('error');
+    }
     renderNow();
-    schedule(loop, 90);
+    schedule(loop, nextWait(240));
   }
+  function dispatch(action) { applyAction(action, true); }
 
   function start(opts) {
     opts = opts || {};
@@ -389,7 +516,7 @@
             '<option value="1">简单</option><option value="2" selected>普通</option><option value="3">困难</option>' +
           '</select></label>' +
           '<label>AI 速度<select data-field="speed">' +
-            '<option value="650">慢</option><option value="420" selected>标准</option><option value="180">快</option>' +
+            '<option value="900">慢</option><option value="600" selected>标准</option><option value="300">快</option><option value="180">跟随动效</option>' +
           '</select></label>' +
           '<label>动效<select data-field="fxlevel">' +
             '<option value="0">关</option><option value="1">精简</option><option value="2" selected>标准</option><option value="3">强</option>' +
@@ -400,6 +527,10 @@
             '<button class="btn" data-set="close">关闭</button>' +
           '</div>' +
         '</div>';
+      panel.onchange = function (e) {
+        var sp = e.target && e.target.closest && e.target.closest('[data-field="speed"]');
+        if (sp) applySpeed(sp.value);
+      };
       panel.onclick = function (e) {
         var b = e.target.closest && e.target.closest('[data-set]');
         if (!b) return;
@@ -407,7 +538,7 @@
         sfx('button');
         if (what === 'close') { panel.classList.remove('show'); return; }
         var sp = panel.querySelector('[data-field="speed"]');
-        speed = sp ? Number(sp.value) : 420;
+        applySpeed(sp ? sp.value : '600');
         var fxSel = panel.querySelector('[data-field="fxlevel"]');
         try { var f2 = FX(); if (f2 && typeof f2.setLevel === 'function') f2.setLevel(fxSel ? fxSel.value : 2); } catch (e) {}
         var aliasChk = panel.querySelector('[data-field="always-alias"]');
@@ -424,7 +555,93 @@
     if (idSel) idSel.value = String(selfSlot);
     panel.classList.add('show');
   }
+  function applySpeed(v) {
+    if (v === '180') { speedMode = 'fx'; speed = 180; }
+    else {
+      var n = Number(v);
+      speedMode = 'fixed';
+      speed = isFinite(n) && n > 0 ? n : 600;
+    }
+    if (game && timer) schedule(loop, Math.max(60, speed));
+  }
+  function fontReadyRefresh() {
+    if (root.__qbsFontRaf) return;
+    root.__qbsFontRaf = root.requestAnimationFrame(function () {
+      root.__qbsFontRaf = 0;
+      fitStage();
+      if (QBS.Render && typeof QBS.Render.refresh === 'function') QBS.Render.refresh();
+    });
+  }
+  function fontLoadError(msg) {
+    console.error('[QBS][font] ' + msg);
+    var panel = el('settings-panel');
+    if (!panel || !panel.classList || panel.classList.contains('show')) return;
+    panel.setAttribute('data-mode', 'modal');
+    var safe = String(msg).replace(/[<>&"]/g, '');
+    panel.innerHTML = '<div class="settings-card"><h2>字体资源加载失败</h2><p>' + safe +
+      '。请确认 assets/fonts/ 下 6 个静态 WOFF2 文件完整。</p>' +
+      '<div class="settings-actions"><button class="btn primary" data-set="close">关闭</button></div></div>';
+    panel.classList.add('show');
+    panel.onclick = function (e) {
+      var b = e.target && e.target.closest && e.target.closest('[data-set]');
+      if (b && b.getAttribute('data-set') === 'close') panel.classList.remove('show');
+    };
+  }
+  function watchFonts() {
+    var df = document.fonts;
+    if (!df || typeof df.load !== 'function' || typeof df.check !== 'function') {
+      fontLoadError('浏览器不支持 FontFaceSet，无法确认自定义字体加载');
+      return;
+    }
+    var targets = [
+      { spec: '900 74px "QBS Serif"', text: '开始对局 七步杀' },
+      { spec: '700 24px "QBS Serif"', text: '英雄图鉴 七步杀' },
+      { spec: '400 16px "QBS Serif"', text: '七步杀 开始对局' },
+      { spec: '700 24px "QBS Sans"', text: '金币 闪避 药剂' },
+      { spec: '400 16px "QBS Sans"', text: '开火 闪避 药剂 金币' },
+      { spec: '700 24px "QBS Num"', text: '12860 320' }
+    ];
+    Promise.all(targets.map(function (t) {
+      return df.load(t.spec, t.text).then(function (faces) {
+        if (!faces || !faces.length || !df.check(t.spec, t.text)) {
+          throw new Error('缺失字体：' + t.spec);
+        }
+        return t.spec;
+      });
+    })).then(function () {
+      fontReadyRefresh();
+    }).catch(function (e) {
+      fontLoadError((e && e.message) || '字体加载失败');
+      fontReadyRefresh();
+    });
+    if (typeof df.addEventListener === 'function') df.addEventListener('loadingdone', fontReadyRefresh);
+  }
   function boot() {
+    watchFonts();
+    if (QBS.SkillUX && QBS.SkillUX.install) {
+      QBS.SkillUX.install({
+        game: Main.game, broadcast: broadcast, sfx: sfx, dispatch: dispatch,
+        selfSlot: function () { return selfSlot; }
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if ((e.key === 'Escape' || e.keyCode === 27) && QBS.SkillUX && QBS.SkillUX.cancelFlow) {
+        QBS.SkillUX.cancelFlow('escape');
+      }
+    });
+    document.addEventListener('click', function (e) {
+      var modal = el('skill-modal');
+      if (!modal || !modal.classList.contains('show')) return;
+      var t = e.target;
+      if ((t && t.closest && t.closest('[data-act="skill-modal-close"]')) || t === modal) {
+        if (QBS.Render && QBS.Render.closeSkillModal) QBS.Render.closeSkillModal();
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' || e.keyCode === 27) {
+        if (QBS.Render && QBS.Render.closeSkillModal) QBS.Render.closeSkillModal();
+      }
+    });
     root.addEventListener('touchstart', armAudio, { passive: true, once: true });
     root.addEventListener('pointerdown', armAudio, { passive: true, once: true });
     root.addEventListener('resize', function () {
@@ -474,6 +691,7 @@
   }
 
   Main.boot = boot;
+  Main.game = function () { return game; };
   Main.start = start;
   Main.restart = restart;
   Main.openSettings = openSettings;
@@ -486,6 +704,8 @@
   Main.startTutorialStage = startTutorialStage;
   Main.armAudio = armAudio;
   Main.dispatch = dispatch;
+  Main.broadcast = broadcast;
+  Main.sfx = sfx;
   QBS.start = start;
   return Main;
 });

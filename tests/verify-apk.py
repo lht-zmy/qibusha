@@ -239,8 +239,12 @@ def main():
 
         compare = [
             'index.html', 'css/rebuild.css', 'js/main.js', 'js/ui/input.js',
-            'js/ui/render.js', 'js/engine/skills.js', 'js/ai/ai.js',
-            'assets/fonts/qbs-serif.woff', 'assets/fonts/qbs-sans.woff',
+            'js/ui/render.js', 'js/ui/skill-ux.js',
+            'js/engine/core.js', 'js/engine/cards.js', 'js/engine/skills.js',
+            'js/fx/visual.js', 'js/ai/ai.js',
+            'assets/fonts/qbs-serif-900.woff2', 'assets/fonts/qbs-serif-700.woff2',
+            'assets/fonts/qbs-serif-400.woff2', 'assets/fonts/qbs-sans-700.woff2',
+            'assets/fonts/qbs-sans-400.woff2', 'assets/fonts/qbs-num-700.woff2',
             'assets/table/table-scene.jpg', 'assets/ui/hall-scene.jpg'
         ]
         for rel in compare:

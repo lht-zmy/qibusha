@@ -305,6 +305,7 @@
         '<div class="equip-row">' + equipHtml(p) + '</div>' +
         '<div class="mark-row">' + markHtml(p) + '</div>' +
       '</div>' +
+      (p.id === state.self ? skillSelfDotsHtml(state) : '') +
     '</div>';
   }
 
@@ -317,16 +318,20 @@
   }
   function tallHeroHtml(p, variant) {
     var skills = Array.isArray(p.skills) ? p.skills : [];
-    var s0 = skills[0] || { name: '武将技能', text: '暂无技能描述' };
-    var s1 = skills[1] || null;
+    if (!skills.length) skills = [{ name: '武将技能', text: '暂无技能描述' }];
+    var skillRows = skills.map(function (sk, i) {
+      return '<div class="skill-entry" data-skill-index="' + i + '">' +
+        '<div class="skill-name">' + esc(sk.name || ('技能 ' + (i + 1))) + '</div>' +
+        '<div class="skill-text">' + esc(sk.text || '') + '</div>' +
+      '</div>';
+    }).join('');
     return '<div class="tall-card hero-card hero-card--' + variant + '" data-season="' + seasonOf(p.heroId) + '">' +
       '<span class="hero-faction">' + esc(String(seasonOf(p.heroId)).slice(1)) + '</span>' + jadeTopHtml(p.hp || 1) +
       '<div class="title-ribbon">' + esc(p.title || p.heroName || p.name || '武将') + '</div>' +
       heroArtHtml(p, 'hero-art') +
-      '<div class="skill-panel">' +
-        '<div class="skill-name">' + esc(s0.name) + '</div>' +
-        '<div class="skill-text">' + esc(s0.text || '') + '</div>' +
-        (s1 ? '<div class="skill-text">' + esc(s1.name) + ' · ' + esc(s1.text || '') + '</div>' : '') +
+      '<div class="skill-panel" data-act="skill-modal-open" data-hero-id="' + esc(p.heroId || '') +
+        '" title="点击查看技能全文">' + skillRows +
+        '<div class="skill-more">点击展开全文</div>' +
       '</div>' +
     '</div>';
   }
@@ -396,17 +401,36 @@
     return [c.card_id, c.name_key, c.suit, c.rank, showAliasFor(c) ? 'A' : 'N',
       artFailed[baseKey(c)] ? 'F' : '', exhausted ? 'X' : ''].join('|');
   }
-  function cardClasses(c, ui, disabled, exhausted) {
+  function respondLegalSet(state) {
+    var set = {};
+    var pend = state && state.pending;
+    if (!pend || pend.type !== 'respond' || pend.pid !== state.self) return set;
+    (state.legal || []).forEach(function (a) {
+      if (a.type === 'respond' && a.cardUid) set[a.cardUid] = 1;
+    });
+    return set;
+  }
+  function orderedHand(state, hand) {
+    var src = Array.isArray(hand) ? hand : [];
+    var pend = state && state.pending;
+    if (!pend || pend.type !== 'respond' || pend.pid !== state.self) return src;
+    var legal = respondLegalSet(state);
+    var dim = [], lit = [];
+    src.forEach(function (c) { (legal[c.uid] ? lit : dim).push(c); });
+    return dim.concat(lit); // legal cards slide to the right end, relative order preserved
+  }
+  function cardClasses(c, ui, disabled, exhausted, respondLegal) {
     var selected = ui.selectedUid === c.uid || (ui.selectedDiscard || []).indexOf(c.uid) >= 0;
     var key = baseKey(c);
     return ['card', 'hand-card', catClass(c), attrClass(c),
       (!key || artFailed[key]) ? 'no-art' : '',
       c.rarity === 'legend' ? 'rarity-legend' : '',
       selected ? 'selected' : '', disabled ? 'disabled' : '',
+      respondLegal ? 'respond-legal' : '',
       exhausted && c.sub_type === 'strike' ? 'strike-exhausted' : ''].join(' ');
   }
-  function handCardHtml(c, ui, disabled, exhausted) {
-    return '<button class="' + cardClasses(c, ui, disabled, exhausted) + '" data-uid="' + esc(c.uid) + '" type="button">' +
+  function handCardHtml(c, ui, disabled, exhausted, respondLegal) {
+    return '<button class="' + cardClasses(c, ui, disabled, exhausted, respondLegal) + '" data-uid="' + esc(c.uid) + '" type="button">' +
       cardInnerHtml(c, exhausted) + '</button>';
   }
   function unavailableReason(c, state) {
@@ -442,20 +466,60 @@
   Render.zoomHtml = zoomHtml;
   Render.unavailableReason = unavailableReason;
 
+  function skillSymbolSvg(type) {
+    var paths = {
+      ACTIVE: '<path d="M12 3 14.6 9.4 21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6z"/>',
+      LIMITED: '<path d="m12 2 2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/>',
+      AWAKEN: '<circle cx="12" cy="12" r="5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M19.1 4.9l-2.2 2.2M7.1 16.9l-2.2 2.2"/>'
+    };
+    return '<svg class="skill-symbol" viewBox="0 0 24 24" aria-hidden="true">' +
+      (paths[type] || paths.ACTIVE) + '</svg>';
+  }
   function skillBarHtml(state, ui) {
+    var list = (state.legalSkills || []).filter(function (s) {
+      return s.type === 'ACTIVE' || s.type === 'LIMITED' || s.type === 'AWAKEN';
+    });
+    var icons = list.slice(0, 4);
+    var grid = list.length > 4 ? ' is-grid' : '';
+    var out = icons.map(function (sk) {
+      var act = sk.action || null;
+      var usedOut = sk.type === 'LIMITED' && sk.remaining_times === 0;
+      var cls = ['skill-btn', sk.available ? 'available' : 'disabled',
+        sk.available ? 'qbs-skill-available' : '',
+        sk.reason === '本阶段已使用' ? 'used-phase' : '',
+        usedOut ? 'etched' : ''].filter(Boolean).join(' ');
+      var count = (sk.remaining_times != null && sk.max_times != null && sk.max_times > 1)
+        ? '<span class="skill-count">' + sk.remaining_times + '/' + sk.max_times + '</span>'
+        : (sk.remaining_times === 0 ? '<span class="skill-count">0</span>' : '');
+      var arc = sk.remaining_times === 0 ? '<span class="skill-used-arc"></span>' : '';
+      return '<button class="' + cls + '" data-act="skill" data-skill-id="' + esc(sk.skill_id) + '"' +
+        ' data-type="' + esc(sk.type) + '" data-available="' + (sk.available ? '1' : '0') + '"' +
+        ' data-reason="' + esc(sk.reason || '') + '"' +
+        (act && act.cardUid ? ' data-card-uid="' + esc(act.cardUid) + '"' : '') +
+        ' aria-label="' + esc(sk.name) + '" title="' + esc(sk.name + ' · ' + (sk.description || '')) + '"' +
+        ' type="button">' + skillSymbolSvg(sk.type) + arc + count + '</button>';
+    }).join('');
+    return '<div class="skill-bar-inner' + grid + '">' + out + '</div>';
+  }
+  function skillSelfDotsHtml(state) {
     var me = state.players && state.players[state.self];
-    var skills = (me && me.skills) || [];
-    var allowed = {};
-    var canUse = !!(state.pending && state.pending.pid === state.self && state.pending.type === 'play');
-    (state.legal || []).forEach(function (a) { if (a.type === 'skill') allowed[a.skillId] = 1; });
-    var out = '';
-    for (var i = 0; i < Math.min(4, skills.length); i++) {
-      var sk = skills[i];
-      var usable = canUse && !!allowed[sk.id];
-      out += '<button class="skill-btn' + (usable ? ' available' : ' disabled') + '" data-act="skill" data-skill-id="' + esc(sk.id) +
-        '" title="' + esc(sk.name + ' · ' + (sk.text || '')) + '" type="button"><span>' + esc((sk.name || '').slice(0, 3)) + '</span></button>';
-    }
-    return out;
+    if (!me) return '';
+    var passive = (state.legalSkills || []).filter(function (s) {
+      return s.type === 'LOCKED' || s.type === 'TRIGGERED';
+    });
+    var dotHtml = passive.map(function (s) {
+      return '<span class="skill-passive-dot' + (s.type === 'LOCKED' ? ' is-locked' : '') + '"' +
+        ' data-act="skill-modal-open" data-hero-id="' + esc(me.heroId || '') + '"' +
+        ' data-skill-id="' + esc(s.skill_id) + '" data-skill-type="' + esc(s.type) + '"' +
+        ' title="' + esc(s.name + ' · ' + (s.description || '')) + '" role="button" tabindex="0"></span>';
+    }).join('');
+    var marks = Object.keys(me.markers || {});
+    var shown = marks.slice(0, 4).map(function (k) {
+      return '<span class="skill-marker-dot" data-marker="' + esc(k) + '" title="' + esc(k) + '"></span>';
+    }).join('');
+    if (marks.length > 4) shown += '<span class="skill-marker-more">+' + (marks.length - 4) + '</span>';
+    return '<div class="skill-dots" data-role="skill-dots">' + dotHtml +
+      (shown ? '<span class="skill-dots-sep"></span>' + shown : '') + '</div>';
   }
   function turnControlHtml(state) {
     var pend = state.pending;
@@ -473,14 +537,78 @@
       '<button class="end-turn' + off + '" data-act="' + act + '" type="button">' + label + '</button>' +
     '</div>';
   }
+  function respondCardName(allow) {
+    var byKey = QBS.Core && QBS.Core.Data && QBS.Core.Data.cardByKey;
+    var key = allow === 'dodge' ? 'dodge' :
+      (allow === 'pendant' ? 'pendant' : (allow === 'heal' ? 'heal' : (allow === 'strike' ? 'strike' : '')));
+    var d = key && byKey ? byKey[key] : null;
+    return d ? (QBS.Core.Data.t(d.name_key) || key) : '';
+  }
+  function attrLabel(dt) {
+    if (dt === 'fire') return '（火焰）';
+    if (dt === 'thunder') return '（雷电）';
+    if (dt === 'black') return '（黑色）';
+    return '';
+  }
+  function goldEmphasis(s) {
+    return esc(s).replace(/(【[^】]+】|（(?:火焰|雷电|黑色)）)/g, '<em class="qbs-hl">$1</em>');
+  }
+  function respondBarHtml(state, pend) {
+    var allow = pend.allow || '';
+    var needName = respondCardName(allow);
+    var srcPlayer = pend.sourcePid != null ? state.players[pend.sourcePid] : null;
+    var srcName = srcPlayer ? (srcPlayer.heroName || srcPlayer.name || '') : '';
+    var srcCard = pend.sourceCard || null;
+    var srcCardName = srcCard && (srcCard.displayName || srcCard.name || '');
+    var attr = attrLabel(pend.damageType || (srcCard && srcCard.damage_type));
+    var chain = Number(pend.chainDepth) || 0;
+    var copy = '', lead = '';
+    if (chain > 1 && allow === 'pendant') {
+      lead = srcName ? (srcName + '使用【深蓝吊坠】抵消了【' + (srcCardName || '锦囊') + '】') : '深蓝吊坠连锁反制';
+      copy = '，是否反制？';
+    } else if (allow === 'heal') {
+      lead = (srcName || '有角色') + '已濒死';
+      copy = needName ? '，是否使用【' + needName + '】？' : '，是否使用【药剂】？';
+    } else if (srcName && srcCardName) {
+      lead = srcName + '对你使用了【' + srcCardName + '】' + attr;
+      copy = needName ? '，是否使用【' + needName + '】？' : '，是否不使用？';
+    } else if (srcCardName) {
+      lead = '【' + srcCardName + '】' + attr + '即将对你生效';
+      copy = needName ? '，是否使用【' + needName + '】？' : '，是否不使用？';
+    } else {
+      lead = pend.prompt || '响应询问';
+      copy = needName ? '（可用【' + needName + '】）' : '';
+    }
+    var full = lead + copy;
+    var longCls = full.length > 20 ? ' is-long' : '';
+    var canDecline = pend.canDecline !== false;
+    var okLabel = canDecline ? '确定' : (allow === 'strike' ? '打出一张开火' : '确定');
+    var thumb = '<div class="qbs-resp-thumb">' +
+      (srcCard ? '<span class="qbs-resp-thumb-name">' + esc(srcCardName) + '</span>' +
+        '<span class="qbs-resp-thumb-meta">' + esc((srcCard.rank_label || srcCard.rank || '') + (srcCard.suit ? ' ' + suitIcon(srcCard.suit) : '')) + '</span>'
+        : '<span class="qbs-resp-thumb-glyph">' + esc(ATTR_ICON[attr] || '◆') + '</span>') +
+      '</div>';
+    var chainTag = chain > 1 ? '<span class="qbs-resp-chain">连锁 ' + chain + ' 层</span>' : '';
+    var ms = Number(pend.timeoutMs) || 15000;
+    return '<div class="qbs-resp-bar' + longCls + '" style="--qbs-resp-ms:' + ms + 'ms">' +
+      thumb +
+      '<div class="qbs-resp-copy">' + goldEmphasis(lead) + goldEmphasis(copy) + '</div>' +
+      chainTag +
+      '<div class="qbs-resp-actions">' +
+        '<button class="qbs-resp-btn yes" data-act="respond-yes" type="button">' + esc(okLabel) + '</button>' +
+        (canDecline ? '<button class="qbs-resp-btn no" data-act="respond-no" type="button">取消</button>' : '') +
+      '</div>' +
+      '<div class="qbs-resp-progress"><i></i></div>' +
+    '</div>';
+  }
+  function isResponseStage(state) {
+    return !!(state && state.pending && state.pending.type === 'respond' && state.pending.pid === state.self);
+  }
   function actionBarHtml(state, ui) {
     var pend = state.pending;
     if (state.gameOver) return '<div class="action-bar"><span class="hint">对局结束</span></div>';
     if (!pend || pend.pid !== state.self) return '<div class="action-bar"><span class="hint">等待其他角色行动…</span></div>';
-    if (pend.type === 'respond') {
-      return '<div class="action-bar"><span class="hint">' + esc(pend.prompt || '') + '</span>' +
-        '<button class="btn primary" data-act="respond-yes">打出</button></div>';
-    }
+    if (pend.type === 'respond') return respondBarHtml(state, pend);
     if (pend.type === 'discard') {
       var n = (ui.selectedDiscard || []).length;
       return '<div class="action-bar"><span class="hint">请弃牌 ' + (pend.need || 0) + ' 张（已选 ' + n + '）</span></div>';
@@ -521,8 +649,11 @@
     var p = state.pending;
     return [ui.detail.uid, ui.detail.heroId, ui.detail.name_key, p && p.type, p && p.pid, state.self].join('|');
   }
+  function visibleLog(state) {
+    return (state.log || []).filter(function (l) { return !/^@ux /.test(l.text || ''); });
+  }
   function logHtml(state) {
-    return (state.log || []).slice(-8).map(function (l) {
+    return visibleLog(state).slice(-8).map(function (l) {
       return '<div class="log-line">[' + l.t + '] ' + esc(l.text) + '</div>';
     }).join('');
   }
@@ -542,8 +673,9 @@
     offsets.forEach(function (pid, i) { seatOf[pid] = i + 1; });
     var others = offsets.map(function (pid) { return state.players[pid]; }).filter(Boolean);
     var me = state.players[state.self];
-    var hand = Array.isArray(me.hand) ? me.hand : [];
+    var hand = orderedHand(state, me.hand);
     var legalT = legalTargetSet(state, ui);
+    var respLegal = respondLegalSet(state);
     var dis = disabledSet(state, ui, hand);
     var ex = strikeExhausted(state);
     var tblCls = 'table mode-' + esc(state.mode || 'identity5') + ' seats-' + seatCount;
@@ -575,13 +707,13 @@
         playerSeatHtml(me, state, 0, legalT) +
         '<section class="hand-zone" data-role="hand">' +
           '<div class="hand-label" data-role="hand-label">手牌 ' + hand.length + '</div>' +
-          '<div class="hand-fan" data-role="hand-scroll">' +
-            hand.map(function (c) { return handCardHtml(c, ui, dis[c.uid], ex); }).join('') +
+          '<div class="hand-fan' + (Object.keys(respLegal).length ? ' is-responding' : '') + '" data-role="hand-scroll">' +
+            hand.map(function (c) { return handCardHtml(c, ui, dis[c.uid], ex, respLegal[c.uid]); }).join('') +
             '<div class="fan-extra" data-role="fan-extra" style="display:none"></div>' +
           '</div>' +
         '</section>' +
         '<div class="skill-bar" data-role="skill-bar">' + skillBarHtml(state, ui) + '</div>' +
-        '<div class="action-stage" data-role="action-slot">' + actionBarHtml(state, ui) + '</div>' +
+        '<div class="action-stage' + (isResponseStage(state) ? ' is-response' : '') + '" data-role="action-slot">' + actionBarHtml(state, ui) + '</div>' +
         turnControlHtml(state) +
       '</div>' +
       '<div class="zoom-backdrop" data-role="zoom-backdrop"></div>' +
@@ -716,6 +848,20 @@
       var mk = markKey(p);
       if (mkEl.__qbsKey !== mk) { mkEl.innerHTML = markHtml(p); mkEl.__qbsKey = mk; }
     }
+    if (p.id === state.self) {
+      var dotsEl = node.querySelector('.skill-dots');
+      var dk = (state.legalSkills || []).map(function (s) { return s.skill_id + ':' + s.type; }).join(',') +
+        '|' + Object.keys(p.markers || {}).join(',');
+      if (dotsEl && dotsEl.__qbsKey !== dk) {
+        dotsEl.outerHTML = skillSelfDotsHtml(state);
+        var freshDots = node.querySelector('.skill-dots');
+        if (freshDots) freshDots.__qbsKey = dk;
+      } else if (!dotsEl) {
+        node.insertAdjacentHTML('beforeend', skillSelfDotsHtml(state));
+        var addedDots = node.querySelector('.skill-dots');
+        if (addedDots) addedDots.__qbsKey = dk;
+      }
+    }
     seatCache[String(p.id)] = { node: node };
   }
   function syncSeats(others, seatOf, state, legalT) {
@@ -760,7 +906,7 @@
     }
     later(finish, 240);
   }
-  function syncHand(hand, ui, dis, exhausted) {
+  function syncHand(hand, ui, dis, exhausted, respLegal) {
     var scroll = refs.handScroll;
     if (!scroll) return;
     Object.keys(leaving).forEach(function (uid) {
@@ -797,7 +943,7 @@
         handCache[uid] = { node: node, key: cardKey(c, exhausted) };
         entry = handCache[uid];
       }
-      var cls = cardClasses(c, ui, dis[uid], exhausted);
+      var cls = cardClasses(c, ui, dis[uid], exhausted, respLegal && respLegal[uid]);
       if (node.className !== cls) node.className = cls;
       var key = cardKey(c, exhausted);
       if (entry.key !== key) { node.innerHTML = cardInnerHtml(c, exhausted); entry.key = key; }
@@ -840,7 +986,7 @@
   function syncLog(state) {
     var host = refs.logList;
     if (!host) return;
-    var lines = (state.log || []).slice(-8);
+    var lines = visibleLog(state).slice(-8);
     var want = lines.map(function (l) { return '[' + l.t + '] ' + l.text; });
     var have = Array.prototype.map.call(host.children, function (n) { return n.textContent; });
     if (want.join('\n') === have.join('\n')) return;
@@ -866,8 +1012,9 @@
     offsets.forEach(function (pid, i) { seatOf[pid] = i + 1; });
     var others = offsets.map(function (pid) { return state.players[pid]; }).filter(Boolean);
     var me = state.players[state.self];
-    var hand = Array.isArray(me.hand) ? me.hand : [];
+    var hand = orderedHand(state, me.hand);
     var legalT = legalTargetSet(state, ui);
+    var respLegal = respondLegalSet(state);
     var dis = disabledSet(state, ui, hand);
     var ex = strikeExhausted(state);
     var wantCls = 'table mode-' + (state.mode || 'identity5') + ' seats-' + seatCount;
@@ -881,11 +1028,27 @@
     var pk = (state.log || []).slice(-4).map(function (l) { return l.text; }).join('|') + '|' + cardKeyOf(state.discardTop);
     if (refs.playSlots.__qbsKey !== pk) { setHtml(refs.playSlots, playHtml(state)); refs.playSlots.__qbsKey = pk; }
     var sk = (state.self + '|' + (state.pending && state.pending.type + state.pending.pid) + '|' +
-      (state.legal || []).filter(function (a) { return a.type === 'skill'; }).map(function (a) { return a.skillId; }).join(','));
+      (state.legal || []).filter(function (a) { return a.type === 'skill'; }).map(function (a) { return a.skillId + ':' + (a.cardUid || ''); }).join(',') +
+      '|' + (state.legalSkills || []).map(function (s) {
+        return s.skill_id + ':' + (s.available ? 1 : 0) + ':' + s.reason + ':' + s.remaining_times;
+      }).join(','));
     if (refs.skillBar.__qbsKey !== sk) { setHtml(refs.skillBar, skillBarHtml(state, ui)); refs.skillBar.__qbsKey = sk; }
+    var legalResp = (state.legal || []).filter(function (a) { return a.type === 'respond' && a.cardUid; }).map(function (a) { return a.cardUid; }).join(',');
+    var respStage = isResponseStage(state);
     var ak = state.round + '|' + state.current + '|' + (state.gameOver ? 'over' : (state.pending && state.pending.type + state.pending.pid)) + '|' + ui.selectedUid +
-      '|' + ui.targetPid + '|' + (ui.selectedDiscard || []).join(',');
-    if (refs.actionSlot.__qbsKey !== ak) { setHtml(refs.actionSlot, actionBarHtml(state, ui)); refs.actionSlot.__qbsKey = ak; }
+      '|' + ui.targetPid + '|' + (ui.selectedDiscard || []).join(',') +
+      '|' + (state.pending && (state.pending.allow + ':' + (state.pending.chainDepth || 0) + ':' + (state.pending.prompt || ''))) + '|' + legalResp +
+      '|resp:' + (respStage ? 1 : 0);
+    if (refs.actionSlot.__qbsKey !== ak || refs.actionSlot.classList.contains('is-response') !== respStage) {
+      setHtml(refs.actionSlot, actionBarHtml(state, ui));
+      refs.actionSlot.classList.toggle('is-response', respStage);
+      refs.actionSlot.__qbsKey = ak;
+      var bar = refs.actionSlot.querySelector('.qbs-resp-bar');
+      if (bar) {
+        bar.classList.add('is-locked');
+        later(function () { bar.classList.remove('is-locked'); }, 300);
+      }
+    }
     if (refs.turnControl.__qbsKey !== ak) {
       var tmpT = document.createElement('div');
       tmpT.innerHTML = turnControlHtml(state);
@@ -897,7 +1060,8 @@
     }
     syncSeats(others, seatOf, state, legalT);
     syncSelf(me, state, legalT);
-    syncHand(hand, ui, dis, ex);
+    refs.handScroll.classList.toggle('is-responding', Object.keys(respLegal).length > 0);
+    syncHand(hand, ui, dis, ex, respLegal);
     syncLog(state);
     syncDetail(state, ui);
   }
@@ -1021,7 +1185,7 @@
     var balance = uiCache.duelBalance ? ' checked' : '';
     var html = '<div class="screen screen-modes">' +
       '<button class="copper-btn mode-back" data-act="modes-back">‹ ' + esc(uiLabel('mode.back')) + '</button>' +
-      '<h2 style="position:absolute;left:220px;top:36px;margin:0;color:var(--text-light);font:700 30px/1.2 \'Noto Serif CJK SC\',serif;z-index:2">' + esc(uiLabel('mode.title')) + '</h2>' +
+      '<h2 style="position:absolute;left:220px;top:36px;margin:0;color:var(--text-light);font:700 30px/1.2 "QBS Serif",serif;z-index:2">' + esc(uiLabel('mode.title')) + '</h2>' +
       '<div class="mode-cards">' + order.map(function (id) {
         var m = modes[id] || {};
         var roles = (m.roles || []).map(roleText).join(' · ');
@@ -1171,7 +1335,7 @@
         (quote ? '<div class="codex-quote">「' + esc(quote) + '」</div>' : '') +
         '<div class="codex-divider d1"></div>' +
         '<div class="codex-skills">' + skills.map(function (sk) {
-          return '<div class="codex-skill"><div class="codex-skill-name">' + esc(sk.name) +
+          return '<div class="codex-skill" data-act="skill-modal-open" data-hero-id="' + esc(h.id) + '" data-skill-index="' + i + '"><div class="codex-skill-name">' + esc(sk.name) +
             (sk.lord ? ' <span class="lord-tag">' + esc(uiLabel('select.lord')) + '</span>' : '') + '</div>' +
             '<div class="codex-skill-text">' + esc(sk.text) + '</div></div>';
         }).join('') + '</div>' +
@@ -1210,7 +1374,7 @@
         '<div class="guide-faction">' + esc(b.faction || '') + '</div>' +
         '<div class="guide-vline"></div>' +
         (b.lines || []).slice(0, 3).map(function (l, i) {
-          return '<div class="guide-skill-row" style="top:' + (60 + i * 160) + 'px"><h4>' + esc(l.skill_name) + '</h4><p>' + esc(l.line_text) + '</p></div>';
+          return '<div class="guide-skill-row" data-act="skill-modal-open" data-hero-id="' + esc(b.hero_id) + '" data-skill-index="' + i + '" style="top:' + (60 + i * 160) + 'px"><h4>' + esc(l.skill_name) + '</h4><p>' + esc(l.line_text) + '</p></div>';
         }).join('') +
         '<div class="guide-reminder"><b>本局提醒</b><span>' + esc(b.reminder || '') + '</span></div>' +
         '<button class="paper-btn guide-skip-btn" data-act="guide-brief-skip">跳过</button>' +
@@ -1311,5 +1475,63 @@
   Render.refresh = function () { if (lastState) Render.render(lastState); };
   Render.lastState = function () { return lastState; };
   Render.esc = esc;
+  Render.openSkillModal = function (heroId, skillKey) {
+    var modal = document.getElementById('skill-modal');
+    if (!modal) return false;
+    var Data = QBS.Core && QBS.Core.Data;
+    var hero = Data && Data.heroById[heroId];
+    var skills = [];
+    if (hero && Array.isArray(hero.skills)) {
+      skills = hero.skills.map(function (sid) {
+        var entry = (Data && Data.lang && Data.lang.skills && Data.lang.skills[sid]) || {};
+        var nm = tSkill(sid);
+        var tx = tSkill(sid, 'text');
+        return {
+          id: sid,
+          name: (nm && nm !== sid) ? nm : (entry.name || sid),
+          text: (tx && tx !== sid) ? tx : (entry.text || '')
+        };
+      });
+    }
+    if (!skills.length && lastState && Array.isArray(lastState.players)) {
+      var p = lastState.players.filter(function (x) { return x.heroId === heroId; })[0];
+      if (p && Array.isArray(p.skills)) skills = p.skills;
+    }
+    if (!skills.length) {
+      var fallback = (lastState && lastState.players && lastState.players[lastState.self]) || null;
+      if (fallback && Array.isArray(fallback.skills)) skills = fallback.skills;
+    }
+    var heroName = (hero && (hero.name || hero.title)) || (heroId || '武将');
+    var body = skills.length ? skills.map(function (sk, i) {
+      return '<div class="skill-modal-entry" data-skill-id="' + esc(sk.id || '') + '">' +
+        '<h3>' + esc(sk.name || ('技能 ' + (i + 1))) + '</h3>' +
+        '<p>' + esc(sk.text || '暂无技能描述') + '</p>' +
+      '</div>';
+    }).join('') : '<div class="skill-modal-entry"><p>暂无技能描述</p></div>';
+    modal.innerHTML = '<div class="skill-modal-card" role="dialog" aria-modal="true">' +
+      '<div class="skill-modal-head"><h2>' + esc(heroName) + ' · 技能全文</h2>' +
+      '<button class="skill-modal-close" data-act="skill-modal-close" aria-label="关闭" type="button">×</button></div>' +
+      '<div class="skill-modal-body">' + body + '</div>' +
+      '<div class="skill-modal-foot"><button class="skill-modal-close-btn" data-act="skill-modal-close" type="button">关闭</button></div>' +
+    '</div>';
+    modal.classList.add('show');
+    var target = null;
+    if (typeof skillKey === 'number') target = modal.querySelectorAll('.skill-modal-entry')[skillKey];
+    else if (typeof skillKey === 'string') {
+      Array.prototype.forEach.call(modal.querySelectorAll('.skill-modal-entry'), function (node) {
+        if (node.getAttribute('data-skill-id') === skillKey || node.textContent.indexOf(skillKey) >= 0) target = target || node;
+      });
+    }
+    if (target) { target.classList.add('is-focus'); try { target.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+    if (typeof sfx === 'function') sfx('tap');
+    return true;
+  };
+  Render.closeSkillModal = function () {
+    var modal = document.getElementById('skill-modal');
+    if (!modal) return false;
+    modal.classList.remove('show');
+    modal.innerHTML = '';
+    return true;
+  };
   return Render;
 });

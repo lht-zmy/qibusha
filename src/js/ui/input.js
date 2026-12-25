@@ -167,6 +167,23 @@
     // Screen actions (menu / codex / guide) delegated to Main.
     if (act && QBS.Main && QBS.Main.screenAction && QBS.Main.screenAction(act, actEl, e) === true) return;
 
+    if (act === 'skill-modal-open') {
+      var hid = actEl.getAttribute('data-hero-id') || (state() && state().players[state().self].heroId) || '';
+      var skRaw = actEl.getAttribute('data-skill-index');
+      var skKey = skRaw != null && skRaw !== '' ? Number(skRaw) : (actEl.getAttribute('data-skill-id') || null);
+      if (QBS.Render && QBS.Render.openSkillModal) QBS.Render.openSkillModal(hid, skKey);
+      return;
+    }
+    if (act === 'skill-modal-close') { if (QBS.Render && QBS.Render.closeSkillModal) QBS.Render.closeSkillModal(); return; }
+    if (QBS.SkillUX && QBS.SkillUX.isCollecting()) {
+      var pickCard = t.closest && t.closest('.hand-card');
+      if (pickCard && QBS.SkillUX.onParamPickCard(pickCard.getAttribute('data-uid'))) return;
+      var pickSeat = t.closest && t.closest('.seat');
+      if (pickSeat && QBS.SkillUX.onParamPickSeat(Number(pickSeat.getAttribute('data-pid')))) return;
+      var allowed = act === 'skill-modal-open' || act === 'settings' || act === 'close-detail' ||
+        act === 'equip-detail' || act === 'codex-back' || act === 'deck-view';
+      if (!allowed) { toast('请先完成或取消技能发动'); return; }
+    }
     if (act === 'settings') { if (QBS.Main) QBS.Main.openSettings(); return; }
     if (act === 'restart') { if (QBS.Main) QBS.Main.restart(); return; }
     if (act === 'close-detail') { uDetailClose(); return; }
@@ -201,9 +218,23 @@
       return;
     }
     if (act === 'skill') {
+      if (QBS.SkillUX && QBS.SkillUX.onSkillClick) {
+        QBS.SkillUX.onSkillClick(actEl, state());
+        return;
+      }
+      if (actEl.classList.contains('disabled')) {
+        toast('【' + (actEl.getAttribute('aria-label') || actEl.textContent || '技能').trim() + '】' +
+          (actEl.getAttribute('data-reason') || '当前不可发动'));
+        sfx('error');
+        return;
+      }
       var s0 = state();
       var skId = actEl.getAttribute('data-skill-id');
-      if (s0 && skId) { dispatch({ type: 'skill', pid: s0.self, skillId: skId }); reset(); }
+      var cardUid = actEl.getAttribute('data-card-uid') || null;
+      if (s0 && skId) {
+        dispatch({ type: 'skill', pid: s0.self, skillId: skId, cardUid: cardUid });
+        reset();
+      }
       return;
     }
     if (act === 'turn-end') { primaryAction(); return; }
@@ -357,6 +388,21 @@
   function onPointerDown(e) {
     if (QBS.Main && QBS.Main.armAudio) QBS.Main.armAudio();
     if (e.isPrimary === false || G.mode !== 'IDLE' || (e.button != null && e.button !== 0)) return;
+    if (QBS.SkillUX && QBS.SkillUX.isCollecting()) return;
+    var skillEl = e.target.closest && e.target.closest('.skill-btn,.skill-passive-dot');
+    if (skillEl && QBS.SkillUX && QBS.SkillUX.onPointerDown) {
+      QBS.SkillUX.onPointerDown(skillEl, skillEl.getAttribute('data-skill-id'), e);
+      return;
+    }
+    var markerEl = e.target.closest && e.target.closest('.skill-marker-dot');
+    if (markerEl && QBS.SkillUX) {
+      var key = markerEl.getAttribute('data-marker');
+      var sM = state();
+      var val = sM && sM.players[sM.self] && sM.players[sM.self].markers ? sM.players[sM.self].markers[key] : '';
+      QBS.SkillUX.showReason('【' + key + '】' + (val === true ? '标记中' : (val != null ? '×' + val : '')) +
+        '（剩余回合/来源技能未在标记数据中记录）', markerEl);
+      return;
+    }
     var el = e.target.closest && e.target.closest('.hand-card');
     if (!el) return;
     var s = state();
@@ -495,8 +541,24 @@
     sfx = sound || sfx;
     rootEl.addEventListener('click', onClick);
     rootEl.addEventListener('pointerdown', onPointerDown, { passive: false });
-    rootEl.addEventListener('pointermove', onPointerMove, { passive: true });
-    rootEl.addEventListener('pointerup', onPointerUp, { passive: true });
+    rootEl.addEventListener('pointermove', function (e) {
+      if (QBS.SkillUX && QBS.SkillUX.onPointerMove) QBS.SkillUX.onPointerMove(e);
+      onPointerMove(e);
+    }, { passive: true });
+    rootEl.addEventListener('pointerup', function (e) {
+      if (QBS.SkillUX && QBS.SkillUX.onPointerUp) QBS.SkillUX.onPointerUp(e);
+      onPointerUp(e);
+    }, { passive: true });
+    if (QBS.SkillUX && QBS.SkillUX.onMouseEnter) {
+      rootEl.addEventListener('mouseover', function (e) {
+        var n = e.target.closest && e.target.closest('.skill-btn,.skill-passive-dot,.skill-marker-dot');
+        if (n) QBS.SkillUX.onMouseEnter(n, n.getAttribute('data-skill-id'));
+      });
+      rootEl.addEventListener('mouseout', function (e) {
+        var n = e.target.closest && e.target.closest('.skill-btn,.skill-passive-dot,.skill-marker-dot');
+        if (n) QBS.SkillUX.onMouseLeave();
+      });
+    }
     rootEl.addEventListener('pointercancel', onPointerCancel, { passive: true });
     rootEl.addEventListener('contextmenu', onContextMenu);
     rootEl.addEventListener('selectstart', function (e) {

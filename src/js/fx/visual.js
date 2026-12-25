@@ -41,7 +41,7 @@
     root.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   var MAX_NODES = 12;
-  var MAX_CONCURRENT = 6;
+  var MAX_CONCURRENT = 10;
   var EASE_OUT = 'cubic-bezier(.22,.8,.30,1)';
   var EASE_MOVE = 'cubic-bezier(.2,.7,.3,1)';
   var EASE_IN = 'cubic-bezier(.50,0,.90,.4)';
@@ -56,6 +56,13 @@
     if (!card) return '';
     if (typeof card === 'string') return card;
     return String(card.displayName || card.name || '');
+  }
+  function playerName(pid) {
+    try {
+      var st = QBS.Render && QBS.Render.lastState && QBS.Render.lastState();
+      var p = st && st.players && st.players[pid];
+      return p ? (p.heroName || p.name || '') : '';
+    } catch (e) { return ''; }
   }
   function skillName(p) {
     if (p && p.skill) return p.skill.name || p.skill.id || '';
@@ -227,6 +234,7 @@
       unregister(handle);
     };
     register(key, handle);
+    handle.expiresAt = Date.now() + dur(ms);
     handle.timer = setTimeout(function () {
       if (handle.cancelled) return;
       unregister(handle);
@@ -257,6 +265,7 @@
     };
     register(key, handle);
     // 兜底定时器：WAAPI finish 在后台标签/低端 WebView 可能不触发，节点必须自清理。
+    handle.expiresAt = Date.now() + ms + 80;
     handle.timer = setTimeout(cleanup, ms + 80);
     try {
       if (node.animate) {
@@ -291,6 +300,7 @@
       unregister(handle);
     }
     register(key, handle);
+    handle.expiresAt = Date.now() + ms + 80;
     handle.timer = setTimeout(cleanup, ms + 80);
     try {
       if (el.animate) {
@@ -332,11 +342,24 @@
     if (!node) return;
     var dx = to.cx - from.cx;
     var dy = to.cy - from.cy;
-    animNode(node, [
-      { transform: 'translate3d(0,0,0) rotate(-6deg)', opacity: 1, offset: 0 },
-      { transform: 'translate3d(' + (dx * .5).toFixed(1) + 'px,' + (dy * .5 - 18).toFixed(1) + 'px,0) rotate(0deg)', opacity: 1, offset: .5 },
-      { transform: 'translate3d(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0) rotate(0deg) scale(.9)', opacity: .92, offset: 1 }
-    ], { duration: opts.duration || 380, easing: EASE_MOVE, fill: 'forwards' }, opts.key);
+    if (opts.holdMs) {
+      var flyMs = opts.duration || 380, totalMs = flyMs + opts.holdMs;
+      var endScale = opts.endScale || 1.6;
+      var fOff = flyMs / totalMs, hOff = Math.max(fOff, (totalMs - 120) / totalMs);
+      var land = 'translate3d(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0) rotate(0deg) scale(' + endScale + ')';
+      animNode(node, [
+        { transform: 'translate3d(0,0,0) rotate(-6deg) scale(1)', opacity: 1, offset: 0 },
+        { transform: land, opacity: 1, offset: fOff },
+        { transform: land, opacity: 1, offset: hOff },
+        { transform: land, opacity: 0, offset: 1 }
+      ], { duration: totalMs, easing: EASE_MOVE, fill: 'forwards' }, opts.key);
+    } else {
+      animNode(node, [
+        { transform: 'translate3d(0,0,0) rotate(-6deg)', opacity: 1, offset: 0 },
+        { transform: 'translate3d(' + (dx * .5).toFixed(1) + 'px,' + (dy * .5 - 18).toFixed(1) + 'px,0) rotate(0deg)', opacity: 1, offset: .5 },
+        { transform: 'translate3d(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0) rotate(0deg) scale(.9)', opacity: .92, offset: 1 }
+      ], { duration: opts.duration || 380, easing: EASE_MOVE, fill: 'forwards' }, opts.key);
+    }
     lastFlightEnd = { cx: to.cx, cy: to.cy, x: to.x, y: to.y, w: to.w, h: to.h };
   }
 
@@ -512,13 +535,12 @@
 
   function onDodge(s) {
     if (!s.from) return;
-    var dodgeLabel = (QBS.Core && QBS.Core.Data && QBS.Core.Data.t('card.dodge')) || 'DODGE';
-    var ghost = makeNode('fx-dodge', dodgeLabel, { x: s.from.cx - 18, y: s.from.cy - 20, w: 36, h: 40 });
-    if (ghost) animNode(ghost, [
-      { transform: 'translate3d(0,0,0) scale(.9)', opacity: 0 },
-      { transform: 'translate3d(-16px,-8px,0) scale(1.05)', opacity: .9, offset: .4 },
-      { transform: 'translate3d(-56px,-20px,0) scale(1)', opacity: 0 }
-    ], { duration: 240, easing: EASE_OUT }, 'dodge');
+    var dodgeLabel = s.name || (QBS.Core && QBS.Core.Data && QBS.Core.Data.t('card.dodge')) || 'DODGE';
+    var center = rectOf(host && host.querySelector('[data-role="play-zone"]')) || viewport();
+    flyCard(s.from, center, { name: dodgeLabel, duration: 380, holdMs: 900, endScale: 1.6, key: 'dodge', cls: 'is-response' });
+    if (s.pid != null) {
+      floatText({ cx: center.cx, cy: center.cy + 46 }, playerName(s.pid) + ' 打出【' + dodgeLabel + '】', 'fx-skill-name', 'var(--copper-light)', 'dodge');
+    }
     var seat = seatEl(s.pid);
     if (seat) animExisting(seat, [
       { filter: 'brightness(1)', opacity: 1 },
@@ -698,7 +720,7 @@
     if (level === 0) FX.setEnabled(false);
     else {
       FX.setEnabled(true);
-      FX.setSpeed(level === 3 ? 1.25 : (level === 1 ? .8 : 1));
+      FX.setSpeed(level === 1 ? .8 : 1); // 强 = 更华丽，不加速
     }
     return level;
   };
@@ -730,6 +752,18 @@
     unbinders = [];
   };
   FX.kinds = function () { return Object.keys(HANDLERS); };
+  /** 当前活跃关键动效剩余毫秒，供 AI 步进门控使用。 */
+  FX.remainingMs = function () {
+    var now = Date.now(), max = 0;
+    for (var i = 0; i < handles.length; i++) {
+      var h = handles[i];
+      if (h && !h.cancelled && h.expiresAt && h.expiresAt > now) {
+        var r = h.expiresAt - now;
+        if (r > max) max = r;
+      }
+    }
+    return Math.round(max);
+  };
   FX.stats = function () { return { nodes: nodes.length, pending: pending.length, running: handles.length, enabled: enabled, speed: speed, level: level }; };
 
   return FX;
