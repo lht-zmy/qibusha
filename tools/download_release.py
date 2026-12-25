@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MAX_WORKERS = 8
+MAX_WORKERS = 10
 CHUNK = 1024 * 1024  # 1MB 分片，便于失败重传
 
 
