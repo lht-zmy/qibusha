@@ -11,13 +11,51 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MAX_WORKERS = 10
+MAX_WORKERS = 8
 CHUNK = 1024 * 1024  # 1MB 分片，便于失败重传
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def resolve_cdn_url(url):
+    """通过 github.com 下载页的 302 取签名 CDN 直链，完全绕开 api.github.com 的 60 次/小时限额。"""
+    req = urllib.request.Request(url, headers={'Accept': 'application/octet-stream', 'User-Agent': 'qbs-downloader'})
+    opener = urllib.request.build_opener(NoRedirect)
+    for attempt in range(8):
+        try:
+            opener.open(req, timeout=30)
+        except urllib.error.HTTPError as e:
+            if e.code in (301, 302, 303, 307, 308) and e.headers.get('Location'):
+                return e.headers['Location']
+        except Exception as e:
+            if attempt == 7:
+                raise
+            time.sleep(1 + attempt)
+    return url
+
+
+def probe_size(url):
+    for attempt in range(8):
+        try:
+            req = urllib.request.Request(url, headers={'Range': 'bytes=0-0', 'User-Agent': 'qbs-downloader'})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                cr = r.headers.get('Content-Range') or ''
+                if '/' in cr:
+                    return int(cr.split('/')[-1])
+                raise IOError('no Content-Range: ' + cr)
+        except Exception as e:
+            if attempt == 7:
+                raise
+            time.sleep(1 + attempt)
 
 
 def api_json(url):
@@ -54,17 +92,16 @@ def main():
     ap.add_argument('--tag', required=True)
     ap.add_argument('--out', required=True)
     ap.add_argument('--workers', type=int, default=MAX_WORKERS)
+    ap.add_argument('--mirror', default='', help='可选 GitHub 代理前缀，如 https://ghproxy.net')
     a = ap.parse_args()
 
-    rel = api_json('https://api.github.com/repos/lht-zmy/qibusha/releases/tags/' + a.tag)
-    assets = rel.get('assets') or []
-    if not assets:
-        print('[FAIL] release has no assets')
-        return 1
-    asset = next((x for x in assets if x['name'].endswith('.apk')), assets[0])
-    size = int(asset['size'])
-    url = asset['url']  # api.github.com 资产通道，实测比 CDN 快
-    print('[info] tag=%s asset=%s size=%d workers=%d' % (a.tag, asset['name'], size, a.workers))
+    page_url = 'https://github.com/lht-zmy/qibusha/releases/download/%s/app-debug.apk' % a.tag
+    if a.mirror:
+        page_url = a.mirror.rstrip('/') + '/' + page_url
+    url = resolve_cdn_url(page_url)
+    size = probe_size(url)
+    print('[info] tag=%s asset=app-debug.apk size=%d workers=%d cdn=%s' %
+          (a.tag, size, a.workers, 'signed' if url != page_url else 'direct'))
 
     parts_dir = ROOT / '_qbs_dl_parts'
     if parts_dir.exists():

@@ -362,6 +362,7 @@
   function start(opts) {
     opts = opts || {};
     stopLoop();
+    if (QBS.School && QBS.School.clearCoach) QBS.School.clearCoach();
     routerRecord('battle', null, { closableByBack: false });
     steps = 0;
     settledMatch = false;
@@ -430,6 +431,9 @@
     stopLoop();
     ensureMounted();
     if (QBS.ActionFX) QBS.ActionFX.reset(); // 离开战斗时清除战报/播报/展示区，绝不残留到主界面
+    var pill = document.getElementById('qbs-status-pill');
+    if (pill && pill.parentNode) pill.parentNode.removeChild(pill);
+    if (QBS.School && QBS.School.clearCoach) QBS.School.clearCoach();
     routerRecord('menu', showMenu, { closableByBack: false });
     QBS.UIState = QBS.UIState || {};
     refreshMenuStats();

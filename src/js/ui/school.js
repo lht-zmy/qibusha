@@ -343,8 +343,17 @@
     return { clear: clearAll, finish: finish, state: sandbox, lesson: lesson };
   }
 
+  function clearCoach() {
+    var bar = document.getElementById('qbs-sandbox-coach');
+    if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+    Array.prototype.forEach.call(document.querySelectorAll('.is-coach-highlight'), function (n) {
+      n.classList.remove('is-coach-highlight');
+    });
+    sandbox.active = false;
+  }
   S.render = render;
   S.launchLesson = launchLesson;
+  S.clearCoach = clearCoach;
   S.CHAPTERS = CHAPTERS;
   S.MISTAKES = MISTAKES;
   S.DIMENSIONS = DIMENSIONS;
