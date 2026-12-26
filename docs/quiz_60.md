@@ -60,29 +60,29 @@
    C. 回到上一步
 16. 【美酒调制】（班吉）的次数上限枚举是？
    A. ONCE_PER_TURN
-   B. ONCE_PER_GAME
-   C. ONCE_PER_ROUND
-   D. UNLIMITED
+   B. ONCE_PER_ROUND
+   C. UNLIMITED
+   D. ONCE_PER_PHASE
 17. 【决斗】（杰伦）的次数上限枚举是？
    A. ONCE_PER_PHASE
    B. ONCE_PER_TURN
-   C. ONCE_PER_GAME
-   D. ONCE_PER_ROUND
+   C. ONCE_PER_ROUND
+   D. UNLIMITED
 18. 【军队开路】（克劳德）的次数上限枚举是？
    A. ONCE_PER_PHASE
    B. ONCE_PER_TURN
-   C. ONCE_PER_GAME
-   D. ONCE_PER_ROUND
+   C. ONCE_PER_ROUND
+   D. UNLIMITED
 19. 【快速拔枪】（杰伦）的次数上限枚举是？
    A. UNLIMITED
    B. ONCE_PER_TURN
-   C. ONCE_PER_GAME
-   D. ONCE_PER_ROUND
+   C. ONCE_PER_ROUND
+   D. ONCE_PER_PHASE
 20. 【共舞】（格瑞丝）的次数上限枚举是？
    A. ONCE_PER_TURN
-   B. ONCE_PER_GAME
-   C. ONCE_PER_ROUND
-   D. UNLIMITED
+   B. ONCE_PER_ROUND
+   C. UNLIMITED
+   D. ONCE_PER_PHASE
 21. 【舞伴】（格瑞丝）的次数上限枚举是？
    A. ONCE_PER_GAME
    B. ONCE_PER_TURN
@@ -91,73 +91,73 @@
 22. 【线索】（西里斯）的次数上限枚举是？
    A. ONCE_PER_PHASE
    B. ONCE_PER_TURN
-   C. ONCE_PER_GAME
-   D. ONCE_PER_ROUND
-23. 【真相】（西里斯）的次数上限枚举是？
-   A. ONCE_PER_TURN
-   B. ONCE_PER_GAME
    C. ONCE_PER_ROUND
    D. UNLIMITED
+23. 【真相】（西里斯）的次数上限枚举是？
+   A. ONCE_PER_TURN
+   B. ONCE_PER_ROUND
+   C. UNLIMITED
+   D. ONCE_PER_PHASE
 24. 【黄金开掘】（哈尔）的次数上限枚举是？
    A. ONCE_PER_PHASE
    B. ONCE_PER_TURN
-   C. ONCE_PER_GAME
-   D. ONCE_PER_ROUND
+   C. ONCE_PER_ROUND
+   D. UNLIMITED
 25. 【黑市交易】（哈尔）的次数上限枚举是？
    A. ONCE_PER_PHASE
    B. ONCE_PER_TURN
-   C. ONCE_PER_GAME
-   D. ONCE_PER_ROUND
+   C. ONCE_PER_ROUND
+   D. UNLIMITED
 26. 【城镇建设】（格伦）的时点枚举是？
    A. PHASE_PREPARE
-   B. PHASE_DISCARD
-   C. ON_USE_CARD
-   D. PHASE_JUDGE
+   B. PASSIVE_ALWAYS
+   C. PHASE_END
+   D. AFTER_USE_CARD
 27. 【恶意侵占】（格伦）的时点枚举是？
    A. PHASE_PREPARE
-   B. PHASE_DISCARD
-   C. ON_USE_CARD
-   D. PHASE_JUDGE
+   B. PASSIVE_ALWAYS
+   C. PHASE_END
+   D. AFTER_USE_CARD
 28. 【端倪初现】（克洛格）的时点枚举是？
    A. AFTER_DAMAGE_DEAL
-   B. PHASE_DISCARD
-   C. ON_USE_CARD
-   D. PHASE_JUDGE
+   B. PASSIVE_ALWAYS
+   C. PHASE_END
+   D. AFTER_USE_CARD
 29. 【最终正义】（克洛格）的时点枚举是？
    A. ON_DYING
-   B. PHASE_DISCARD
-   C. ON_USE_CARD
-   D. PHASE_JUDGE
+   B. PASSIVE_ALWAYS
+   C. PHASE_END
+   D. AFTER_USE_CARD
 30. 【遗迹探索】（雷洛）的时点枚举是？
    A. AFTER_BECOME_TARGET
-   B. PHASE_DISCARD
-   C. ON_USE_CARD
-   D. PHASE_JUDGE
+   B. PASSIVE_ALWAYS
+   C. PHASE_END
+   D. AFTER_USE_CARD
 31. 【开拓】（斐乐）的时点枚举是？
    A. PHASE_PREPARE
-   B. PHASE_DISCARD
-   C. ON_USE_CARD
-   D. PHASE_JUDGE
+   B. PASSIVE_ALWAYS
+   C. PHASE_END
+   D. AFTER_USE_CARD
 32. 【建造】（斐乐）的时点枚举是？
    A. PHASE_PREPARE
-   B. PHASE_DISCARD
-   C. ON_USE_CARD
-   D. PHASE_JUDGE
+   B. PASSIVE_ALWAYS
+   C. PHASE_END
+   D. AFTER_USE_CARD
 33. 【伐木者】（克劳德）的时点枚举是？
    A. PHASE_PREPARE
-   B. PHASE_DISCARD
-   C. ON_USE_CARD
-   D. PHASE_JUDGE
+   B. PASSIVE_ALWAYS
+   C. PHASE_END
+   D. AFTER_USE_CARD
 34. 【装甲】（克劳德）的时点枚举是？
    A. TURN_START
-   B. PHASE_DISCARD
-   C. ON_USE_CARD
-   D. PHASE_JUDGE
+   B. PASSIVE_ALWAYS
+   C. PHASE_END
+   D. AFTER_USE_CARD
 35. 【驯兽】（凯凯）的时点枚举是？
    A. PHASE_PREPARE
-   B. PHASE_DISCARD
-   C. ON_USE_CARD
-   D. PHASE_JUDGE
+   B. PASSIVE_ALWAYS
+   C. PHASE_END
+   D. AFTER_USE_CARD
 36. 决斗：目标打出 1 张【开火】，是否掉血？
    A. 不掉血
    B. 掉 1 点血

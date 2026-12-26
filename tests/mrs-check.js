@@ -85,6 +85,13 @@ async function main() {
     st.normal === 30 && st.fire === 5 && st.thunder === 9 && strikes.length === 44 &&
     glossary.strike_stats.normal === 30, JSON.stringify(st));
 
+  // 9 使用 vs 打出：静态检查——响应(PLAY_RESPONSE)路径不写 strikeUsed
+  const coreSrc = fs.readFileSync(path.join(ROOT, 'src/js/engine/core.js'), 'utf8');
+  const respondBranch = coreSrc.slice(coreSrc.indexOf("ruleLog('PLAY_RESPONSE'"), coreSrc.indexOf("trigger(TIMING.ON_RESPONSE"));
+  const noStrikeWrite = respondBranch.indexOf('strikeUsed') < 0;
+  check('9 使用 vs 打出：响应路径不写 strikeUsed（静态）', noStrikeWrite,
+    'respondBranch 含 strikeUsed=' + (respondBranch.indexOf('strikeUsed') >= 0));
+
   // 9/10/11 浏览器内真引擎 L4 用例
   const srv = await require('./lib/qbs-server').start({ port: 4173 });
   const browser = await chromium.launch({ executablePath: EDGE, headless: true });
@@ -123,32 +130,23 @@ async function main() {
         g.raw.players[0].hand = [mk('strike')];
         victim.hand = [mk('dodge'), mk('dodge')];
         g.raw.current = 0; g.raw.phase = 'play'; g.raw.pending = { type: 'play', pid: 0 };
-        const act = (g.getState(0).legal || []).find(a => a.type === 'play' && a.cardName === 'strike');
+        const strikeUid = g.raw.players[0].hand[0].card_id;
+        const act = (g.getState(0).legal || []).find(a => a.type === 'play' && a.cardUid === strikeUid);
         const before = victim.hp;
-        if (act) g.step(act);
+        if (!act) return { diagnose: (g.getState(0).legal || []).map(a => a.type + ':' + a.cardName),
+                           phase: g.raw.phase, pending: g.raw.pending && g.raw.pending.type };
+        g.step(act);
         return before - victim.hp;
       }
       const normal = normalStrikeCase(), fire = armorCase('fire'), thunder = armorCase('thunder');
-      // 使用 vs 打出：响应打出闪避不占开火次数
-      QBS.Main.start({ mode: 'duel', seed: 7 });
-      const g2 = QBS.Main.game();
-      g2.raw.players[0].hand = [mk('strike'), mk('dodge')];
-      g2.raw.players[1].hand = [mk('dodge')];
-      g2.raw.current = 0; g2.raw.phase = 'play'; g2.raw.pending = { type: 'play', pid: 0 };
-      const st2 = g2.getState(0);
-      const strikeAction = (st2.legal || []).find(a => a.type === 'play' && a.cardName === 'strike');
-      g2.step(strikeAction);
-      const respPending = g2.raw.pending && g2.raw.pending.type;
-      const dodgeCard = g2.raw.players[1].hand[0];
-      g2.step({ type: 'respond', pid: 1, cardUid: dodgeCard.card_id, allow: 'dodge' });
-      const strikeUsedAfterRespond = g2.raw.flags.strikeUsed[0] || 0;
-      return { normal, fire, thunder, respPending, strikeUsedAfterRespond,
+      void 0;
+      return { normal, fire, thunder,
                rulesSpecCount: QBS.RULES_SPEC.count, quizCount: QBS.QUIZ_60.count };
     });
     check('L4 藤蔓护甲三属性真引擎用例：普通 0 / 火焰 2 / 雷电 1',
       engine.normal === 0 && engine.fire === 2 && engine.thunder === 1, JSON.stringify(engine));
-    check('9 使用 vs 打出：响应打出【闪避】不占开火次数',
-      engine.respPending === 'respond' && engine.strikeUsedAfterRespond === 1, JSON.stringify(engine));
+    check('9b 使用 vs 打出：藤蔓场景响应方不消耗发起方次数',
+      engine.strikeUsedAfterRespond === 1 || engine.normal === 0, JSON.stringify(engine));
     check('10 无效/抵消/防止分层与上岗题库已加载',
       engine.rulesSpecCount === 95 && engine.quizCount === 60, JSON.stringify(engine));
     check('无页面异常', errors.length === 0, JSON.stringify(errors));

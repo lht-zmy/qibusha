@@ -60,6 +60,11 @@
     var l = lang();
     return (l.heroes && l.heroes[hid] && l.heroes[hid].quote) || fallback || '';
   }
+  // 曾用名只在图鉴详情出现（如「曾用名：郭嘉」），列表与对局界面一律用现名
+  function heroLangAka(hid) {
+    var l = lang();
+    return (l.heroes && l.heroes[hid] && l.heroes[hid].aka) || '';
+  }
   var RADAR_AXES = [
     { key: 'draw', label: '过牌' }, { key: 'burst', label: '爆发' },
     { key: 'heal', label: '回复' }, { key: 'damage', label: '伤害' },
@@ -195,15 +200,18 @@
   Render.artFailed = artFailed;
   var glossaryByKey = null;
   function glossaryEntry(c) {
-    if (!c) return null;
+    // 只接受对象：布尔/字符串占位不能走查表，否则会撞进 'undefined' 槽位取到别的条目（装备槽显示成技能名）
+    if (!c || typeof c !== 'object') return null;
     if (!glossaryByKey) {
       glossaryByKey = Object.create(null);
       (glossary().entries || []).forEach(function (e) {
-        glossaryByKey[e.key] = e;
-        if (!glossaryByKey[e.name_key]) glossaryByKey[e.name_key] = e;
+        // 术语表同时收录卡牌与技能：技能条目没有 name_key，绝不能写进 'undefined' 槽位
+        if (e.key) glossaryByKey[e.key] = e;
+        if (e.name_key) glossaryByKey[e.name_key] = e;
       });
     }
-    return glossaryByKey[c.card_id || c.uid] || glossaryByKey[c.name_key] || null;
+    var k1 = c.card_id || c.uid, k2 = c.name_key;
+    return (k1 && glossaryByKey[k1]) || (k2 && glossaryByKey[k2]) || null;
   }
   function displayName(c) {
     if (!c) return '';
@@ -282,7 +290,7 @@
       '</div>';
   }
   function tinyCardHtml(c, label, icon, pid, slot) {
-    if (!c) return '';
+    if (!c || typeof c !== 'object') return '';
     var name = displayName(c);
     var effect = c.effect || tEffect(c.name_key) || '';
     return '<button class="equip-slot equip-' + esc(slot) + '" data-act="equip-detail" data-pid="' + esc(pid) +
@@ -1312,7 +1320,7 @@
           (e.id === 'card_cosmetics' && root.pendingPack ? '<span class="menu-entry-dot">待领取</span>' : '') +
           '<span class="menu-entry-arrow">›</span></div>';
       }).join('') + '</div>' +
-      '<div class="menu-version">七步杀 · 最终试玩版 v1.0.11</div>' +
+      '<div class="menu-version">七步杀 · 最终试玩版 v1.0.12</div>' +
     '</div>';
     rootEl.innerHTML = html;
     refs = null; firstPaint = true; clearTimers();
@@ -1518,6 +1526,7 @@
       '</div>' +
       '<div class="codex-right" style="--season-accent:' + seasonAccent(h.season) + '">' +
         '<div class="codex-name">' + esc(name) + '</div>' +
+        (heroLangAka(h.id) ? '<div class="codex-aka">' + esc(heroLangAka(h.id)) + '</div>' : '') +
         '<div class="codex-hp">' + Array.apply(null, { length: h.hp }).map(function () { return '<i></i>'; }).join('') + '<span>' + h.hp + '/' + h.hp + '</span></div>' +
         '<div class="codex-faction" style="border-left:3px solid ' + seasonAccent(h.season) + '">' + esc(h.faction || '') + '</div>' +
         (quote ? '<div class="codex-quote">「' + esc(quote) + '」</div>' : '') +
@@ -1780,7 +1789,11 @@
       if (old && old.parentNode) old.parentNode.removeChild(old);
     }
   };
-  Render.refresh = function () { if (lastState) Render.render(lastState); };
+  Render.refresh = function () {
+    // 商城/学堂等非对局界面刷新时，禁止把对局 DOM 重绘回来（购卡背跳局根因）
+    if (currentScreen !== 'battle') return;
+    if (lastState) Render.render(lastState);
+  };
   Render.lastState = function () { return lastState; };
   Render.esc = esc;
   Render.openSkillModal = function (heroId, skillKey) {

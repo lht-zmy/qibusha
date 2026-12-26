@@ -93,6 +93,8 @@ async function main() {
       QBS.UIRouter.reset(); QBS.Main.showMenu();
       QBS.Main.start({ mode: 'identity5', seed: 7 });
       const g = QBS.Main.game();
+      // 阵营判定：强制玩家为忠臣、反贼胜 → 必判负（文档 3.7-G1 反向）
+      g.raw.identities[0] = 'loyalist'; g.raw.players[0].role = 'loyalist';
       g.raw.gameOver = true; g.raw.winner = 'rebel'; g.raw.winnerPid = 1;
       await new Promise(r => setTimeout(r, 900));
       const m = document.getElementById('qbs-result-modal');

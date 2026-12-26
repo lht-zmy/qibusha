@@ -280,8 +280,24 @@
       node.className = 'qbs-result-modal';
       (document.getElementById('stage') || document.body).appendChild(node);
     }
-    var title = won ? '恭喜获胜' : '很遗憾你失败了';
-    var sub = (won ? '本局胜出' : '本局落败') + ' · 金币 +' + (result && result.coins ? result.coins : 0) +
+    var faction = (report && report.winnerFaction) || '';
+    var isDraw = faction === 'draw';
+    var title = isDraw ? '本局平局' : (won ? '恭喜获胜' : '很遗憾你失败了');
+    var isDuel = report && report.mode === 'duel';
+    var factionLabel = { lord_side: '主公方', spy: '内奸', rebel: '反贼方', duelist: '单挑', draw: '平局' };
+    var factionName = factionLabel[faction] || '对方';
+    var myFactionName = (report && report.identity === 'lord') ? '主公' :
+      (report && report.identity === 'loyalist') ? '忠臣' :
+      (report && report.identity === 'rebel') ? '反贼' :
+      (report && report.identity === 'traitor') ? '内奸' : '你的阵营';
+    // 结算文案必须自洽：胜负只来自 result = f(身份, winnerFaction)，与个人阵亡时刻无关
+    var sub = isDuel ? (won ? '你击败了对手' : '对手获胜')
+      : (isDraw ? '达到轮数上限，双方均未达成胜利条件'
+      : (won ? '你所在的' + myFactionName + '阵营获胜' : (faction === 'spy' ? '内奸独胜' : factionName + '获胜')));
+    if (report && report.dead && won && !isDuel) {
+      sub += report.identity === 'loyalist' ? ' · 你已阵亡，但主公存活至终局' : ' · 你已阵亡，但所在阵营获胜';
+    }
+    sub += ' · 金币 +' + (result && result.coins ? result.coins : 0) +
       ' · 积分 +' + (result && result.points ? result.points : 0);
     var escText = (QBS.Render && QBS.Render.esc) ? QBS.Render.esc : function (x) { return String(x); };
     var allEvents = (QBS.ActionFX && QBS.ActionFX.events) ? QBS.ActionFX.events() : [];
@@ -293,13 +309,32 @@
         if (highlights.length < 3 && e._text && highlights.indexOf(e._text) < 0) highlights.unshift(e._text);
       });
     }
-    var who = (game && game.raw && game.raw.winner) ?
-      ({ lord: '主公', loyalist: '忠臣', rebel: '反贼', traitor: '内奸', duelist: '单挑胜者' }[game.raw.winner] || game.raw.winner) : '';
-    var reasonLine = who ? ('本局胜者：' + who) : '';
+    // 胜方行只来自 winnerFaction，不再出现「你失败 + 本局胜者：主公」这类自相矛盾的组合
+    var reasonLine = factionLabel[faction]
+      ? ('本局胜方：' + (isDuel ? '单挑胜者' : (isDraw ? '平局（达到轮数上限）' : (faction === 'spy' ? '内奸独胜' : factionName))))
+      : '';
+    // 逐人结算：终局后全部身份公开，逐个列出 身份 / 存活 / 胜负
+    var rosterHtml = '';
+    try {
+      var rawGame = game && game.raw;
+      if (rawGame && rawGame.players) {
+        var roleCn = (QBS.Core && QBS.Core.Data && QBS.Core.Data.lang && QBS.Core.Data.lang.identities) || {};
+        var RESULT_CN = { WIN: '胜', LOSE: '负', DRAW: '平' };
+        rosterHtml = '<div class="qbs-result-roster">' + rawGame.players.map(function (rp) {
+          var rn = roleCn[rp.role] || '';
+          var res = RESULT_CN[rp.result] || '—';
+          return '<div class="qbs-result-row' + (rp.id === selfSlot ? ' is-self' : '') + '">' +
+            '<span>' + escText(rp.heroName || '') + (rp.id === selfSlot ? '（你）' : '') + '</span>' +
+            '<span>' + escText(rn) + '</span>' +
+            '<span>' + (rp.dead ? '阵亡' : '存活') + '</span>' +
+            '<span class="res-' + escText(String(rp.result || '').toLowerCase()) + '">' + escText(res) + '</span></div>';
+        }).join('') + '</div>';
+      }
+    } catch (e) { rosterHtml = ''; }
     var logHtml = '<div class="qbs-result-log">' + (reasonLine ? '<div><b>' + escText(reasonLine) + '</b></div>' : '') +
-      highlights.map(function (t) { return '<div>' + escText(t) + '</div>'; }).join('') + '</div>';
+      highlights.map(function (t) { return '<div>' + escText(t) + '</div>'; }).join('') + '</div>' + rosterHtml;
     node.innerHTML = '<div class="qbs-result-card">' +
-      '<h2 class="' + (won ? 'is-win' : 'is-lose') + '">' + title + '</h2>' +
+      '<h2 class="' + (won && !isDraw ? 'is-win' : 'is-lose') + '">' + title + '</h2>' +
       '<p>' + sub + '</p>' + logHtml +
       '<div class="qbs-result-actions">' +
         '<button class="btn primary" data-act="result-menu">返回主界面</button>' +
@@ -336,10 +371,19 @@
     settledMatch = true;
     var st = game.getState(selfSlot);
     var me = st.players[selfSlot] || {};
-    var won = st.winnerPid != null ? (st.winnerPid === selfSlot) : (me.identity === st.winner);
+    // 胜负是阵营属性：result = f(identity, winnerFaction)，与是否阵亡无关
+    function factionOf(role) {
+      return (role === 'lord' || role === 'loyalist') ? 'lord_side' : (role === 'traitor' ? 'spy' : 'rebel');
+    }
+    var winnerFaction = st.winnerFaction ? String(st.winnerFaction).toLowerCase()
+      : (st.winner === 'lord' || st.winner === 'loyalist' ? 'lord_side'
+        : (st.winner === 'traitor' ? 'spy' : (st.winner === 'duelist' ? 'duelist' : 'rebel')));
+    var won = st.mode === 'duel'
+      ? (st.winnerPid != null ? st.winnerPid === selfSlot : me.identity === st.winner)
+      : (winnerFaction === 'draw' ? false : factionOf(me.identity) === winnerFaction);
     var identity = me.identity === 'traitor' ? 'renegade' : (me.identity || 'duelist');
     var report = Object.assign({}, currentMatch, {
-      won: !!won, identity: identity,
+      won: !!won, identity: identity, dead: !!me.dead, winnerFaction: winnerFaction,
       durationMs: Date.now() - currentMatch.startedAt,
       heroId: currentMatch.heroId || me.heroId,
       season: String(currentMatch.heroId || me.heroId || '').split('_')[0].toUpperCase()

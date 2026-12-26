@@ -391,7 +391,8 @@ const HEROES = [
     "season": "s5",
     "faction": "终极逆转",
     "title": "赌徒",
-    "name": "郭嘉",
+    "name": "郭杰",
+    "aka": "曾用名：郭嘉",
     "hp": 4,
     "skills": [
       "skill_guojia_duyun",
@@ -613,7 +614,7 @@ const HEROES = [
     "season": "s7",
     "faction": "海上战争",
     "title": "守塔人",
-    "name": "波尼",
+    "name": "波妮",
     "hp": 4,
     "skills": [
       "skill_boni_keeper_dengta",

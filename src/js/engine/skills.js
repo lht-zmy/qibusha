@@ -112,6 +112,15 @@
       var js = api.defOf(ctx.judge_effective);
       return (cs && cs.suit === m[2]) || (js && js.suit === m[2]);
     }
+    // 「判定结果为红色/黑色」：judge.suit in (heart,diamond) / (spade,club)
+    if ((m = /^(\w+)\.suit\s+in\s+\(([^)]+)\)$/.exec(s))) {
+      var csIn = api.defOf(ctx.card);
+      var jsIn = api.defOf(ctx.judge_effective);
+      var suitOpts = m[2].split(',').map(function (x) { return x.trim(); });
+      return suitOpts.some(function (o) {
+        return (csIn && csIn.suit === o) || (jsIn && jsIn.suit === o);
+      });
+    }
     if ((m = /^dmg\.(src|target|value|type)\s*(==|!=|>=|<=|>|<)\s*(\w+|-?\d+)$/.exec(s))) {
       var field = m[1], op = m[2], val = m[3];
       var actual = field === 'src' ? ctx.source : (field === 'target' ? ctx.target :
@@ -402,6 +411,58 @@
       branch_active: false,
       choice: null
     });
+    // 管线 E（固定阶段入口）：进入阶段时自动开启流程，先询问是否发动（可选技）
+    function execPrimaryBody(skipEffects) {
+      if (!payCost(g, api, owner, spec, localCtx)) return;
+      api.consumeLimit(owner, spec.skill_id, domain);
+      if (entry.timing !== 'GAME_START' && api.emit) {
+        api.emit('skillTrigger', {
+          pid: owner, skill_id: spec.skill_id, name: api.skillText(spec.skill_id),
+          type: (spec.type === 'locked' || spec.type === 'awakening' || spec.type === 'ultimate') ? spec.type : 'normal',
+          timing: entry.timing
+        });
+      }
+      reg.inBranch = false;
+      g._skillDepth = (g._skillDepth || 0) + 1;
+      try {
+        if (!skipEffects) {
+          (spec.effects || []).forEach(function (expr) {
+            if (String(expr).indexOf('EFF_REGISTER_HOOK:') === 0) return; // installed once
+            execExpr(expr, g, api, owner, localCtx, reg);
+          });
+        }
+        reg.stats.executed++;
+        if (spec.type === 'awakening') {
+          g.players[owner].flags['awakened.' + spec.skill_id] = true;
+          g.players[owner].flags['ultimate.' + spec.skill_id] = true;
+        }
+        api.emit('skill', { pid: owner, skill_id: spec.skill_id, trigger: entry.timing,
+                            name: api.skillText(spec.skill_id) });
+        api.ruleLog('SKILL_TRIGGER', { src: owner, extra: spec.skill_id, by: entry.timing });
+      } catch (e) {
+        degrade(reg, spec.skill_id, e.message);
+      } finally {
+        g._skillDepth--;
+      }
+    }
+    if (isPrimary && !ctx.manual && Core && Core.isStageEntrySkill && Core.isStageEntrySkill(spec)) {
+      var eName = api.skillText ? api.skillText(spec.skill_id) : spec.skill_id;
+      api.promptChoice(owner, [
+        { key: 'stage_yes', textKey: 'stage.yes', params: { skill: eName } },
+        { key: 'stage_no', textKey: 'stage.no' }
+      ], { key: 'stage.ask', params: { skill: eName } }, function (choice) {
+        if (isDeclineChoice(choice)) return;
+        if (spec.flow && spec.flow.type === 'judge_loop') {
+          // 循环判定流程（如「赌运」）：效果由 runJudgeLoopFlow 逐次驱动，跳过线性 effects
+          execPrimaryBody(true);
+          runJudgeLoopFlow(g, api, spec, owner);
+        } else {
+          execPrimaryBody();
+        }
+      });
+      return;
+    }
+    if (isPrimary && !ctx.manual && Core && Core.isManualSkill && Core.isManualSkill(spec)) return;
     if (!isPrimary) {
       var parts = String(entry.expr || '').split(':');
       if (parts[0] === 'EFF_WHEN') {
@@ -517,6 +578,63 @@
     reg.stats.degraded++;
     reg.stats.degraded_ids[sid] = reason;
   }
+
+  // 管线 E 询问选项判定：玩家点「跳过/见好就收」或 AI 选 stage_no/gamble_stop 都算放弃
+  function choiceKeyOf(choice) {
+    if (choice == null) return '';
+    if (typeof choice === 'object') return String(choice.key || choice.textKey || choice.template || '');
+    return String(choice);
+  }
+  function isDeclineChoice(choice) {
+    var k = choiceKeyOf(choice);
+    return k === 'stage_no' || k === 'gamble_stop' || k.indexOf('跳过') >= 0 || k.indexOf('收') >= 0;
+  }
+
+  // 管线 E 的循环判定流程（数据驱动：spec.flow = { type:'judge_loop', ... }）
+  // 循环体：判定 → 红色：获得判定牌并摸牌 → 询问是否继续 → 继续则回到判定；
+  //         黑色：失去体力（不是伤害）→ 本次流程结束。
+  function runJudgeLoopFlow(g, api, spec, owner) {
+    var flow = spec.flow || {};
+    var maxIter = Math.max(1, num(flow.max, 12));
+    var onRed = flow.onRed || {};
+    var onBlack = flow.onBlack || {};
+    var iter = 0;
+    function aliveOwner() {
+      return !g.gameOver && g.players[owner] && !g.players[owner].dead;
+    }
+    function stepOnce() {
+      if (iter >= maxIter || !aliveOwner()) return;
+      iter++;
+      var jc = api.judge(owner, spec.skill_id);
+      if (!jc || !jc.effective) return;
+      var suit = jc.effective.suit;
+      var red = suit === 'heart' || suit === 'diamond';
+      if (red) {
+        if (onRed.gainJudgeCard && jc.revealed && api.takeJudgeCard) api.takeJudgeCard(owner, jc.revealed);
+        if (onRed.draw) api.draw(owner, num(onRed.draw, 1));
+        if (onRed.askContinue && iter < maxIter && aliveOwner()) {
+          var sname = api.skillText ? api.skillText(spec.skill_id) : spec.skill_id;
+          api.promptChoice(owner, [
+            { key: 'gamble_continue', textKey: 'gamble.continue' },
+            { key: 'gamble_stop', textKey: 'gamble.stop' }
+          ], { key: 'gamble.ask', params: { skill: sname } }, function (choice) {
+            if (isDeclineChoice(choice)) return;
+            stepOnce();
+          });
+          return;
+        }
+        stepOnce();
+        return;
+      }
+      var lose = num(onBlack.loseHp, 1);
+      if (lose > 0) {
+        api.hpChange(owner, -lose, { reason: 'lose_hp', by: 'skill:' + spec.skill_id });
+        if (g.players[owner].hp <= 0 && !g.players[owner].dead) api.kill(owner, owner);
+      }
+    }
+    stepOnce();
+  }
+  Skills.runJudgeLoopFlow = runJudgeLoopFlow;
 
   // -------------------------------------------------------------------------
   // Control primitives (colon split only first N fields)
@@ -697,9 +815,12 @@
       return true;
     },
     EFF_TAKE_JUDGE_CARD: function (p, g, api, owner, ctx) {
-      var id = resolveWho(p[1], g, api, owner, ctx);
+      var id = resolveWho(p[1] || 'SELF', g, api, owner, ctx);
       var c = ctx.judge_revealed;
-      if (c && g.players[id]) g.players[id].hand.push(c);
+      if (c && g.players[id] && !g.players[id].dead) {
+        if (api.takeJudgeCard) api.takeJudgeCard(id, c);
+        else g.players[id].hand.push(c);
+      }
       return true;
     },
     EFF_TAG_DECK_CARD: function (p, g, api, owner, ctx) {
@@ -985,7 +1106,11 @@
     EFF_JUDGE: function (p, g, api, owner, ctx) {
       var n = num(p[1], 1);
       forEachTarget(p[2] || 'SELF', g, api, owner, ctx, function (id) {
-        for (var i = 0; i < n; i++) api.judge(id, ctx.skill_id);
+        for (var i = 0; i < n; i++) {
+          var jctx = api.judge(id, ctx.skill_id);
+          // 回写判定结果，供后续 BRANCH / TAKE_JUDGE_CARD 使用（赌运等循环判定）
+          if (jctx) { ctx.judge_revealed = jctx.revealed; ctx.judge_effective = jctx.effective; }
+        }
       });
       return true;
     },

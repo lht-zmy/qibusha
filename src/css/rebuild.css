@@ -953,9 +953,20 @@ button, input, select { font-family: "QBS Sans", sans-serif; }
 .qbs-result-card p { margin: 0 0 24px; color: #E6DFD3; font: 400 15px/1.5 "QBS Sans", sans-serif; }
 .qbs-result-actions { display: flex; justify-content: center; gap: 16px; }
 .qbs-result-actions .btn { min-width: 150px; min-height: 48px; font: 700 16px/1.2 "QBS Sans", sans-serif; }
-.qbs-result-log { margin: 0 0 18px; padding: 8px 12px; border-radius: 6px; text-align: left;
+.qbs-result-log { margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; text-align: left;
   background: rgba(16,26,48,.7); border: 1px solid rgba(201,162,39,.25);
   color: #D7CCBC; font: 400 13px/1.5 "QBS Sans", sans-serif; }
+/* 结算面板：逐人列出 身份 / 存活 / 胜负 */
+.qbs-result-roster { margin: 0 0 18px; padding: 8px 12px; border-radius: 6px; text-align: left;
+  background: rgba(16,26,48,.55); border: 1px solid rgba(201,162,39,.2);
+  color: #E6DFD3; font: 400 13px/1.6 "QBS Sans", sans-serif; }
+.qbs-result-row { display: grid; grid-template-columns: 1.4fr 1fr .8fr .6fr; gap: 8px; align-items: center;
+  padding: 2px 0; border-bottom: 1px dashed rgba(255,255,255,.08); }
+.qbs-result-row:last-child { border-bottom: none; }
+.qbs-result-row.is-self { color: #F2D98A; font-weight: 700; }
+.qbs-result-row .res-win { color: #8CE0A2; font-weight: 700; }
+.qbs-result-row .res-lose { color: #F0A79B; }
+.qbs-result-row .res-draw { color: #D7CCBC; }
 /* 技能按钮：左下角，按技能名称显示，点击后有操作提示 */
 .skill-bar { left: calc(24px / var(--qbs-stage-scale, 1)); right: auto; top: auto;
   bottom: calc(20px / var(--qbs-stage-scale, 1)); width: calc(380px / var(--qbs-stage-scale, 1)); height: auto;
@@ -990,6 +1001,10 @@ button, input, select { font-family: "QBS Sans", sans-serif; }
   padding: 0 0 14px; box-sizing: border-box; background: linear-gradient(160deg,#3A2A1D,#1A130E);
   border: 2px solid #C9A227; box-shadow: 0 8px 16px rgba(0,0,0,.55), inset 0 0 0 1px rgba(232,200,106,.35);
   opacity: 0; transform: scale(1.0); animation: qbs-play-in 420ms cubic-bezier(.22,.8,.30,1) forwards; }
+/* 判定牌：停留 1.3 秒，金边加亮，与普通出牌区分 */
+.qbs-play-card.is-judge { border-color: #F2D98A; box-shadow: 0 0 0 2px rgba(242,217,138,.35), 0 8px 22px rgba(0,0,0,.6);
+  background: linear-gradient(160deg,#4A3418,#1F160C); }
+.qbs-play-card.is-judge b::before { content: '判定 · '; color: #F2D98A; font-weight: 700; }
 .qbs-play-card b { font: 900 18px/1.2 "QBS Serif", serif; color: #E8C86A; text-shadow: 0 1px 2px #241710; text-align: center; }
 .qbs-play-card.is-leaving { animation: qbs-play-out 240ms ease-in forwards; }
 @keyframes qbs-play-in { from { opacity: 0; transform: translateY(-40px) scale(1.0); box-shadow: 0 8px 16px rgba(0,0,0,.55); }

@@ -378,6 +378,7 @@
       dying: null,
       gameOver: false,
       winner: null,
+      winnerFaction: null,
       duel: false,
       log: [],
       stack: [],
@@ -651,6 +652,8 @@
         flipped: false,
         skipNextTurn: false,
         dead: false,
+        // 身份局胜负只由终局 winnerFaction 结算：阵亡只改 dead，result 只在终局写入
+        result: null,
         revealed: role === 'lord',
         limits: Object.create(null),
         flags: Object.create(null),
@@ -810,7 +813,8 @@
         revealed: cardView(revealed),
         effective: cardView(ctx.effective)
       });
-      ruleLog('JUDGE_REVEAL', { src: pid, dst: pid, by: 'card:' + revealed.card_id, extra: ctx.reason });
+      ruleLog('JUDGE_REVEAL', { src: pid, dst: pid, by: 'card:' + revealed.card_id,
+                                card: cardView(revealed), extra: ctx.reason });
       trigger(TIMING.ON_JUDGE_REVEAL, ctx); // observe only; no rewriting here
       // Priority-ordered serial rewriters at BEFORE_JUDGE_EFFECT; last wins.
       var mods = g.judgeModifiers.slice();
@@ -829,6 +833,18 @@
       };
       if (opts.cb) opts.cb(ctx.effective, ctx);
       return ctx;
+    }
+    // 获得刚翻出的判定牌：判定牌先入弃牌堆，这里取回并置入手牌（「获得判定牌」既不能凭空复制，也不能留在弃牌堆）
+    function takeJudgeCard(pid, card) {
+      var p = g.players[pid];
+      if (!p || p.dead || !card) return null;
+      var idx = g.discard.lastIndexOf(card);
+      if (idx >= 0) g.discard.splice(idx, 1);
+      p.hand.push(card);
+      ruleLog('GAIN_JUDGE_CARD', { src: pid, dst: pid, by: 'card:' + card.card_id });
+      emit('draw', { pid: pid, card: cardView(card) });
+      trigger(TIMING.ON_CARD_GAINED, { pid: pid, card: card, zone: 'hand' });
+      return card;
     }
 
     // -----------------------------------------------------------------------
@@ -1077,75 +1093,85 @@
     // -----------------------------------------------------------------------
     // Win condition & round cap
     // -----------------------------------------------------------------------
-    function enterDuel() {
-      if (g.duel) return;
-      g.duel = true;
-      var survivors = alivePlayers().filter(function (p) { return p.role === 'lord' || p.role === 'traitor'; });
-      survivors.forEach(function (p) {
-        p.revealed = true;
-        var base = (Data.heroById[p.heroId] && Number(Data.heroById[p.heroId].hp)) || 3;
-        p.maxHp = base;
-        if (p.hp > p.maxHp) p.hp = p.maxHp;
-      });
-      emit('duel', { pids: survivors.map(function (p) { return p.id; }) });
+    // 身份局胜负只看终局阵营，不看个人阵亡时刻：
+    // winnerFaction ∈ { LORD_SIDE, REBEL, SPY, DRAW }（决斗模式为 DUELIST）
+    var LEGACY_WINNER_OF_FACTION = { LORD_SIDE: 'lord', REBEL: 'rebel', SPY: 'traitor', DRAW: 'draw', DUELIST: 'duelist' };
+    Core.LEGACY_WINNER_OF_FACTION = LEGACY_WINNER_OF_FACTION;
+    // result = f(identity, winnerFaction)，与本人是否阵亡无关
+    function resultFor(role, faction) {
+      if (faction === 'LORD_SIDE') return (role === 'lord' || role === 'loyalist') ? 'WIN' : 'LOSE';
+      if (faction === 'REBEL') return role === 'rebel' ? 'WIN' : 'LOSE';
+      if (faction === 'SPY') return role === 'traitor' ? 'WIN' : 'LOSE';
+      return 'DRAW';
     }
-    function finishGame(winner, byRoundLimit, winnerPid) {
+    Core.resultFor = resultFor;
+    function finishGame(faction, byRoundLimit, winnerPid) {
       if (g.gameOver) return;
       g.gameOver = true;
-      g.winner = winner;
+      g.winnerFaction = faction;
+      g.winner = LEGACY_WINNER_OF_FACTION[faction] || faction;
       g.winnerPid = winnerPid == null ? null : winnerPid;
       g.pending = null;
       g.resp = [];
       g.stack = [];
-      ruleLog('GAME_OVER', { extra: winner, value: byRoundLimit ? 1 : 0 });
-      for (var i = 0; i < g.players.length; i++) {
-        var isWin = (winnerPid != null) ? (i === winnerPid) : (winner === g.players[i].role);
-        emit(isWin ? 'win' : 'lose', { pid: i, winner: winner, byRoundLimit: !!byRoundLimit });
+      // 终局遍历全部玩家（含已阵亡），先写 result，再广播 win/lose
+      for (var k = 0; k < g.players.length; k++) {
+        var pl = g.players[k];
+        if (g.mode === 'duel') pl.result = (winnerPid != null && pl.id === winnerPid) ? 'WIN' : 'LOSE';
+        else pl.result = resultFor(pl.role, faction);
       }
-      trigger(TIMING.ON_GAME_OVER, { winner: winner, winnerPid: g.winnerPid, byRoundLimit: !!byRoundLimit });
+      ruleLog('GAME_OVER', { extra: g.winner, value: byRoundLimit ? 1 : 0 });
+      for (var i = 0; i < g.players.length; i++) {
+        emit(g.players[i].result === 'WIN' ? 'win' : 'lose',
+             { pid: i, winner: g.winner, winnerFaction: faction, result: g.players[i].result,
+               byRoundLimit: !!byRoundLimit });
+      }
+      trigger(TIMING.ON_GAME_OVER, { winner: g.winner, winnerFaction: faction, winnerPid: g.winnerPid, byRoundLimit: !!byRoundLimit });
     }
+    // 终局条件只有两个：① 主公死亡；② 所有反贼与所有内奸均已阵亡（主公方胜）。
     function checkWin() {
       if (g.gameOver) return true;
       var alive = alivePlayers();
       if (g.mode === 'duel') {
         if (alive.length <= 1) {
-          finishGame('duelist', false, alive.length ? alive[0].id : null);
+          finishGame('DUELIST', false, alive.length ? alive[0].id : null);
           return true;
         }
         return false;
       }
       var lord = alive.filter(function (p) { return p.role === 'lord'; })[0];
-      var rebels = alive.filter(function (p) { return p.role === 'rebel'; });
-      var loyalists = alive.filter(function (p) { return p.role === 'loyalist'; });
-      var traitor = alive.filter(function (p) { return p.role === 'traitor'; })[0];
-      var winner = null;
-      if (!lord) winner = (alive.length === 1 && traitor) ? 'traitor' : 'rebel';
-      else if (!rebels.length) {
-        if (!loyalists.length && traitor) { enterDuel(); return false; }
-        winner = 'lord';
+      if (!lord) {
+        // 主公死亡：除主公外场上仅剩内奸一人存活 → 内奸胜；否则 → 反贼方胜
+        var others = alive.filter(function (p) { return p.role !== 'lord'; });
+        var spyWin = others.length === 1 && others[0].role === 'traitor';
+        finishGame(spyWin ? 'SPY' : 'REBEL', false);
+        return true;
       }
-      if (!winner) return false;
-      finishGame(winner, false);
-      return true;
+      var rebelsAlive = alive.filter(function (p) { return p.role === 'rebel'; }).length;
+      var traitorsAlive = alive.filter(function (p) { return p.role === 'traitor'; }).length;
+      if (rebelsAlive === 0 && traitorsAlive === 0) {
+        finishGame('LORD_SIDE', false);
+        return true;
+      }
+      return false;
     }
     function forcedEndByRoundLimit() {
       if (g.mode === 'duel') {
         var alive2 = alivePlayers();
         var bestP = alive2.slice().sort(function (a, b) { return b.hp - a.hp; })[0];
-        finishGame('duelist', true, bestP ? bestP.id : null);
+        finishGame('DUELIST', true, bestP ? bestP.id : null);
         return;
       }
-      var sums = { lord: 0, rebel: 0, traitor: 0 };
+      var sums = { LORD_SIDE: 0, REBEL: 0, SPY: 0 };
       alivePlayers().forEach(function (p) {
         var hp = Math.max(0, Number(p.hp) || 0);
-        if (p.role === 'lord' || p.role === 'loyalist') sums.lord += hp;
-        else if (p.role === 'rebel') sums.rebel += hp;
-        else sums.traitor += hp;
+        if (p.role === 'lord' || p.role === 'loyalist') sums.LORD_SIDE += hp;
+        else if (p.role === 'rebel') sums.REBEL += hp;
+        else sums.SPY += hp;
       });
-      var best = sums.lord, winner = 'lord';
-      if (sums.rebel >= best) { winner = 'rebel'; best = sums.rebel; }
-      if (sums.traitor > best) winner = 'traitor';
-      finishGame(winner, true);
+      var best = Math.max(sums.LORD_SIDE, sums.REBEL, sums.SPY);
+      var top = Object.keys(sums).filter(function (k) { return sums[k] === best; });
+      finishGame(top.length === 1 ? top[0] : 'DRAW', true);
     }
 
     // -----------------------------------------------------------------------
@@ -1164,7 +1190,7 @@
       addMarker: addMarker, removeMarker: removeMarker, clearMarkersOnDeath: clearMarkersOnDeath,
       limitKey: limitKey, canUseLimited: canUseLimited, consumeLimit: consumeLimit, clearLimits: clearLimits,
       draw: draw, drawOne: drawOne, discardFromHand: discardFromHand, discardAny: discardAny,
-      equip: equip, judge: judge, addJudgeRewriter: addJudgeRewriter,
+      equip: equip, judge: judge, addJudgeRewriter: addJudgeRewriter, takeJudgeCard: takeJudgeCard,
       hpChange: hpChange, swapHp: swapHp, heal: heal, damage: damage, kill: kill,
       checkWin: checkWin,
       // compatibility helpers used by skills / cards
@@ -1445,6 +1471,41 @@
       return effs.some(function (e) { return /^EFF_CHOICE:/.test(e) || /^EFF_ADD_MARKER:/.test(e); });
     }
     Core.isManualSkill = isManualSkill;
+    // 管线 E 判据（唯一入口 Core.isStageEntrySkill）：固定阶段入口 = 非锁定/非觉醒，
+    // 触发时机是回合开始(TURN_START)或准备/判定/摸牌/弃牌/结束阶段(PHASE_START 且条件不是出牌阶段)。
+    // 条件含 phase==play 的「出牌阶段限一次」主动技属于管线 A，绝不在此拦截。
+    var STAGE_PHASE_RE = /phase==(prepare|judge|draw|discard|end)\b/;
+    function isStageEntrySkill(spec) {
+      if (!spec || spec.type === 'locked' || spec.type === 'awakening') return false;
+      var cond = String(spec.condition || '');
+      if (/phase==play/.test(cond)) return false;
+      if (spec.trigger === 'TURN_START') return true;
+      if (spec.trigger === 'PHASE_START' && STAGE_PHASE_RE.test(cond)) return true;
+      return false;
+    }
+    Core.isStageEntrySkill = isStageEntrySkill;
+    // 技能中文全文来自语言包（skills-spec 只有结构化字段，无 raw_text）
+    function skillRawText(spec) {
+      if (!spec) return '';
+      var ls = Data.lang && Data.lang.skills && Data.lang.skills[spec.skill_id];
+      return String((ls && ls.text) || spec.raw_text || spec.text || '');
+    }
+    // 五管线（A 主动技能 / B 事件询问 / C 锁定自动 / D 常驻修改器 / E 固定阶段入口），每条技能有且仅有一个管线
+    function pipelineOf(spec) {
+      if (!spec) return 'D';
+      if (spec.type === 'locked' || spec.type === 'awakening') return 'C';
+      if (isStageEntrySkill(spec)) return 'E';
+      if (spec.trigger === 'BEFORE_USE_CARD') return 'A';
+      if (/phase==play/.test(String(spec.condition || ''))) return 'A';
+      var txt = skillRawText(spec);
+      if (spec.trigger === 'GAME_START') return /可以/.test(txt) ? 'B' : 'D';
+      if (/^(ON_|AFTER_|BEFORE_)|BECOME_TARGET/.test(String(spec.trigger || ''))) {
+        return /可以/.test(txt) ? 'B' : 'C';
+      }
+      return 'D';
+    }
+    Core.pipelineOf = pipelineOf;
+    Core.skillRawText = skillRawText;
     function skillTypeInfo(spec) {
       if (spec.type === 'locked') return { type: 'LOCKED', label: SKILL_TYPE_LABEL.LOCKED };
       if (spec.type === 'awakening') return { type: 'AWAKEN', label: SKILL_TYPE_LABEL.AWAKEN };
@@ -1661,7 +1722,8 @@
       refreshStateVersion();
       var self = (pid == null ? g.current : pid);
       var ps = g.players.map(function (p) {
-        var visible = g.mode === 'duel' || p.id === self || p.revealed || p.dead || p.role === 'lord';
+        // 终局公开全部身份，供结算面板逐人展示 身份/存活/胜负
+        var visible = g.mode === 'duel' || g.gameOver || p.id === self || p.revealed || p.dead || p.role === 'lord';
         var h = Data.heroById[p.heroId];
         return {
           id: p.id,
@@ -1674,15 +1736,15 @@
           hp: p.hp,
           maxHp: p.maxHp,
           hand: p.id === self ? p.hand.map(cardView) : p.hand.length,
-          equip: p.id === self
-            ? { weapon: cardView(p.equip.weapon), armor: cardView(p.equip.armor),
-                horsePlus: cardView(p.equip.horsePlus), horseMinus: cardView(p.equip.horseMinus) }
-            : { weapon: !!p.equip.weapon, armor: !!p.equip.armor,
-                horsePlus: !!p.equip.horsePlus, horseMinus: !!p.equip.horseMinus },
+          // 装备区是公开信息：所有座位统一返回牌面视图，禁止混入布尔占位导致 UI 取错名称
+          equip: { weapon: cardView(p.equip.weapon), armor: cardView(p.equip.armor),
+                   horsePlus: cardView(p.equip.horsePlus), horseMinus: cardView(p.equip.horseMinus) },
           judge: p.judge.map(cardView),
           chained: p.chained,
           flipped: p.flipped,
           dead: p.dead,
+          alive: !p.dead,
+          result: p.result || null,
           markers: Object.assign({}, p.markers),
           skipNextTurn: !!p.skipNextTurn,
           skills: heroSkills(p.id).map(function (sid) {
@@ -1712,7 +1774,8 @@
         stateVersion: g.stateVersion,
         pending: pending, deckCount: g.deck.length, discardCount: g.discard.length,
         discardTop: cardView(g.discard[g.discard.length - 1]),
-        gameOver: g.gameOver, winner: g.winner, winnerPid: g.winnerPid, duel: !!g.duel,
+        gameOver: g.gameOver, winner: g.winner, winnerFaction: g.winnerFaction,
+        winnerPid: g.winnerPid, duel: !!g.duel,
         mode: g.mode, seatCount: g.seatCount, playerCount: g.players.length,
         firstPlayer: g.firstPlayer, duelBalance: g.duelBalance,
         maxDistance: Core.MODES[g.mode].maxDistance,
@@ -1841,7 +1904,7 @@
         seed: g.seed, players: g.players, deck: g.deck, discard: g.discard,
         current: g.current, phase: g.phase, round: g.round, pending: g.pending,
         resp: g.resp, dying: g.dying, gameOver: g.gameOver, winner: g.winner,
-        winnerPid: g.winnerPid, mode: g.mode, seatCount: g.seatCount,
+        winnerFaction: g.winnerFaction, winnerPid: g.winnerPid, mode: g.mode, seatCount: g.seatCount,
         duelBalance: g.duelBalance, firstPlayer: g.firstPlayer, playerCount: g.playerCount,
         duel: g.duel, log: g.log, distanceCache: {}, flags: g.flags,
         judgeQueue: g.judgeQueue, judgeModifiers: [], lastJudge: g.lastJudge,
@@ -1851,7 +1914,7 @@
     }
     function restoreState(snap) {
       var keys = ['players', 'deck', 'discard', 'current', 'phase', 'round', 'pending',
-                  'resp', 'dying', 'gameOver', 'winner', 'winnerPid', 'mode',
+                  'resp', 'dying', 'gameOver', 'winner', 'winnerFaction', 'winnerPid', 'mode',
                   'seatCount', 'duelBalance', 'firstPlayer', 'playerCount', 'duel', 'log', 'flags',
                   'judgeQueue', 'judgeModifiers', 'lastJudge', '_judgeSeq', '_cb',
                   '_cbId', '_stackSeq', '_seenGameStart', 'stats'];

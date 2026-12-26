@@ -103,6 +103,45 @@ async function main() {
     check('边界数据（0 手牌 / 1 血 / 1 张牌堆）无异常',
       boundary.noThrow && boundary.action, JSON.stringify(boundary));
 
+    // 4 管线 E 样板：赌运回合开始询问 + 判定颜色分支（验证五管线与改名）
+    const ePipeline = await page.evaluate(() => {
+      QBS.Main.start({ mode: 'identity5', humanHeroId: 's5_gambler', seed: 7 });
+      const g = QBS.Main.game();
+      let guard = 0, sawAsk = false;
+      while (guard++ < 600) {
+        const pid = g.raw.pending ? g.raw.pending.pid : g.raw.current;
+        if (g.raw.pending && g.raw.pending.type === 'choose' &&
+            String(JSON.stringify(g.raw.pending.prompt || '')).indexOf('赌运') >= 0) {
+          sawAsk = true;
+          g.step({ type: 'choose', pid: pid, option: g.raw.pending.options[0] });
+          continue;
+        }
+        if (g.raw.current === 0 && g.raw.phase === 'prepare' && !g.raw.pending) break;
+        g.step(QBS.AI.aiDecide(g.getState(pid), pid, 2));
+      }
+      const judgeEv = QBS.ActionFX.events().filter(e => e.type === 'JUDGE_REVEAL' && e.cardName).length;
+      const duyun = (QBS.Core.Data.skillsSpec || []).filter(s => s.skill_id === 'skill_guojia_duyun')[0] || {};
+      const me = g.raw.players[0];
+      return { sawAsk, judgeEv, heroName: me.heroName, pipeline: QBS.Core.pipelineOf(duyun),
+               limitUsed: me.limits['skill.skill_guojia_duyun:PER_TURN:used'] || 0 };
+    });
+    check('管线 E 样板：赌运回合开始询问 + 判定颜色分支生效（含改名郭杰）',
+      ePipeline.sawAsk && ePipeline.judgeEv >= 1 && ePipeline.pipeline === 'E' &&
+      ePipeline.limitUsed >= 1 && ePipeline.heroName === '郭杰', JSON.stringify(ePipeline));
+
+    // 5 购买卡背不跳对局界面（Render.refresh 守卫）
+    const cardbackBuy = await page.evaluate(() => {
+      QBS.UIRouter.reset(); QBS.Main.showMenu();
+      QBS.Main.showEconomy('cosmetics', { tab: 'cardback' });
+      const before = document.querySelector('#app > div').className;
+      QBS.Render.refresh(); // 曾把对局 DOM 重绘回来导致跳局
+      const after = document.querySelector('#app > div').className;
+      return { before: before.includes('qbs-ec-screen'), afterSame: before === after,
+               battle: document.querySelector('.screen-battle') !== null };
+    });
+    check('商城购买/刷新后不跳到对局界面',
+      cardbackBuy.before && cardbackBuy.afterSame && !cardbackBuy.battle, JSON.stringify(cardbackBuy));
+
     check('无页面异常', errors.length === 0, JSON.stringify(errors));
   } finally {
     await browser.close();

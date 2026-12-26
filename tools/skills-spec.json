@@ -1349,8 +1349,14 @@
     "EFF_LOSE_HP:1:SELF",
     "EFF_BRANCH_END"
    ],
+   "flow": {
+    "type": "judge_loop",
+    "max": 12,
+    "onRed": { "gainJudgeCard": true, "draw": 1, "askContinue": true },
+    "onBlack": { "loseHp": 1 }
+   },
    "card_refs": [],
-   "notes": "Loop: repeat judgment while red, keep judge card and draw 1 each time; stop on first black and lose 1 HP. Single activation PER_TURN with internal loop."
+   "notes": "Pipeline E stage-entry flow (spec.flow.type=judge_loop): repeat judgment while red, keep judge card and draw 1 each time, then ask whether to continue; stop on first black and lose 1 HP (lose_hp, not damage). Single activation PER_TURN with internal loop."
   },
   {
    "hero_index": 26,

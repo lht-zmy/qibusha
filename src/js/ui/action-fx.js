@@ -15,13 +15,13 @@
 
   var DUR = {
     TURN_START: 600, CARD_PLAYED: 900, CARD_RESPONDED: 700, NO_RESPONSE: 500,
-    SKILL_ACTIVATED: 800, DAMAGE: 500, HEAL: 500, JUDGE_REVEAL: 900,
+    SKILL_ACTIVATED: 800, DAMAGE: 500, HEAL: 500, JUDGE_REVEAL: 1300,
     DYING: 1200, DEATH: 1000, EQUIP: 600, PHASE_CHANGE: 180
   };
   var TYPE_BY_EV = {
     turnStart: 'TURN_START', playCard: 'CARD_PLAYED', dodge: 'CARD_RESPONDED',
     damage: 'DAMAGE', peach: 'HEAL', skill: 'SKILL_ACTIVATED', equip: 'EQUIP',
-    judge: 'JUDGE_REVEAL', kill: 'DEATH', draw: 'DRAW'
+    judge: null, kill: 'DEATH', draw: 'DRAW'
   };
   var events = [], seq = 0, lastPlayedSeq = 0;
   var queue = [], playing = false, speed = 1.0, chainStart = 0, chainMs = 0;
@@ -84,6 +84,7 @@
     var e = push(type, { actor_id: p.data.src != null ? p.data.src : null,
                          target_ids: p.data.dst != null ? [p.data.dst] : [],
                          value: p.data.value, detail: p.line });
+    if (p.data.card) e.cardName = cardName(p.data.card); // 判定牌等需显示本作牌名，禁止「【牌】」占位
     enqueue(e, state || stateRef());
     return e;
   }
@@ -123,6 +124,8 @@
     return (e.actor_id === selfPid || (e.target_ids || []).indexOf(selfPid) >= 0) ? 1.0 : 0.55;
   }
   function durFor(e) {
+    // 判定牌固定停留 1.3 秒（≥1.2s）：不随播放倍速、主次视角或连播压缩缩短
+    if (e.type === 'JUDGE_REVEAL') return 1300;
     var base = DUR[e.type] || 500;
     if (e.type === 'CARD_PLAYED' && e.actor_id === selfPid) base = 600;
     var d = base * focusFor(e) / speed;
@@ -171,6 +174,7 @@
   }
   function paint(e, ms) {
     if (e.type === 'TURN_START') banner(e._text);
+    if (e.type === 'JUDGE_REVEAL') showCard(e, ms, 'is-judge');
     if (e.type === 'CARD_PLAYED' || e.type === 'CARD_RESPONDED') showCard(e, ms);
     if (e.type === 'DAMAGE' || e.type === 'CARD_PLAYED') attackLine(e, ms);
     broadcast(e._text, Math.max(2000, ms));
@@ -192,12 +196,12 @@
     node.classList.add('show');
     root.setTimeout(function () { node.classList.remove('show'); }, Math.min(2000, ms || 2000));
   }
-  function showCard(e, ms) {
+  function showCard(e, ms, extraCls) {
     var h = host(); if (!h) return;
     var zone = h.querySelector('.qbs-play-zone');
     if (!zone) { zone = doc().createElement('div'); zone.className = 'qbs-play-zone'; h.appendChild(zone); }
     var card = doc().createElement('div');
-    card.className = 'qbs-play-card';
+    card.className = 'qbs-play-card' + (extraCls ? ' ' + extraCls : '');
     card.innerHTML = '<b>' + esc(e.cardName || '牌') + '</b>';
     zone.appendChild(card);
     while (zone.children.length > 3) zone.removeChild(zone.firstChild);
@@ -274,4 +278,5 @@
   A.queueLength = function () { return queue.length; };
   A.setSelf = function (pid) { selfPid = Number(pid) || 0; };
   A.setEnabled = function (v) { enabled = !!v; };
+  A.durFor = durFor;
 });

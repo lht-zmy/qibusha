@@ -13,7 +13,7 @@ var AI = require(path.join(ROOT, 'src/js/ai/ai.js'));
 var N = Number(process.argv[2]) || 200;
 var LEVELS = [1, 2, 3];
 var STEP_LIMIT = 20000;
-var roleNames = { lord: '主忠方', rebel: '反贼方', traitor: '内奸' };
+var roleNames = { lord: '主忠方', rebel: '反贼方', traitor: '内奸', draw: '平局' }; // 平局为合法终局（roundLimit/牌堆不足）
 
 var pass = 0, fail = 0;
 function ok(cond, name, detail) {
@@ -21,7 +21,7 @@ function ok(cond, name, detail) {
   else { fail++; console.log('  [FAIL] ' + name + (detail ? '  << ' + detail : '')); }
 }
 function section(t) { console.log('\n=== ' + t + ' ==='); }
-function newStat() { return { lord: 0, rebel: 0, traitor: 0, none: 0, steps: 0 }; }
+function newStat() { return { lord: 0, rebel: 0, traitor: 0, draw: 0, none: 0, steps: 0 }; }
 
 function sameOption(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -141,6 +141,7 @@ function rate(stat, totalGames, label) {
   });
   console.log('  ' + label + ': ' + lines.join(' | '));
   var extreme = Object.keys(roleNames).filter(function (k) {
+    if (k === 'draw') return false; // 平局为稀有合法终局，不参与失衡判定
     var p = stat[k] * 100 / decided;
     return p <= 0 || p > 90;
   });
