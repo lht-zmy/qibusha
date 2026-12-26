@@ -1,0 +1,188 @@
+{
+  "version": "1.0",
+  "note": "参数化棋盘布局：seatIndex 为规则座位（逆时针），slot 为屏幕槽位；右=下家，上排从左到右，左=上家，自己固定右下。坐标基于 1600×900 设计分辨率。",
+  "modeMap": {
+    "duel": "duel",
+    "identity5": "standard",
+    "identity8": "compact"
+  },
+  "templates": {
+    "duel": {
+      "label": "对峙",
+      "table": {
+        "shape": "ellipse",
+        "w": 900,
+        "h": 560
+      },
+      "seats": [
+        {
+          "x": 752,
+          "y": 92,
+          "infoLeft": 104,
+          "infoTop": 4,
+          "infoW": 206,
+          "infoH": 96
+        }
+      ],
+      "self": {
+        "x": 552,
+        "y": 596,
+        "infoLeft": 0,
+        "infoTop": 0,
+        "infoW": 496,
+        "infoH": 44,
+        "anchor": "bottom-center"
+      },
+      "skillBar": {
+        "layout": "vertical",
+        "w": 96,
+        "h": 44
+      },
+      "battleLog": "hidden",
+      "fontScale": 1,
+      "note": "self 座位卡为底部中央横条（496×44），与手牌扇形配套，避免与手牌重叠"
+    },
+    "standard": {
+      "label": "环形·标准",
+      "table": {
+        "shape": "ellipse",
+        "w": 1200,
+        "h": 460
+      },
+      "seats": [
+        {
+          "x": 1480,
+          "y": 310,
+          "infoLeft": -112,
+          "infoTop": 102,
+          "infoW": 206,
+          "infoH": 100
+        },
+        {
+          "x": 500,
+          "y": 58,
+          "infoLeft": 104,
+          "infoTop": 4,
+          "infoW": 206,
+          "infoH": 96
+        },
+        {
+          "x": 860,
+          "y": 58,
+          "infoLeft": 104,
+          "infoTop": 4,
+          "infoW": 206,
+          "infoH": 96
+        },
+        {
+          "x": 74,
+          "y": 310,
+          "infoLeft": -4,
+          "infoTop": 102,
+          "infoW": 206,
+          "infoH": 100
+        }
+      ],
+      "self": {
+        "x": 552,
+        "y": 596,
+        "infoLeft": 0,
+        "infoTop": 0,
+        "infoW": 496,
+        "infoH": 44,
+        "anchor": "bottom-center"
+      },
+      "skillBar": {
+        "layout": "vertical",
+        "w": 88,
+        "h": 40
+      },
+      "battleLog": "normal",
+      "fontScale": 1,
+      "note": "self 座位卡为底部中央横条（496×44），与手牌扇形配套，避免与手牌重叠"
+    },
+    "compact": {
+      "label": "环形·紧凑",
+      "table": {
+        "shape": "ellipse",
+        "w": 1240,
+        "h": 380
+      },
+      "seats": [
+        {
+          "x": 1480,
+          "y": 280,
+          "infoLeft": -158,
+          "infoTop": 0,
+          "infoW": 156,
+          "infoH": 72
+        },
+        {
+          "x": 420,
+          "y": 42,
+          "infoLeft": -12,
+          "infoTop": 78,
+          "infoW": 150,
+          "infoH": 70
+        },
+        {
+          "x": 740,
+          "y": 42,
+          "infoLeft": -12,
+          "infoTop": 78,
+          "infoW": 150,
+          "infoH": 70
+        },
+        {
+          "x": 1060,
+          "y": 42,
+          "infoLeft": -12,
+          "infoTop": 78,
+          "infoW": 150,
+          "infoH": 70
+        },
+        {
+          "x": 1380,
+          "y": 42,
+          "infoLeft": -12,
+          "infoTop": 78,
+          "infoW": 150,
+          "infoH": 70
+        },
+        {
+          "x": 36,
+          "y": 280,
+          "infoLeft": 82,
+          "infoTop": 0,
+          "infoW": 156,
+          "infoH": 72
+        },
+        {
+          "x": 36,
+          "y": 470,
+          "infoLeft": 82,
+          "infoTop": 0,
+          "infoW": 156,
+          "infoH": 72
+        }
+      ],
+      "self": {
+        "x": 552,
+        "y": 596,
+        "infoLeft": 0,
+        "infoTop": 0,
+        "infoW": 496,
+        "infoH": 44,
+        "anchor": "bottom-center"
+      },
+      "skillBar": {
+        "layout": "horizontal",
+        "w": 72,
+        "h": 32
+      },
+      "battleLog": "collapsed",
+      "fontScale": 0.85,
+      "note": "self 座位卡为底部中央横条（496×44），与手牌扇形配套，避免与手牌重叠"
+    }
+  }
+}

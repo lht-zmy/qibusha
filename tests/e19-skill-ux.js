@@ -72,8 +72,8 @@ async function main() {
     JSON.stringify({ sizes: bar.btns.map(b => [b.w, b.h, b.left, b.bottom]) }));
   assert(bar.btns.every(b => b.text && b.text.length > 0 && b.title && b.title.indexOf('·') > 0),
     'J2 技能按钮按技能名称显示且 title 保留全文');
-  assert(bar.legalSkills.filter(s => s.type === 'TRIGGERED' || s.type === 'LOCKED').length === bar.dots,
-    'J2 被动/锁定技不占图标，改挂座位下沿宝石点', JSON.stringify(bar.dots));
+  assert(bar.legalSkills.filter(s => s.type === 'LOCKED').length === bar.dots,
+    'J2 锁定技不占图标，改挂座位下沿宝石点', JSON.stringify(bar.dots));
   await shot(page, '08-skill-icon-844');
 
   /* ---------- 1b. J1/J6: 非出牌阶段压暗 + 本阶段已用角标 0 与原因 ---------- */
@@ -98,7 +98,7 @@ async function main() {
     QBS.Render.render(g.getState(0));
     return res;
   });
-  assert(phaseRes.offReason === '不在出牌阶段' && !phaseRes.offAvail &&
+  assert(phaseRes.offReason === '只能在出牌阶段发动' && !phaseRes.offAvail &&
     phaseRes.usedReason === '本阶段已使用' && !phaseRes.usedAvail &&
     phaseRes.badge === '0' && phaseRes.shown === '本阶段已使用' && phaseRes.reasonShow,
     'J1/J6 非出牌阶段压暗、本阶段已用角标 0 且点击浮出原因',

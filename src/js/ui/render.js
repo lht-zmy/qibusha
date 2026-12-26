@@ -343,6 +343,18 @@
     });
     return !hasStrike;
   }
+  // 参数化棋盘：seatIndex（规则逆时针）与 slot（屏幕位置）分离，代码只读配置
+  function boardTemplate(state) {
+    var layouts = QBS.BOARD_LAYOUTS || {};
+    var key = (layouts.modeMap && layouts.modeMap[state.mode]) || 'standard';
+    return { name: key, cfg: (layouts.templates && layouts.templates[key]) || null };
+  }
+  function slotStyle(cfg) {
+    return cfg ? ' style="left:' + cfg.x + 'px;top:' + cfg.y + 'px;right:auto"' : '';
+  }
+  function infoStyle(cfg) {
+    return cfg ? ' style="left:' + cfg.infoLeft + 'px;top:' + cfg.infoTop + 'px;width:' + cfg.infoW + 'px;min-height:' + cfg.infoH + 'px;height:auto"' : '';
+  }
   function seatClasses(p, state, idx, legalT) {
     var ui = QBS.UIState || {};
     return ['seat', 'seat-' + idx, p.id === state.self ? 'is-self' : '', p.dead ? 'is-dead' : '',
@@ -351,16 +363,17 @@
       ui.targetPid === p.id ? 'is-target' : '',
       legalT && legalT[String(p.id)] ? 'is-legal-target' : ''].join(' ');
   }
-  function playerSeatHtml(p, state, idx, legalT) {
+  function playerSeatHtml(p, state, idx, legalT, slotCfg) {
     var identCls = p.identity ? 'ident-' + esc(p.identity) : 'ident-unknown';
-    return '<div class="' + seatClasses(p, state, idx, legalT) + '" data-pid="' + p.id + '">' +
+    return '<div class="' + seatClasses(p, state, idx, legalT) + '" data-pid="' + p.id + '"' +
+      slotStyle(slotCfg) + '>' +
       '<div class="seat-avatar">' +
         '<img class="hero-img" src="' + esc(heroArtById(p.heroId || '')) + '" alt="' + esc(p.heroName || p.name || '?') +
           '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
         '<div class="hero-placeholder" style="display:none">' + esc((p.heroName || p.name || '?').slice(0, 2)) + '</div>' +
         '<div class="identity-ring ' + identCls + '"></div>' + jadeRowHtml() +
       '</div>' +
-      '<div class="seat-info">' +
+      '<div class="seat-info"' + infoStyle(slotCfg) + '>' +
         '<div class="seat-title">' + esc(p.heroName) + '</div>' +
         '<div class="seat-row">' + (p.identity
           ? '<span class="identity ident-' + esc(p.identity) + '">' + esc(p.identityName) + '</span>'
@@ -548,36 +561,33 @@
       (paths[type] || paths.ACTIVE) + '</svg>';
   }
   function skillBarHtml(state, ui) {
-    var list = (state.legalSkills || []).filter(function (s) {
-      return s.type === 'ACTIVE' || s.type === 'LIMITED' || s.type === 'AWAKEN';
-    });
-    var icons = list.slice(0, 4);
-    var grid = list.length > 4 ? ' is-grid' : '';
-    var out = icons.map(function (sk) {
+    // 主动/触发/限定/觉醒永远显示，只有 Ready / NeedTarget / Blocked 三态；锁定技不显示图标
+    var list = (state.legalSkills || []).filter(function (s) { return s.type !== 'LOCKED'; });
+    var out = list.map(function (sk) {
+      var st = sk.state || (sk.available ? 'NeedTarget' : 'Blocked');
       var act = sk.action || null;
       var usedOut = sk.type === 'LIMITED' && sk.remaining_times === 0;
-      var cls = ['skill-btn', sk.available ? 'available' : 'disabled',
-        sk.available ? 'qbs-skill-available' : '',
-        sk.reason === '本阶段已使用' ? 'used-phase' : '',
-        usedOut ? 'etched' : ''].filter(Boolean).join(' ');
+      var cls = ['skill-btn', 'state-' + st, sk.available ? 'available' : 'disabled',
+        st === 'NeedTarget' ? 'need-target' : '', sk.available ? 'qbs-skill-available' : '',
+        sk.reason === '本阶段已使用' ? 'used-phase' : '', usedOut ? 'etched' : ''].filter(Boolean).join(' ');
       var count = (sk.remaining_times != null && sk.max_times != null && sk.max_times > 1)
         ? '<span class="skill-count">' + sk.remaining_times + '/' + sk.max_times + '</span>'
         : (sk.remaining_times === 0 ? '<span class="skill-count">0</span>' : '');
-      var arc = sk.remaining_times === 0 ? '<span class="skill-used-arc"></span>' : '';
+      var arrow = st === 'NeedTarget' ? '<span class="skill-arrow">▸</span>' : '';
       return '<button class="' + cls + '" data-act="skill" data-skill-id="' + esc(sk.skill_id) + '"' +
-        ' data-type="' + esc(sk.type) + '" data-available="' + (sk.available ? '1' : '0') + '"' +
+        ' data-type="' + esc(sk.type) + '" data-state="' + esc(st) + '" data-available="' + (sk.available ? '1' : '0') + '"' +
         ' data-reason="' + esc(sk.reason || '') + '"' +
         (act && act.cardUid ? ' data-card-uid="' + esc(act.cardUid) + '"' : '') +
         ' aria-label="' + esc(sk.name) + '" title="' + esc(sk.name + ' · ' + (sk.description || '')) + '"' +
-        ' type="button"><span class="skill-name">' + esc(sk.name) + '</span>' + arc + count + '</button>';
+        ' type="button"><span class="skill-name">' + esc(sk.name) + '</span>' + arrow + count + '</button>';
     }).join('');
-    return '<div class="skill-bar-inner' + grid + '">' + out + '</div>';
+    return '<div class="skill-bar-inner">' + out + '</div>';
   }
   function skillSelfDotsHtml(state) {
     var me = state.players && state.players[state.self];
     if (!me) return '';
     var passive = (state.legalSkills || []).filter(function (s) {
-      return s.type === 'LOCKED' || s.type === 'TRIGGERED';
+      return s.type === 'LOCKED';
     });
     var dotHtml = passive.map(function (s) {
       return '<span class="skill-passive-dot' + (s.type === 'LOCKED' ? ' is-locked' : '') + '"' +
@@ -770,9 +780,11 @@
     var respLegal = respondLegalSet(state);
     var dis = disabledSet(state, ui, hand);
     var ex = strikeExhausted(state);
-    var tblCls = 'table mode-' + esc(state.mode || 'identity5') + ' seats-' + seatCount;
+    var board = boardTemplate(state);
+    var tblCls = 'table mode-' + esc(state.mode || 'identity5') + ' seats-' + seatCount +
+      ' layout-' + esc(board.name);
     return '<div class="qbs-app">' +
-      '<div class="' + tblCls + '" data-role="table">' +
+      '<div class="' + tblCls + '" data-role="table" data-layout="' + esc(board.name) + '">' +
         '<header class="topbar">' +
           '<span class="logo">七步杀</span>' +
           '<span class="turn-info" data-role="turn-info">' + esc(turnText(state)) + '</span>' +
@@ -787,8 +799,13 @@
         '<div class="table-center" data-role="table-center">' +
           '<div class="pile-stack deck' + (activeBackVars() ? ' has-cardback' : '') + '"' +
             (activeBackVars() ? ' style="' + activeBackVars() + '"' : '') +
-            ' data-role="deck"><i class="pile-diamond' + deckMotionClass() + '"></i><b>' + state.deckCount + '</b><span class="pile-label">牌堆</span></div>' +
-          '<div class="pile-stack discard" data-role="discard"><i class="pile-diamond"></i><b>' + state.discardCount + '</b><span class="pile-label">弃牌堆</span></div>' +
+            ' data-role="deck"><div class="pile-cards">' +
+              '<i class="pile-card pile-diamond c1' + deckMotionClass() + '"></i>' +
+              '<i class="pile-card pile-diamond c2"></i><i class="pile-card pile-diamond c3"></i></div>' +
+            '<b class="pile-badge">' + state.deckCount + '</b><span class="pile-label">牌堆</span></div>' +
+          '<div class="pile-stack discard" data-role="discard"><div class="pile-cards">' +
+            '<i class="pile-card top-discard"><span>' + esc((state.discardTop && state.discardTop.displayName) || '') + '</span></i></div>' +
+            '<b class="pile-badge">' + state.discardCount + '</b><span class="pile-label">弃牌堆</span></div>' +
         '</div>' +
         '<section class="play-zone" data-role="play-zone">' +
           '<div class="play-slots" data-role="play-slots">' + playHtml(state) + '</div>' +
@@ -796,9 +813,12 @@
         '</section>' +
         '<div class="battle-log" data-role="log-list">' + logHtml(state) + '</div>' +
         '<div class="seat-row-top" data-role="seats-top">' +
-          others.map(function (p) { return playerSeatHtml(p, state, seatOf[p.id], legalT); }).join('') +
+          others.map(function (p, i) {
+            return playerSeatHtml(p, state, seatOf[p.id], legalT,
+              board.cfg && board.cfg.seats[i] ? board.cfg.seats[i] : null);
+          }).join('') +
         '</div>' +
-        playerSeatHtml(me, state, 0, legalT) +
+        playerSeatHtml(me, state, 0, legalT, board.cfg && board.cfg.self) +
         '<section class="hand-zone" data-role="hand">' +
           '<div class="hand-label" data-role="hand-label">手牌 ' + hand.length + '</div>' +
           '<div class="hand-fan' + (Object.keys(respLegal).length ? ' is-responding' : '') + '" data-role="hand-scroll">' +
@@ -874,6 +894,12 @@
       zoomPanel: q('[data-role="zoom-panel"]'),
       gestureToast: q('[data-role="gesture-toast"]')
     } : null;
+    if (refs && refs.logList && !refs.logList.__qbsFoldBound) {
+      refs.logList.__qbsFoldBound = true;
+      refs.logList.addEventListener('click', function () {
+        if (document.querySelector('.table.mode-identity8')) refs.logList.classList.toggle('is-expanded');
+      });
+    }
   }
   function seedCaches() {
     seatCache = {};
@@ -961,10 +987,13 @@
   function syncSeats(others, seatOf, state, legalT) {
     var host = refs.seatsTop;
     if (!host) return;
+    var tpl = boardTemplate(state).cfg;
     var want = others.map(function (p) { return String(p.id); });
     var have = Array.prototype.map.call(host.children, function (n) { return n.getAttribute('data-pid'); });
     if (want.length !== have.length || want.join(',') !== have.join(',')) {
-      host.innerHTML = others.map(function (p) { return playerSeatHtml(p, state, seatOf[p.id], legalT); }).join('');
+      host.innerHTML = others.map(function (p, i) {
+        return playerSeatHtml(p, state, seatOf[p.id], legalT, tpl && tpl.seats[i] ? tpl.seats[i] : null);
+      }).join('');
       others.forEach(function (p, i) { seatCache[String(p.id)] = { node: host.children[i] }; });
       return;
     }
@@ -975,7 +1004,8 @@
     var node = refs.selfSeat;
     if (!node || !node.isConnected || node.parentNode !== refs.table || node.getAttribute('data-pid') !== pid) {
       var tmp = document.createElement('div');
-      tmp.innerHTML = playerSeatHtml(me, state, 0, legalT);
+      var tplSelf = boardTemplate(state).cfg;
+      tmp.innerHTML = playerSeatHtml(me, state, 0, legalT, tplSelf && tplSelf.self);
       var fresh = tmp.firstElementChild;
       if (node && node.parentNode === refs.table) refs.table.replaceChild(fresh, node);
       else refs.table.appendChild(fresh);
@@ -1111,10 +1141,14 @@
     var respLegal = respondLegalSet(state);
     var dis = disabledSet(state, ui, hand);
     var ex = strikeExhausted(state);
-    var wantCls = 'table mode-' + (state.mode || 'identity5') + ' seats-' + seatCount;
+    var wantCls = 'table mode-' + (state.mode || 'identity5') + ' seats-' + seatCount +
+      ' layout-' + boardTemplate(state).name;
     if (refs.table.className !== wantCls) refs.table.className = wantCls;
+    refs.table.setAttribute('data-layout', boardTemplate(state).name);
     setText(refs.topInfo, turnText(state));
     setText(refs.deckNum, state.deckCount);
+    setText(refs.discard && refs.discard.querySelector('.top-discard span'),
+      (state.discardTop && state.discardTop.displayName) || '');
     setText(refs.discardNum, state.discardCount);
     setText(refs.handLabel, '手牌 ' + hand.length);
     var jk = (state.current + '|' + (state.players[state.current].judge || []).map(cardKeyOf).join(','));
@@ -1123,8 +1157,8 @@
     if (refs.playSlots.__qbsKey !== pk) { setHtml(refs.playSlots, playHtml(state)); refs.playSlots.__qbsKey = pk; }
     var sk = (state.self + '|' + (state.pending && state.pending.type + state.pending.pid) + '|' +
       (state.legal || []).filter(function (a) { return a.type === 'skill'; }).map(function (a) { return a.skillId + ':' + (a.cardUid || ''); }).join(',') +
-      '|' + (state.legalSkills || []).map(function (s) {
-        return s.skill_id + ':' + (s.available ? 1 : 0) + ':' + s.reason + ':' + s.remaining_times;
+      '|' + (state.stateVersion || 0) + '|' + (state.legalSkills || []).map(function (s) {
+        return s.skill_id + ':' + (s.state || '') + ':' + (s.available ? 1 : 0) + ':' + s.reason + ':' + s.remaining_times;
       }).join(','));
     if (refs.skillBar.__qbsKey !== sk) { setHtml(refs.skillBar, skillBarHtml(state, ui)); refs.skillBar.__qbsKey = sk; }
     var legalResp = (state.legal || []).filter(function (a) { return a.type === 'respond' && a.cardUid; }).map(function (a) { return a.cardUid; }).join(',');
@@ -1713,14 +1747,17 @@
         captureRefs();
         return;
       }
+      var boardKey = state.mode + ':' + state.seatCount + ':' + boardTemplate(state).name;
       if (!refs || !refs.app || !refs.app.isConnected || refs.app.parentNode !== rootEl ||
-          !refs.handScroll || !refs.seatsTop || !refs.table) {
+          !refs.handScroll || !refs.seatsTop || !refs.table ||
+          (uiCache.boardKey && uiCache.boardKey !== boardKey)) {
         clearTimers();
         rootEl.innerHTML = buildFullHtml(state);
         captureRefs();
         seedCaches();
         firstPaint = true;
       }
+      uiCache.boardKey = boardKey;
       renderIncremental(state, ui);
       firstPaint = false;
     } catch (e) {

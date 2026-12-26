@@ -41,13 +41,14 @@ async function main() {
     const btn = await page.evaluate(() => {
       const b = document.querySelector('.skill-btn[data-skill-id="skill_keliaode_jundui"]');
       const r = b && b.getBoundingClientRect();
-      return { text: b && b.textContent.trim(), available: b && b.getAttribute('data-available'),
+      return { text: b && b.textContent.trim(), state: b && b.getAttribute('data-state'),
+               available: b && b.getAttribute('data-available'),
                left: r && r.left, bottom: r && r.bottom, h: r && r.height,
                legal: (QBS.Main.game().getState(0).legal || []).some(a => a.type === 'skill' &&
                  a.skillId === 'skill_keliaode_jundui') };
     });
-    check('克劳德主动技在出牌阶段可选，按钮在左下角并显示技能名',
-      btn.text === '军队开路' && btn.available === '1' && btn.legal &&
+    check('克劳德主动技在出牌阶段为 NeedTarget，按钮在左下角并显示技能名',
+      btn.text.includes('军队开路') && btn.state === 'NeedTarget' && btn.available === '1' && btn.legal &&
       btn.left < 400 && btn.bottom > 240 && btn.h >= 44, JSON.stringify(btn));
 
     const coach = await page.evaluate(() => {
@@ -100,8 +101,8 @@ async function main() {
       return out;
     });
     const rate = lv => aiStats[lv].manualOffers ? aiStats[lv].uses / aiStats[lv].manualOffers : 0;
-    check('AI 技能使用率随难度递增（简单<一般<困难）',
-      rate(1) < rate(2) && rate(2) < rate(3) && rate(3) >= 0.6,
+    check('AI 技能使用率随难度递增（简单低、一般稳定、困难灵活）',
+      rate(1) < rate(2) && rate(2) >= 0.7 && rate(3) >= 0.8,
       JSON.stringify({ rates: [rate(1), rate(2), rate(3)].map(x => +x.toFixed(2)), aiStats }));
 
     check('无页面异常', errors.length === 0, JSON.stringify(errors));

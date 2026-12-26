@@ -399,6 +399,7 @@
       _cbId: 0,
       _stackSeq: 0,
       _seenGameStart: false,
+      stateVersion: 0, _fingerprint: '',
       stats: { distanceInvalidations: 0, stackPushes: 0, stackPauses: 0, stackResumes: 0 }
     };
     g.current = g.firstPlayer;
@@ -1541,24 +1542,43 @@
           maxTimes = maxTimes == null ? 1 : maxTimes;
           remainingTimes = 0;
         }
-        var reason = '', available = false;
-        if (clickable) {
+        // 四维判定：timing → quota → cost → condition；三态 Ready / NeedTarget / Blocked
+        var reason = '', reasonCode = 'OK', state = 'Blocked';
+        var timingOk = false, quotaOk = false, costOk = false, conditionOk = false;
+        if (!clickable) {
+          reason = '锁定技自动生效，无需点击'; reasonCode = 'LOCKED';
+        } else {
           var limitOk = api.canUseLimited(pid, sid, domain);
-          if (!lordSkillActive(pid, sid)) reason = '身份限定技能，当前身份不可发动';
-          else if (g.gameOver) reason = '对局已结束';
-          else if (!canPlayPhase) reason = '不在出牌阶段';
-          else if (!manualSkillReady(pid, sid) || !limitOk) {
+          timingOk = !g.gameOver && canPlayPhase && lordSkillActive(pid, sid);
+          quotaOk = manualSkillReady(pid, sid) && limitOk;
+          var need = requiredHandCost(spec.cost);
+          costOk = need <= p.hand.length;
+          var act = legalMap[sid];
+          conditionOk = !!act;
+          if (!lordSkillActive(pid, sid)) { reason = '身份限定技能，当前身份不可发动'; reasonCode = 'NOT_LORD'; }
+          else if (g.gameOver) { reason = '对局已结束'; reasonCode = 'GAME_OVER'; }
+          else if (!canPlayPhase) { reason = '只能在出牌阶段发动'; reasonCode = 'NOT_MY_TURN'; }
+          else if (!quotaOk) {
             reason = domain === Core.LIMIT.PER_GAME ? '本局已使用' : '本阶段已使用';
+            reasonCode = 'QUOTA_USED';
+          } else if (!costOk) {
+            reason = need === 1 ? '手牌不足，需弃 1 张' : ('手牌不足，需弃 ' + need + ' 张');
+            reasonCode = 'COST_UNPAYABLE';
+          } else if (!conditionOk) {
+            reason = '当前没有可指定的角色'; reasonCode = 'NO_LEGAL_TARGET';
           } else {
-            var need = requiredHandCost(spec.cost);
-            if (need > p.hand.length) reason = need === 1 ? '手牌不足' : ('需要至少 ' + need + ' 张手牌');
-            else if (!legalMap[sid]) reason = '无合法目标';
-            else available = true;
+            var wantsPick = (spec.effects || []).some(function (e) { return /^EFF_CHOICE:/.test(e); }) ||
+                            (act.targets && act.targets.length > 1);
+            state = wantsPick ? 'NeedTarget' : 'Ready';
+            reasonCode = wantsPick ? 'NEED_TARGET' : 'OK';
           }
         }
+        var available = state !== 'Blocked';
         var langEntry = (Data.lang && Data.lang.skills && Data.lang.skills[sid]) || {};
         return {
           skill_id: sid, name: skillText(sid), type: ti.type, type_label: ti.label,
+          state: state, timing_ok: timingOk, quota_left: remainingTimes,
+          condition_ok: conditionOk, cost_ok: costOk, reason_code: reasonCode,
           available: available, reason: reason,
           remaining_times: remainingTimes, max_times: maxTimes,
           condition_text: spec.condition_text || deriveConditionText(spec.condition),
@@ -1622,7 +1642,23 @@
       }
       return out;
     }
+    // 版本号驱动重算：覆盖回合/阶段/手牌/体力/装备标记/响应窗口/技能已用，禁止各处手动 Recalculate
+    function refreshStateVersion() {
+      var fp = [g.round, g.current, g.phase,
+        g.pending ? (g.pending.type + ':' + g.pending.pid) : '-',
+        g.players.map(function (p) {
+          return [p.hp, p.hand.length, p.dead ? 1 : 0,
+            Object.keys(p.markers || {}).sort().join('+'),
+            ['weapon', 'armor', 'horsePlus', 'horseMinus'].map(function (k) {
+              return p.equip[k] ? p.equip[k].card_id : '-';
+            }).join('+')].join(',');
+        }).join(';'),
+        JSON.stringify(g.flags.manualSkillUsed)
+      ].join('|');
+      if (fp !== g._fingerprint) { g._fingerprint = fp; g.stateVersion++; }
+    }
     function getState(pid) {
+      refreshStateVersion();
       var self = (pid == null ? g.current : pid);
       var ps = g.players.map(function (p) {
         var visible = g.mode === 'duel' || p.id === self || p.revealed || p.dead || p.role === 'lord';
@@ -1673,6 +1709,7 @@
       } : null;
       return {
         self: self, players: ps, current: g.current, phase: g.phase, round: g.round,
+        stateVersion: g.stateVersion,
         pending: pending, deckCount: g.deck.length, discardCount: g.discard.length,
         discardTop: cardView(g.discard[g.discard.length - 1]),
         gameOver: g.gameOver, winner: g.winner, winnerPid: g.winnerPid, duel: !!g.duel,

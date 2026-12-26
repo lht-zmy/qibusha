@@ -26,10 +26,12 @@ async function main() {
     for (const vp of [{ width: 844, height: 390 }, { width: 1078, height: 500 },
                       { width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
       await page.setViewportSize(vp);
+      await page.waitForTimeout(120);
       const res = await page.evaluate(() => {
         QBS.Main.start({ mode: 'identity5', humanHeroId: 's1_cowboy', seed: 7 });
         const g = QBS.Main.game();
         g.raw.current = 0; g.raw.phase = 'play'; g.raw.pending = { type: 'play', pid: 0 };
+        QBS.Render.render(g.getState(0));
         const Data = QBS.Core.Data;
         Data.skillById['qbs_target_check'] = {
           skill_id: 'qbs_target_check', trigger: 'BEFORE_USE_CARD', type: 'normal',

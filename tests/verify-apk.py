@@ -248,7 +248,7 @@ def main():
             'js/data/economy.json', 'js/data/achievement.json',
             'js/data/cosmetic.json', 'js/data/hero-pricing.json',
             'js/data/main-menu.json', 'js/data/school-lessons.json',
-            'js/data/identity-quota.json', 'css/shop.css',
+            'js/data/identity-quota.json', 'js/data/board-layouts.json', 'css/shop.css',
             'assets/fonts/qbs-serif-900.woff2', 'assets/fonts/qbs-serif-700.woff2',
             'assets/fonts/qbs-serif-400.woff2', 'assets/fonts/qbs-sans-700.woff2',
             'assets/fonts/qbs-sans-400.woff2', 'assets/fonts/qbs-num-700.woff2',

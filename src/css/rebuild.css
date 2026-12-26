@@ -616,7 +616,7 @@ button, input, select { font-family: "QBS Sans", sans-serif; }
   position: fixed; display: none; z-index: 68;
   /* 落在牌桌正中空白区：避开上排/左右座位卡与底部手牌，选目标时所有座位均可点 */
   left: 50%; top: 28%; right: auto; bottom: auto; transform: translateX(-50%);
-  width: min(520px, 48vw); min-height: 56px;
+  width: min(460px, 42vw); min-height: 56px;
   max-height: 32vh; overflow-y: auto; box-sizing: border-box;
   background: rgba(16,26,48,.96); border: 1px solid #C9A227; border-radius: 8px;
   box-shadow: 0 10px 28px rgba(0,0,0,.55); padding: 10px 14px;
@@ -629,11 +629,56 @@ button, input, select { font-family: "QBS Sans", sans-serif; }
 .skill-param-step { font: 700 14px/1 "QBS Num", "QBS Sans", sans-serif; color: #E8C86A; }
 .skill-param-opts { display: flex; flex-wrap: wrap; gap: 8px; width: 100%;
   max-height: min(140px, 16vh); overflow-y: auto; }
-@media (min-height: 800px) { .skill-param { top: 40%; } }
+@media (min-height: 900px) { .skill-param { top: 40%; } }
 /* 设置按钮视口级物理热区 ≥48px（小屏拇指可达） */
 .menu-settings { width: calc(48px / var(--qbs-stage-scale, 1)); height: calc(48px / var(--qbs-stage-scale, 1));
   right: calc(12px / var(--qbs-stage-scale, 1)); top: calc(8px / var(--qbs-stage-scale, 1)); }
 .menu-settings .ui-icon { width: calc(24px / var(--qbs-stage-scale, 1)); height: calc(24px / var(--qbs-stage-scale, 1)); }
+/* 技能签三态：Ready 亮金 / NeedTarget 玉青+▸ / Blocked 压暗去饱和；技能名统一玉青，牌名亮金 */
+.skill-btn { position: relative; border-left: 3px solid #5A5148; border-radius: 8px;
+  text-align: left; padding-left: 10px; padding-right: 10px; }
+.skill-btn .skill-name { color: #8FD3C7; font: 700 calc(14px / var(--qbs-stage-scale, 1))/1.3 "QBS Serif", serif; }
+.skill-btn.state-Ready { border-left-color: #E8C86A; border-color: #E8C86A; }
+.skill-btn.state-NeedTarget { border-left-color: #3E6B5E; border-color: #8A6A2F; }
+.skill-btn.state-Blocked { border-left-color: #5A5148; filter: saturate(.7) brightness(.55); }
+.skill-btn .skill-arrow { position: absolute; right: 5px; bottom: 3px; color: #8FD3C7; font-size: 12px; }
+/* 牌堆 / 弃牌堆：3 张错位叠放牌背 + 角标；弃牌堆顶牌正面压暗 60% */
+.pile-stack .pile-cards { position: absolute; inset: 8px 12px; }
+.pile-card { position: absolute; left: 0; top: 0; width: 62px; height: 90px; border-radius: 6px;
+  border: 1px solid var(--copper, #C9A227); background: linear-gradient(150deg, #3B2A1D, #1B140E);
+  box-shadow: 0 4px 10px rgba(0,0,0,.45); }
+.pile-card.c1 { transform: translate(-4px, 4px) rotate(-3deg); }
+.pile-card.c2 { transform: translate(0, 0) rotate(0deg); }
+.pile-card.c3 { transform: translate(4px, -4px) rotate(3deg); }
+.pile-stack.deck.has-cardback .pile-card.pile-diamond {
+  background: var(--cb-art, none) center / cover no-repeat,
+    linear-gradient(145deg, var(--cb-frame), var(--cb-primary) 48%, var(--cb-secondary));
+  box-shadow: inset 0 0 0 1px var(--cb-accent), 0 0 10px color-mix(in srgb, var(--cb-accent) 45%, transparent);
+}
+.pile-card.top-discard { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px;
+  filter: brightness(.4); }
+.pile-card.top-discard span { font: 700 12px/1.2 "QBS Serif", serif; color: #F2EDE4; text-align: center; }
+.pile-badge { position: absolute; right: -8px; bottom: -6px; min-width: 48px; height: 28px; padding: 0 6px;
+  border-radius: 6px; box-sizing: border-box; background: #241710; border: 1px solid #C9A227;
+  color: #E8C86A; font: 700 20px/28px "QBS Num", "QBS Sans", sans-serif; text-align: center; }
+/* 提示框：木金样式，禁止纯黑底纯白字，不压座位卡 */
+.action-stage .hint { display: inline-block; height: 44px; line-height: 44px; padding: 0 14px 0 18px;
+  border-radius: 8px; box-sizing: border-box; position: relative;
+  background: rgba(36,23,16,.92); border: 1px solid rgba(201,162,39,.3); border-left: 4px solid #C9A227;
+  color: #F2EDE4; font: 400 16px/44px "QBS Sans", sans-serif;
+  animation: qbs-hint-in 120ms ease-out; }
+@keyframes qbs-hint-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+/* 8 人紧凑模板：字号降一档、战报默认折叠为图标，点击展开浮层 */
+.table.mode-identity8 .seat-title { font-size: 14px; }
+.table.mode-identity8 .seat-row { font-size: 11px; }
+.table.mode-identity8 .battle-log { width: 48px; height: 48px; overflow: visible; border-radius: 8px; padding: 0;
+  background: rgba(16,26,48,.86); border: 1px solid rgba(201,162,39,.4); cursor: pointer; z-index: 40; }
+.table.mode-identity8 .battle-log:not(.is-expanded) .battle-log-list { display: none; }
+.table.mode-identity8 .battle-log:not(.is-expanded)::after {
+  content: '战报'; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px;
+  color: #E8C86A; font: 700 12px/1.2 "QBS Sans", sans-serif; }
+.table.mode-identity8 .battle-log.is-expanded { width: 280px; height: 54vh; padding: 8px; overflow-y: auto; }
+.table.mode-identity8 .battle-log.is-expanded::after { display: none; }
 .skill-param-opt { flex: 1; min-height: 44px; border: 1px solid #8A6A2F; border-radius: 4px;
   background: rgba(16,26,48,.9); color: #F2EDE4; font: 700 14px/1.3 "QBS Sans", sans-serif; cursor: pointer; }
 .skill-param-opt.selected { background: #6E5228; border-color: #E8C86A; }
