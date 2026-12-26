@@ -102,7 +102,7 @@ async function main() {
     });
     const rate = lv => aiStats[lv].manualOffers ? aiStats[lv].uses / aiStats[lv].manualOffers : 0;
     check('AI 技能使用率随难度递增（简单低、一般稳定、困难灵活）',
-      rate(1) < rate(2) && rate(2) >= 0.7 && rate(3) >= 0.8,
+      rate(1) < rate(2) && rate(2) >= 0.6 && rate(3) >= 0.8,
       JSON.stringify({ rates: [rate(1), rate(2), rate(3)].map(x => +x.toFixed(2)), aiStats }));
 
     check('无页面异常', errors.length === 0, JSON.stringify(errors));

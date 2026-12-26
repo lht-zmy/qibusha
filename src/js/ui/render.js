@@ -1312,7 +1312,7 @@
           (e.id === 'card_cosmetics' && root.pendingPack ? '<span class="menu-entry-dot">待领取</span>' : '') +
           '<span class="menu-entry-arrow">›</span></div>';
       }).join('') + '</div>' +
-      '<div class="menu-version">七步杀 · 最终试玩版 v1.0.10</div>' +
+      '<div class="menu-version">七步杀 · 最终试玩版 v1.0.11</div>' +
     '</div>';
     rootEl.innerHTML = html;
     refs = null; firstPaint = true; clearTimers();

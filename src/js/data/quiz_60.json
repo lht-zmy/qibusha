@@ -1,0 +1,671 @@
+{
+ "version": "1.0",
+ "count": 60,
+ "trap_count": 15,
+ "quiz": [
+  {
+   "q": "「打出【闪避】」是否占用「每回合限一张【开火】」？",
+   "options": [
+    "是",
+    "否"
+   ],
+   "answer": "否",
+   "explanation": "打出是响应，不进入结算、不占使用次数",
+   "trap": false
+  },
+  {
+   "q": "「视为使用【真理交锋】」是否消耗手中那张牌？",
+   "options": [
+    "是",
+    "否"
+   ],
+   "answer": "否",
+   "explanation": "视为使用不消耗原牌",
+   "trap": false
+  },
+  {
+   "q": "「视为使用」能否被【深蓝吊坠】抵消？",
+   "options": [
+    "能",
+    "不能"
+   ],
+   "answer": "能",
+   "explanation": "视为使用可被响应、可被深蓝吊坠抵消",
+   "trap": false
+  },
+  {
+   "q": "「普通开火」对应几张牌？",
+   "options": [
+    "30",
+    "5",
+    "9",
+    "44"
+   ],
+   "answer": "30",
+   "explanation": "普通 30、强力 5、电击 9，共 44",
+   "trap": false
+  },
+  {
+   "q": "「强力开火」的属性是什么？",
+   "options": [
+    "无属性",
+    "火焰",
+    "雷电"
+   ],
+   "answer": "火焰",
+   "explanation": "强力开火为火焰属性",
+   "trap": false
+  },
+  {
+   "q": "「电击」的属性是什么？",
+   "options": [
+    "无属性",
+    "火焰",
+    "雷电"
+   ],
+   "answer": "雷电",
+   "explanation": "电击为雷电属性",
+   "trap": false
+  },
+  {
+   "q": "【开火】一共多少张？",
+   "options": [
+    "30",
+    "44",
+    "15"
+   ],
+   "answer": "44",
+   "explanation": "30+5+9=44，都计入每回合限一张",
+   "trap": false
+  },
+  {
+   "q": "「失去体力」是否触发受伤类技能？",
+   "options": [
+    "是",
+    "否"
+   ],
+   "answer": "否",
+   "explanation": "失去体力不进入伤害结算",
+   "trap": false
+  },
+  {
+   "q": "「摸牌」与「获得」的来源区别是？",
+   "options": [
+    "相同",
+    "摸自牌堆顶，获得自区域",
+    "获得自牌堆顶"
+   ],
+   "answer": "摸自牌堆顶，获得自区域",
+   "explanation": "来源不同，牌堆数会差",
+   "trap": false
+  },
+  {
+   "q": "「锁定技」是否需要询问玩家确认？",
+   "options": [
+    "是",
+    "否"
+   ],
+   "answer": "否",
+   "explanation": "锁定技强制生效，不询问",
+   "trap": false
+  },
+  {
+   "q": "「拼点」平局算谁赢？",
+   "options": [
+    "发起方赢",
+    "发起方没赢",
+    "双方都赢"
+   ],
+   "answer": "发起方没赢",
+   "explanation": "平局算发起方没赢",
+   "trap": false
+  },
+  {
+   "q": "「翻面」的效果是？",
+   "options": [
+    "跳过当前阶段",
+    "跳过下一整个回合",
+    "无法行动"
+   ],
+   "answer": "跳过下一整个回合",
+   "explanation": "翻面不是跳过当前阶段",
+   "trap": false
+  },
+  {
+   "q": "「攻击范围」由什么决定？",
+   "options": [
+    "座次距离",
+    "武器",
+    "坐骑"
+   ],
+   "answer": "武器",
+   "explanation": "距离与攻击范围是两个量",
+   "trap": false
+  },
+  {
+   "q": "「一轮」指什么？",
+   "options": [
+    "任一角色行动一次",
+    "从主公开始转回主公",
+    "所有角色各摸一次牌"
+   ],
+   "answer": "从主公开始转回主公",
+   "explanation": "一轮与回合不同",
+   "trap": false
+  },
+  {
+   "q": "「然后」表示前一步无效时？",
+   "options": [
+    "后续跳过",
+    "后续继续执行",
+    "回到上一步"
+   ],
+   "answer": "后续继续执行",
+   "explanation": "然后=顺序执行，前项无效也继续",
+   "trap": false
+  },
+  {
+   "q": "【美酒调制】（班吉）的次数上限枚举是？",
+   "options": [
+    "ONCE_PER_TURN",
+    "ONCE_PER_GAME",
+    "ONCE_PER_ROUND",
+    "UNLIMITED"
+   ],
+   "answer": "ONCE_PER_TURN",
+   "explanation": "来自 rules_spec.json 的 quota 字段：ONCE_PER_TURN",
+   "trap": false
+  },
+  {
+   "q": "【决斗】（杰伦）的次数上限枚举是？",
+   "options": [
+    "ONCE_PER_PHASE",
+    "ONCE_PER_TURN",
+    "ONCE_PER_GAME",
+    "ONCE_PER_ROUND"
+   ],
+   "answer": "ONCE_PER_PHASE",
+   "explanation": "来自 rules_spec.json 的 quota 字段：ONCE_PER_PHASE",
+   "trap": false
+  },
+  {
+   "q": "【军队开路】（克劳德）的次数上限枚举是？",
+   "options": [
+    "ONCE_PER_PHASE",
+    "ONCE_PER_TURN",
+    "ONCE_PER_GAME",
+    "ONCE_PER_ROUND"
+   ],
+   "answer": "ONCE_PER_PHASE",
+   "explanation": "来自 rules_spec.json 的 quota 字段：ONCE_PER_PHASE",
+   "trap": false
+  },
+  {
+   "q": "【快速拔枪】（杰伦）的次数上限枚举是？",
+   "options": [
+    "UNLIMITED",
+    "ONCE_PER_TURN",
+    "ONCE_PER_GAME",
+    "ONCE_PER_ROUND"
+   ],
+   "answer": "UNLIMITED",
+   "explanation": "来自 rules_spec.json 的 quota 字段：UNLIMITED",
+   "trap": false
+  },
+  {
+   "q": "【共舞】（格瑞丝）的次数上限枚举是？",
+   "options": [
+    "ONCE_PER_TURN",
+    "ONCE_PER_GAME",
+    "ONCE_PER_ROUND",
+    "UNLIMITED"
+   ],
+   "answer": "ONCE_PER_TURN",
+   "explanation": "来自 rules_spec.json 的 quota 字段：ONCE_PER_TURN",
+   "trap": false
+  },
+  {
+   "q": "【舞伴】（格瑞丝）的次数上限枚举是？",
+   "options": [
+    "ONCE_PER_GAME",
+    "ONCE_PER_TURN",
+    "ONCE_PER_ROUND",
+    "UNLIMITED"
+   ],
+   "answer": "ONCE_PER_GAME",
+   "explanation": "来自 rules_spec.json 的 quota 字段：ONCE_PER_GAME",
+   "trap": false
+  },
+  {
+   "q": "【线索】（西里斯）的次数上限枚举是？",
+   "options": [
+    "ONCE_PER_PHASE",
+    "ONCE_PER_TURN",
+    "ONCE_PER_GAME",
+    "ONCE_PER_ROUND"
+   ],
+   "answer": "ONCE_PER_PHASE",
+   "explanation": "来自 rules_spec.json 的 quota 字段：ONCE_PER_PHASE",
+   "trap": false
+  },
+  {
+   "q": "【真相】（西里斯）的次数上限枚举是？",
+   "options": [
+    "ONCE_PER_TURN",
+    "ONCE_PER_GAME",
+    "ONCE_PER_ROUND",
+    "UNLIMITED"
+   ],
+   "answer": "ONCE_PER_TURN",
+   "explanation": "来自 rules_spec.json 的 quota 字段：ONCE_PER_TURN",
+   "trap": false
+  },
+  {
+   "q": "【黄金开掘】（哈尔）的次数上限枚举是？",
+   "options": [
+    "ONCE_PER_PHASE",
+    "ONCE_PER_TURN",
+    "ONCE_PER_GAME",
+    "ONCE_PER_ROUND"
+   ],
+   "answer": "ONCE_PER_PHASE",
+   "explanation": "来自 rules_spec.json 的 quota 字段：ONCE_PER_PHASE",
+   "trap": false
+  },
+  {
+   "q": "【黑市交易】（哈尔）的次数上限枚举是？",
+   "options": [
+    "ONCE_PER_PHASE",
+    "ONCE_PER_TURN",
+    "ONCE_PER_GAME",
+    "ONCE_PER_ROUND"
+   ],
+   "answer": "ONCE_PER_PHASE",
+   "explanation": "来自 rules_spec.json 的 quota 字段：ONCE_PER_PHASE",
+   "trap": false
+  },
+  {
+   "q": "【城镇建设】（格伦）的时点枚举是？",
+   "options": [
+    "PHASE_PREPARE",
+    "PHASE_DISCARD",
+    "ON_USE_CARD",
+    "PHASE_JUDGE"
+   ],
+   "answer": "PHASE_PREPARE",
+   "explanation": "来自 rules_spec.json 的 timing 字段：PHASE_PREPARE",
+   "trap": false
+  },
+  {
+   "q": "【恶意侵占】（格伦）的时点枚举是？",
+   "options": [
+    "PHASE_PREPARE",
+    "PHASE_DISCARD",
+    "ON_USE_CARD",
+    "PHASE_JUDGE"
+   ],
+   "answer": "PHASE_PREPARE",
+   "explanation": "来自 rules_spec.json 的 timing 字段：PHASE_PREPARE",
+   "trap": false
+  },
+  {
+   "q": "【端倪初现】（克洛格）的时点枚举是？",
+   "options": [
+    "AFTER_DAMAGE_DEAL",
+    "PHASE_DISCARD",
+    "ON_USE_CARD",
+    "PHASE_JUDGE"
+   ],
+   "answer": "AFTER_DAMAGE_DEAL",
+   "explanation": "来自 rules_spec.json 的 timing 字段：AFTER_DAMAGE_DEAL",
+   "trap": false
+  },
+  {
+   "q": "【最终正义】（克洛格）的时点枚举是？",
+   "options": [
+    "ON_DYING",
+    "PHASE_DISCARD",
+    "ON_USE_CARD",
+    "PHASE_JUDGE"
+   ],
+   "answer": "ON_DYING",
+   "explanation": "来自 rules_spec.json 的 timing 字段：ON_DYING",
+   "trap": false
+  },
+  {
+   "q": "【遗迹探索】（雷洛）的时点枚举是？",
+   "options": [
+    "AFTER_BECOME_TARGET",
+    "PHASE_DISCARD",
+    "ON_USE_CARD",
+    "PHASE_JUDGE"
+   ],
+   "answer": "AFTER_BECOME_TARGET",
+   "explanation": "来自 rules_spec.json 的 timing 字段：AFTER_BECOME_TARGET",
+   "trap": false
+  },
+  {
+   "q": "【开拓】（斐乐）的时点枚举是？",
+   "options": [
+    "PHASE_PREPARE",
+    "PHASE_DISCARD",
+    "ON_USE_CARD",
+    "PHASE_JUDGE"
+   ],
+   "answer": "PHASE_PREPARE",
+   "explanation": "来自 rules_spec.json 的 timing 字段：PHASE_PREPARE",
+   "trap": false
+  },
+  {
+   "q": "【建造】（斐乐）的时点枚举是？",
+   "options": [
+    "PHASE_PREPARE",
+    "PHASE_DISCARD",
+    "ON_USE_CARD",
+    "PHASE_JUDGE"
+   ],
+   "answer": "PHASE_PREPARE",
+   "explanation": "来自 rules_spec.json 的 timing 字段：PHASE_PREPARE",
+   "trap": false
+  },
+  {
+   "q": "【伐木者】（克劳德）的时点枚举是？",
+   "options": [
+    "PHASE_PREPARE",
+    "PHASE_DISCARD",
+    "ON_USE_CARD",
+    "PHASE_JUDGE"
+   ],
+   "answer": "PHASE_PREPARE",
+   "explanation": "来自 rules_spec.json 的 timing 字段：PHASE_PREPARE",
+   "trap": false
+  },
+  {
+   "q": "【装甲】（克劳德）的时点枚举是？",
+   "options": [
+    "TURN_START",
+    "PHASE_DISCARD",
+    "ON_USE_CARD",
+    "PHASE_JUDGE"
+   ],
+   "answer": "TURN_START",
+   "explanation": "来自 rules_spec.json 的 timing 字段：TURN_START",
+   "trap": false
+  },
+  {
+   "q": "【驯兽】（凯凯）的时点枚举是？",
+   "options": [
+    "PHASE_PREPARE",
+    "PHASE_DISCARD",
+    "ON_USE_CARD",
+    "PHASE_JUDGE"
+   ],
+   "answer": "PHASE_PREPARE",
+   "explanation": "来自 rules_spec.json 的 timing 字段：PHASE_PREPARE",
+   "trap": false
+  },
+  {
+   "q": "决斗：目标打出 1 张【开火】，是否掉血？",
+   "options": [
+    "不掉血",
+    "掉 1 点血"
+   ],
+   "answer": "掉 1 点血",
+   "explanation": "需打出 2 张才算响应成功",
+   "trap": false
+  },
+  {
+   "q": "决斗：目标 0 手牌，如何结算？",
+   "options": [
+    "报错",
+    "掉 1 血并跳过弃牌",
+    "不结算"
+   ],
+   "answer": "掉 1 血并跳过弃牌",
+   "explanation": "弃牌步骤因无手牌跳过",
+   "trap": false
+  },
+  {
+   "q": "美酒调制：三分支由谁决定？",
+   "options": [
+    "发起者选",
+    "目标手牌数与体力值比较",
+    "随机"
+   ],
+   "answer": "目标手牌数与体力值比较",
+   "explanation": "由系统按目标手牌 vs 体力判断",
+   "trap": false
+  },
+  {
+   "q": "美酒调制：玛格丽特红桃当【药剂】使用是？",
+   "options": [
+    "强制",
+    "可选",
+    "禁止"
+   ],
+   "answer": "可选",
+   "explanation": "原文「可以」=可选",
+   "trap": false
+  },
+  {
+   "q": "美酒调制：长岛冰茶获得标记后何时到期？",
+   "options": [
+    "本回合结束",
+    "目标下回合开始前",
+    "永久"
+   ],
+   "answer": "目标下回合开始前",
+   "explanation": "标记持续到目标下回合开始前",
+   "trap": false
+  },
+  {
+   "q": "决斗：不响应分支的弃牌由谁选？",
+   "options": [
+    "发起者",
+    "目标自己",
+    "系统随机"
+   ],
+   "answer": "目标自己",
+   "explanation": "chooser=TARGET",
+   "trap": false
+  },
+  {
+   "q": "军队开路：弃牌换士兵标记每阶段几次？",
+   "options": [
+    "1 次",
+    "3 次",
+    "无限"
+   ],
+   "answer": "1 次",
+   "explanation": "PER_TURN 限一次",
+   "trap": false
+  },
+  {
+   "q": "军队开路：士兵标记最多几枚？",
+   "options": [
+    "1",
+    "2",
+    "3"
+   ],
+   "answer": "3",
+   "explanation": "原文「至多三枚」",
+   "trap": false
+  },
+  {
+   "q": "民族/锁定技触发是否需要弹询问？",
+   "options": [
+    "需要",
+    "不需要"
+   ],
+   "answer": "不需要",
+   "explanation": "锁定技强制生效",
+   "trap": false
+  },
+  {
+   "q": "使用普通开火后再打出闪避响应，开火次数算几次？",
+   "options": [
+    "1 次",
+    "2 次",
+    "0 次"
+   ],
+   "answer": "1 次",
+   "explanation": "仅「使用」计入，打出不占次数",
+   "trap": false
+  },
+  {
+   "q": "藤蔓护甲对普通开火是否生效？",
+   "options": [
+    "生效，无效该开火",
+    "不生效，照常受伤"
+   ],
+   "answer": "生效，无效该开火",
+   "explanation": "普通开火无属性，被藤蔓护甲无效",
+   "trap": true
+  },
+  {
+   "q": "藤蔓护甲对强力开火是否生效？",
+   "options": [
+    "生效，无效",
+    "不生效，且额外 +1 伤害"
+   ],
+   "answer": "不生效，且额外 +1 伤害",
+   "explanation": "强力开火为火焰属性，穿藤甲挨火加伤",
+   "trap": true
+  },
+  {
+   "q": "藤蔓护甲对电击是否无效？",
+   "options": [
+    "无效",
+    "不无效，按雷电伤害结算"
+   ],
+   "answer": "不无效，按雷电伤害结算",
+   "explanation": "电击为雷电属性，非普通开火",
+   "trap": true
+  },
+  {
+   "q": "穿藤蔓护甲时，普通/强力/电击分别造成几点？",
+   "options": [
+    "0 / 2 / 1",
+    "0 / 1 / 1",
+    "1 / 2 / 1"
+   ],
+   "answer": "0 / 2 / 1",
+   "explanation": "普通无效、火焰+1、雷电正常",
+   "trap": true
+  },
+  {
+   "q": "普通开火/强力开火/电击张数分别是？",
+   "options": [
+    "30/5/9",
+    "44/5/9",
+    "30/9/5"
+   ],
+   "answer": "30/5/9",
+   "explanation": "总计 44 张",
+   "trap": true
+  },
+  {
+   "q": "「视为使用【真理交锋】」是否占用该角色开火次数？",
+   "options": [
+    "占用",
+    "不占用"
+   ],
+   "answer": "不占用",
+   "explanation": "视为使用不占开火次数",
+   "trap": true
+  },
+  {
+   "q": "「视为使用」是否消耗被当作的那张手牌？",
+   "options": [
+    "消耗",
+    "不消耗"
+   ],
+   "answer": "不消耗",
+   "explanation": "视为使用不消耗原牌",
+   "trap": true
+  },
+  {
+   "q": "「视为使用」能否被【深蓝吊坠】抵消？",
+   "options": [
+    "能",
+    "不能"
+   ],
+   "answer": "能",
+   "explanation": "视为使用可被响应与抵消",
+   "trap": true
+  },
+  {
+   "q": "响应时打出【开火】算不算「使用开火」？",
+   "options": [
+    "算",
+    "不算"
+   ],
+   "answer": "不算",
+   "explanation": "使用与打出是不同原子动作",
+   "trap": true
+  },
+  {
+   "q": "「无效」与「抵消」能否被深蓝吊坠取消？",
+   "options": [
+    "都能",
+    "只有抵消类",
+    "都不能"
+   ],
+   "answer": "只有抵消类",
+   "explanation": "抵消针对牌，无效针对角色，防止针对伤害",
+   "trap": true
+  },
+  {
+   "q": "「防止伤害」属于三类中的哪一类？",
+   "options": [
+    "抵消",
+    "无效",
+    "防止"
+   ],
+   "answer": "防止",
+   "explanation": "针对伤害令其不结算",
+   "trap": true
+  },
+  {
+   "q": "藤蔓护甲对普通开火属于三类中的哪一类？",
+   "options": [
+    "抵消",
+    "无效",
+    "防止"
+   ],
+   "answer": "无效",
+   "explanation": "令该牌对某角色不成立",
+   "trap": true
+  },
+  {
+   "q": "玄铁重铠防止伤害是否触发受伤技能？",
+   "options": [
+    "会",
+    "不会"
+   ],
+   "answer": "不会",
+   "explanation": "伤害被防止，未进入结算",
+   "trap": true
+  },
+  {
+   "q": "快速拔枪「距离≤1」看的是距离还是攻击范围？",
+   "options": [
+    "距离",
+    "攻击范围"
+   ],
+   "answer": "距离",
+   "explanation": "距离=座次+坐骑修正，攻击范围由武器决定",
+   "trap": true
+  },
+  {
+   "q": "装了+1坐骑后，对手的攻击范围会变吗？",
+   "options": [
+    "会",
+    "不会，只是到你的距离+1"
+   ],
+   "answer": "不会，只是到你的距离+1",
+   "explanation": "坐骑修正距离，不改武器攻击范围",
+   "trap": true
+  }
+ ]
+}

@@ -1,0 +1,5279 @@
+{
+ "version": "1.0",
+ "count": 291,
+ "cases": [
+  {
+   "case": "skill_banji_meijiu_POS",
+   "skill_id": "skill_banji_meijiu",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【美酒调制】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "NeedTarget",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_banji_meijiu_NEG",
+   "skill_id": "skill_banji_meijiu",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【美酒调制】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_banji_meijiu_EDGE",
+   "skill_id": "skill_banji_meijiu",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【美酒调制】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_jielun_kuaisu_POS",
+   "skill_id": "skill_jielun_kuaisu",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【快速拔枪】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_jielun_kuaisu_NEG",
+   "skill_id": "skill_jielun_kuaisu",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【快速拔枪】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_jielun_kuaisu_EDGE",
+   "skill_id": "skill_jielun_kuaisu",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【快速拔枪】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_jielun_juedou_POS",
+   "skill_id": "skill_jielun_juedou",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【决斗】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_jielun_juedou_NEG",
+   "skill_id": "skill_jielun_juedou",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【决斗】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_jielun_juedou_EDGE",
+   "skill_id": "skill_jielun_juedou",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【决斗】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_geruisi_gongwu_POS",
+   "skill_id": "skill_geruisi_gongwu",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【共舞】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_geruisi_gongwu_NEG",
+   "skill_id": "skill_geruisi_gongwu",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【共舞】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_geruisi_gongwu_EDGE",
+   "skill_id": "skill_geruisi_gongwu",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【共舞】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_geruisi_wuban_POS",
+   "skill_id": "skill_geruisi_wuban",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【舞伴】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "NeedTarget",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_geruisi_wuban_NEG",
+   "skill_id": "skill_geruisi_wuban",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【舞伴】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_geruisi_wuban_EDGE",
+   "skill_id": "skill_geruisi_wuban",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【舞伴】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_xilisi_xiansuo_POS",
+   "skill_id": "skill_xilisi_xiansuo",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【线索】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_xilisi_xiansuo_NEG",
+   "skill_id": "skill_xilisi_xiansuo",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【线索】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_xilisi_xiansuo_EDGE",
+   "skill_id": "skill_xilisi_xiansuo",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【线索】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_xilisi_zhenxiang_POS",
+   "skill_id": "skill_xilisi_zhenxiang",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【真相】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_xilisi_zhenxiang_NEG",
+   "skill_id": "skill_xilisi_zhenxiang",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【真相】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_xilisi_zhenxiang_EDGE",
+   "skill_id": "skill_xilisi_zhenxiang",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【真相】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_haer_huangjin_POS",
+   "skill_id": "skill_haer_huangjin",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【黄金开掘】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_haer_huangjin_NEG",
+   "skill_id": "skill_haer_huangjin",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【黄金开掘】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_haer_huangjin_EDGE",
+   "skill_id": "skill_haer_huangjin",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【黄金开掘】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_haer_heishi_POS",
+   "skill_id": "skill_haer_heishi",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【黑市交易】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_haer_heishi_NEG",
+   "skill_id": "skill_haer_heishi",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【黑市交易】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_haer_heishi_EDGE",
+   "skill_id": "skill_haer_heishi",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【黑市交易】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_gelun_chengzhen_POS",
+   "skill_id": "skill_gelun_chengzhen",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【城镇建设】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_gelun_chengzhen_NEG",
+   "skill_id": "skill_gelun_chengzhen",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【城镇建设】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_gelun_chengzhen_EDGE",
+   "skill_id": "skill_gelun_chengzhen",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【城镇建设】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_gelun_eyiqinzhan_POS",
+   "skill_id": "skill_gelun_eyiqinzhan",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【恶意侵占】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_gelun_eyiqinzhan_NEG",
+   "skill_id": "skill_gelun_eyiqinzhan",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【恶意侵占】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_gelun_eyiqinzhan_EDGE",
+   "skill_id": "skill_gelun_eyiqinzhan",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【恶意侵占】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_gelun_fankang_POS",
+   "skill_id": "skill_gelun_fankang",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【反抗】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_gelun_fankang_NEG",
+   "skill_id": "skill_gelun_fankang",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【反抗】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_gelun_fankang_EDGE",
+   "skill_id": "skill_gelun_fankang",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【反抗】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_keluoge_duanni_POS",
+   "skill_id": "skill_keluoge_duanni",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【端倪初现】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_keluoge_duanni_NEG",
+   "skill_id": "skill_keluoge_duanni",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【端倪初现】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_keluoge_duanni_EDGE",
+   "skill_id": "skill_keluoge_duanni",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【端倪初现】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_keluoge_qingqiu_POS",
+   "skill_id": "skill_keluoge_qingqiu",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【请求支援】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_keluoge_qingqiu_NEG",
+   "skill_id": "skill_keluoge_qingqiu",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【请求支援】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_keluoge_qingqiu_EDGE",
+   "skill_id": "skill_keluoge_qingqiu",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【请求支援】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_keluoge_zhengyi_POS",
+   "skill_id": "skill_keluoge_zhengyi",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【最终正义】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_keluoge_zhengyi_NEG",
+   "skill_id": "skill_keluoge_zhengyi",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【最终正义】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_keluoge_zhengyi_EDGE",
+   "skill_id": "skill_keluoge_zhengyi",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【最终正义】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_jiesi_weida_POS",
+   "skill_id": "skill_jiesi_weida",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【伟大的冒险】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_jiesi_weida_NEG",
+   "skill_id": "skill_jiesi_weida",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【伟大的冒险】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_jiesi_weida_EDGE",
+   "skill_id": "skill_jiesi_weida",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【伟大的冒险】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_leiluo_yiji_POS",
+   "skill_id": "skill_leiluo_yiji",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【遗迹开掘】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_leiluo_yiji_NEG",
+   "skill_id": "skill_leiluo_yiji",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【遗迹开掘】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_leiluo_yiji_EDGE",
+   "skill_id": "skill_leiluo_yiji",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【遗迹开掘】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_leiluo_tansuo_POS",
+   "skill_id": "skill_leiluo_tansuo",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【遗迹探索】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_leiluo_tansuo_NEG",
+   "skill_id": "skill_leiluo_tansuo",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【遗迹探索】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_leiluo_tansuo_EDGE",
+   "skill_id": "skill_leiluo_tansuo",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【遗迹探索】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_feile_kaituo_POS",
+   "skill_id": "skill_feile_kaituo",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【开拓】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_feile_kaituo_NEG",
+   "skill_id": "skill_feile_kaituo",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【开拓】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_feile_kaituo_EDGE",
+   "skill_id": "skill_feile_kaituo",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【开拓】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_feile_jianzao_POS",
+   "skill_id": "skill_feile_jianzao",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【建造】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_feile_jianzao_NEG",
+   "skill_id": "skill_feile_jianzao",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【建造】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_feile_jianzao_EDGE",
+   "skill_id": "skill_feile_jianzao",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【建造】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_keliaode_jundui_POS",
+   "skill_id": "skill_keliaode_jundui",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【军队开路】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_keliaode_jundui_NEG",
+   "skill_id": "skill_keliaode_jundui",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【军队开路】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_keliaode_jundui_EDGE",
+   "skill_id": "skill_keliaode_jundui",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【军队开路】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_keliaode_famuzhe_POS",
+   "skill_id": "skill_keliaode_famuzhe",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【伐木者】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_keliaode_famuzhe_NEG",
+   "skill_id": "skill_keliaode_famuzhe",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【伐木者】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_keliaode_famuzhe_EDGE",
+   "skill_id": "skill_keliaode_famuzhe",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【伐木者】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_keliaode_zhuangjia_POS",
+   "skill_id": "skill_keliaode_zhuangjia",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【装甲】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_keliaode_zhuangjia_NEG",
+   "skill_id": "skill_keliaode_zhuangjia",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【装甲】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_keliaode_zhuangjia_EDGE",
+   "skill_id": "skill_keliaode_zhuangjia",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【装甲】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_kaikai_xunshou_POS",
+   "skill_id": "skill_kaikai_xunshou",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【驯兽】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_kaikai_xunshou_NEG",
+   "skill_id": "skill_kaikai_xunshou",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【驯兽】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_kaikai_xunshou_EDGE",
+   "skill_id": "skill_kaikai_xunshou",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【驯兽】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_kaikai_yexing_POS",
+   "skill_id": "skill_kaikai_yexing",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【野性】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_kaikai_yexing_NEG",
+   "skill_id": "skill_kaikai_yexing",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【野性】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_kaikai_yexing_EDGE",
+   "skill_id": "skill_kaikai_yexing",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【野性】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_kaikai_shouwei_POS",
+   "skill_id": "skill_kaikai_shouwei",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【兽威】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_kaikai_shouwei_NEG",
+   "skill_id": "skill_kaikai_shouwei",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【兽威】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_kaikai_shouwei_EDGE",
+   "skill_id": "skill_kaikai_shouwei",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【兽威】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_jiji_yexingbeneng_POS",
+   "skill_id": "skill_jiji_yexingbeneng",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【野性本能】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_jiji_yexingbeneng_NEG",
+   "skill_id": "skill_jiji_yexingbeneng",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【野性本能】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_jiji_yexingbeneng_EDGE",
+   "skill_id": "skill_jiji_yexingbeneng",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【野性本能】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_jiji_tengman_POS",
+   "skill_id": "skill_jiji_tengman",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【藤蔓】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_jiji_tengman_NEG",
+   "skill_id": "skill_jiji_tengman",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【藤蔓】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_jiji_tengman_EDGE",
+   "skill_id": "skill_jiji_tengman",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【藤蔓】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_jiji_conglinzhixin_POS",
+   "skill_id": "skill_jiji_conglinzhixin",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【丛林之心】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_jiji_conglinzhixin_NEG",
+   "skill_id": "skill_jiji_conglinzhixin",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【丛林之心】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_jiji_conglinzhixin_EDGE",
+   "skill_id": "skill_jiji_conglinzhixin",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【丛林之心】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_gusa_yanggu_POS",
+   "skill_id": "skill_gusa_yanggu",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【养蛊】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_gusa_yanggu_NEG",
+   "skill_id": "skill_gusa_yanggu",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【养蛊】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_gusa_yanggu_EDGE",
+   "skill_id": "skill_gusa_yanggu",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【养蛊】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_gusa_zheyao_POS",
+   "skill_id": "skill_gusa_zheyao",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【蛰咬】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_gusa_zheyao_NEG",
+   "skill_id": "skill_gusa_zheyao",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【蛰咬】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_gusa_zheyao_EDGE",
+   "skill_id": "skill_gusa_zheyao",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【蛰咬】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_gusa_guyao_POS",
+   "skill_id": "skill_gusa_guyao",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【蛊药】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_gusa_guyao_NEG",
+   "skill_id": "skill_gusa_guyao",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【蛊药】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_gusa_guyao_EDGE",
+   "skill_id": "skill_gusa_guyao",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【蛊药】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_aierdeliqi_yinchang_POS",
+   "skill_id": "skill_aierdeliqi_yinchang",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【吟唱】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_aierdeliqi_yinchang_NEG",
+   "skill_id": "skill_aierdeliqi_yinchang",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【吟唱】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_aierdeliqi_yinchang_EDGE",
+   "skill_id": "skill_aierdeliqi_yinchang",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【吟唱】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_aierdeliqi_aoshu_POS",
+   "skill_id": "skill_aierdeliqi_aoshu",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【奥术魔法】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_aierdeliqi_aoshu_NEG",
+   "skill_id": "skill_aierdeliqi_aoshu",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【奥术魔法】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_aierdeliqi_aoshu_EDGE",
+   "skill_id": "skill_aierdeliqi_aoshu",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【奥术魔法】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_aogusidu_xinyanghongxi_POS",
+   "skill_id": "skill_aogusidu_xinyanghongxi",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【信仰虹吸】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_aogusidu_xinyanghongxi_NEG",
+   "skill_id": "skill_aogusidu_xinyanghongxi",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【信仰虹吸】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_aogusidu_xinyanghongxi_EDGE",
+   "skill_id": "skill_aogusidu_xinyanghongxi",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【信仰虹吸】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_aogusidu_shenfa_POS",
+   "skill_id": "skill_aogusidu_shenfa",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【神罚】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_aogusidu_shenfa_NEG",
+   "skill_id": "skill_aogusidu_shenfa",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【神罚】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_aogusidu_shenfa_EDGE",
+   "skill_id": "skill_aogusidu_shenfa",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【神罚】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_kaerna_renbu_POS",
+   "skill_id": "skill_kaerna_renbu",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【人卜】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_kaerna_renbu_NEG",
+   "skill_id": "skill_kaerna_renbu",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【人卜】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_kaerna_renbu_EDGE",
+   "skill_id": "skill_kaerna_renbu",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【人卜】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_kaerna_dibu_POS",
+   "skill_id": "skill_kaerna_dibu",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【地卜】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_kaerna_dibu_NEG",
+   "skill_id": "skill_kaerna_dibu",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【地卜】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_kaerna_dibu_EDGE",
+   "skill_id": "skill_kaerna_dibu",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【地卜】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_kaerna_tianbu_POS",
+   "skill_id": "skill_kaerna_tianbu",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【天卜】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_kaerna_tianbu_NEG",
+   "skill_id": "skill_kaerna_tianbu",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【天卜】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_kaerna_tianbu_EDGE",
+   "skill_id": "skill_kaerna_tianbu",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【天卜】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_boni_elem_wuxing_POS",
+   "skill_id": "skill_boni_elem_wuxing",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【五行元素】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_boni_elem_wuxing_NEG",
+   "skill_id": "skill_boni_elem_wuxing",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【五行元素】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_boni_elem_wuxing_EDGE",
+   "skill_id": "skill_boni_elem_wuxing",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【五行元素】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_yuanzhen_chanzuo_POS",
+   "skill_id": "skill_yuanzhen_chanzuo",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【禅坐】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_yuanzhen_chanzuo_NEG",
+   "skill_id": "skill_yuanzhen_chanzuo",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【禅坐】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_yuanzhen_chanzuo_EDGE",
+   "skill_id": "skill_yuanzhen_chanzuo",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【禅坐】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_yuanzhen_wudao_POS",
+   "skill_id": "skill_yuanzhen_wudao",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【悟道】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_yuanzhen_wudao_NEG",
+   "skill_id": "skill_yuanzhen_wudao",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【悟道】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_yuanzhen_wudao_EDGE",
+   "skill_id": "skill_yuanzhen_wudao",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【悟道】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_yakesi_shengdun_POS",
+   "skill_id": "skill_yakesi_shengdun",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【圣盾】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_yakesi_shengdun_NEG",
+   "skill_id": "skill_yakesi_shengdun",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【圣盾】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_yakesi_shengdun_EDGE",
+   "skill_id": "skill_yakesi_shengdun",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【圣盾】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_yakesi_fuhuoshizi_POS",
+   "skill_id": "skill_yakesi_fuhuoshizi",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【复活十字】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_yakesi_fuhuoshizi_NEG",
+   "skill_id": "skill_yakesi_fuhuoshizi",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【复活十字】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_yakesi_fuhuoshizi_EDGE",
+   "skill_id": "skill_yakesi_fuhuoshizi",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【复活十字】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_yakesi_shengyou_POS",
+   "skill_id": "skill_yakesi_shengyou",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【圣佑】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_yakesi_shengyou_NEG",
+   "skill_id": "skill_yakesi_shengyou",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【圣佑】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_yakesi_shengyou_EDGE",
+   "skill_id": "skill_yakesi_shengyou",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【圣佑】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_feiji_shengguang_POS",
+   "skill_id": "skill_feiji_shengguang",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【圣光】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_feiji_shengguang_NEG",
+   "skill_id": "skill_feiji_shengguang",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【圣光】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_feiji_shengguang_EDGE",
+   "skill_id": "skill_feiji_shengguang",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【圣光】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_feiji_duoguang_POS",
+   "skill_id": "skill_feiji_duoguang",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【堕光】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_feiji_duoguang_NEG",
+   "skill_id": "skill_feiji_duoguang",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【堕光】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_feiji_duoguang_EDGE",
+   "skill_id": "skill_feiji_duoguang",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【堕光】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_feiji_moyan_POS",
+   "skill_id": "skill_feiji_moyan",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【魔焰】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_feiji_moyan_NEG",
+   "skill_id": "skill_feiji_moyan",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【魔焰】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_feiji_moyan_EDGE",
+   "skill_id": "skill_feiji_moyan",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【魔焰】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_feiji_chiyan_POS",
+   "skill_id": "skill_feiji_chiyan",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【炽焰】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_feiji_chiyan_NEG",
+   "skill_id": "skill_feiji_chiyan",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【炽焰】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_feiji_chiyan_EDGE",
+   "skill_id": "skill_feiji_chiyan",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【炽焰】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_leilong_heiming_POS",
+   "skill_id": "skill_leilong_heiming",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【黑暗与正义】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_leilong_heiming_NEG",
+   "skill_id": "skill_leilong_heiming",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【黑暗与正义】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_leilong_heiming_EDGE",
+   "skill_id": "skill_leilong_heiming",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【黑暗与正义】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_leilong_zhengyi_POS",
+   "skill_id": "skill_leilong_zhengyi",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【正义之拳】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_leilong_zhengyi_NEG",
+   "skill_id": "skill_leilong_zhengyi",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【正义之拳】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_leilong_zhengyi_EDGE",
+   "skill_id": "skill_leilong_zhengyi",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【正义之拳】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_leilong_heian_POS",
+   "skill_id": "skill_leilong_heian",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【黑暗假拳】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_leilong_heian_NEG",
+   "skill_id": "skill_leilong_heian",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【黑暗假拳】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_leilong_heian_EDGE",
+   "skill_id": "skill_leilong_heian",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【黑暗假拳】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_kahuang_xifa_POS",
+   "skill_id": "skill_kahuang_xifa",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【戏法】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_kahuang_xifa_NEG",
+   "skill_id": "skill_kahuang_xifa",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【戏法】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_kahuang_xifa_EDGE",
+   "skill_id": "skill_kahuang_xifa",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【戏法】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_kahuang_paisha_POS",
+   "skill_id": "skill_kahuang_paisha",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【牌杀】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_kahuang_paisha_NEG",
+   "skill_id": "skill_kahuang_paisha",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【牌杀】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_kahuang_paisha_EDGE",
+   "skill_id": "skill_kahuang_paisha",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【牌杀】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_kahuang_wangpai_POS",
+   "skill_id": "skill_kahuang_wangpai",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【王牌】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_kahuang_wangpai_NEG",
+   "skill_id": "skill_kahuang_wangpai",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【王牌】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_kahuang_wangpai_EDGE",
+   "skill_id": "skill_kahuang_wangpai",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【王牌】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_ni_kongjian_POS",
+   "skill_id": "skill_ni_kongjian",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【空间开发】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_ni_kongjian_NEG",
+   "skill_id": "skill_ni_kongjian",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【空间开发】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_ni_kongjian_EDGE",
+   "skill_id": "skill_ni_kongjian",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【空间开发】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_ni_boss_POS",
+   "skill_id": "skill_ni_boss",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【BOSS设计】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_ni_boss_NEG",
+   "skill_id": "skill_ni_boss",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【BOSS设计】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_ni_boss_EDGE",
+   "skill_id": "skill_ni_boss",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【BOSS设计】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_ni_jieju_POS",
+   "skill_id": "skill_ni_jieju",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【结局设定】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_ni_jieju_NEG",
+   "skill_id": "skill_ni_jieju",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【结局设定】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_ni_jieju_EDGE",
+   "skill_id": "skill_ni_jieju",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【结局设定】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_kebi_yishen_POS",
+   "skill_id": "skill_kebi_yishen",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【以身犯险】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_kebi_yishen_NEG",
+   "skill_id": "skill_kebi_yishen",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【以身犯险】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_kebi_yishen_EDGE",
+   "skill_id": "skill_kebi_yishen",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【以身犯险】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_kebi_tancha_POS",
+   "skill_id": "skill_kebi_tancha",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【探查真凶】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_kebi_tancha_NEG",
+   "skill_id": "skill_kebi_tancha",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【探查真凶】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_kebi_tancha_EDGE",
+   "skill_id": "skill_kebi_tancha",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【探查真凶】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_kebi_zhenxiang_POS",
+   "skill_id": "skill_kebi_zhenxiang",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【真相】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_kebi_zhenxiang_NEG",
+   "skill_id": "skill_kebi_zhenxiang",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【真相】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_kebi_zhenxiang_EDGE",
+   "skill_id": "skill_kebi_zhenxiang",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【真相】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_guojia_duyun_POS",
+   "skill_id": "skill_guojia_duyun",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【赌运】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_guojia_duyun_NEG",
+   "skill_id": "skill_guojia_duyun",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【赌运】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_guojia_duyun_EDGE",
+   "skill_id": "skill_guojia_duyun",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【赌运】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_guojia_duidu_POS",
+   "skill_id": "skill_guojia_duidu",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【对赌】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_guojia_duidu_NEG",
+   "skill_id": "skill_guojia_duidu",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【对赌】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_guojia_duidu_EDGE",
+   "skill_id": "skill_guojia_duidu",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【对赌】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_guojia_fanhui_POS",
+   "skill_id": "skill_guojia_fanhui",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【反悔】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_guojia_fanhui_NEG",
+   "skill_id": "skill_guojia_fanhui",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【反悔】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_guojia_fanhui_EDGE",
+   "skill_id": "skill_guojia_fanhui",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【反悔】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_qiqi_shentou_POS",
+   "skill_id": "skill_qiqi_shentou",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【渗透】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_qiqi_shentou_NEG",
+   "skill_id": "skill_qiqi_shentou",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【渗透】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_qiqi_shentou_EDGE",
+   "skill_id": "skill_qiqi_shentou",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【渗透】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_qiqi_poyi_POS",
+   "skill_id": "skill_qiqi_poyi",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【破译】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_qiqi_poyi_NEG",
+   "skill_id": "skill_qiqi_poyi",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【破译】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_qiqi_poyi_EDGE",
+   "skill_id": "skill_qiqi_poyi",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【破译】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_guangli_wanku_POS",
+   "skill_id": "skill_guangli_wanku",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【纨绔的天才】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_guangli_wanku_NEG",
+   "skill_id": "skill_guangli_wanku",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【纨绔的天才】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_guangli_wanku_EDGE",
+   "skill_id": "skill_guangli_wanku",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【纨绔的天才】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_guangli_bingdu_POS",
+   "skill_id": "skill_guangli_bingdu",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【病毒入侵】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_guangli_bingdu_NEG",
+   "skill_id": "skill_guangli_bingdu",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【病毒入侵】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_guangli_bingdu_EDGE",
+   "skill_id": "skill_guangli_bingdu",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【病毒入侵】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_ai_xingji_POS",
+   "skill_id": "skill_ai_xingji",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【星际改造】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_ai_xingji_NEG",
+   "skill_id": "skill_ai_xingji",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【星际改造】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_ai_xingji_EDGE",
+   "skill_id": "skill_ai_xingji",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【星际改造】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_jiesen_mengjing_POS",
+   "skill_id": "skill_jiesen_mengjing",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【梦境植入】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_jiesen_mengjing_NEG",
+   "skill_id": "skill_jiesen_mengjing",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【梦境植入】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_jiesen_mengjing_EDGE",
+   "skill_id": "skill_jiesen_mengjing",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【梦境植入】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_jiesen_mengyan_POS",
+   "skill_id": "skill_jiesen_mengyan",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【终极梦魇】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_jiesen_mengyan_NEG",
+   "skill_id": "skill_jiesen_mengyan",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【终极梦魇】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_jiesen_mengyan_EDGE",
+   "skill_id": "skill_jiesen_mengyan",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【终极梦魇】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_jiesen_youli_POS",
+   "skill_id": "skill_jiesen_youli",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【游离】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_jiesen_youli_NEG",
+   "skill_id": "skill_jiesen_youli",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【游离】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_jiesen_youli_EDGE",
+   "skill_id": "skill_jiesen_youli",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【游离】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_aiersi_beilun_POS",
+   "skill_id": "skill_aiersi_beilun",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【悖论】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_aiersi_beilun_NEG",
+   "skill_id": "skill_aiersi_beilun",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【悖论】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_aiersi_beilun_EDGE",
+   "skill_id": "skill_aiersi_beilun",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【悖论】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_aiersi_wufalunzheng_POS",
+   "skill_id": "skill_aiersi_wufalunzheng",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【无法论证】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_aiersi_wufalunzheng_NEG",
+   "skill_id": "skill_aiersi_wufalunzheng",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【无法论证】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_aiersi_wufalunzheng_EDGE",
+   "skill_id": "skill_aiersi_wufalunzheng",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【无法论证】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_weike_xiaofaming_POS",
+   "skill_id": "skill_weike_xiaofaming",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【小发明】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_weike_xiaofaming_NEG",
+   "skill_id": "skill_weike_xiaofaming",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【小发明】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_weike_xiaofaming_EDGE",
+   "skill_id": "skill_weike_xiaofaming",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【小发明】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_buxie_liangzi_POS",
+   "skill_id": "skill_buxie_liangzi",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【量子纠缠】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_buxie_liangzi_NEG",
+   "skill_id": "skill_buxie_liangzi",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【量子纠缠】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_buxie_liangzi_EDGE",
+   "skill_id": "skill_buxie_liangzi",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【量子纠缠】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_buxie_tansuo_POS",
+   "skill_id": "skill_buxie_tansuo",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【量子坍缩】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_buxie_tansuo_NEG",
+   "skill_id": "skill_buxie_tansuo",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【量子坍缩】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_buxie_tansuo_EDGE",
+   "skill_id": "skill_buxie_tansuo",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【量子坍缩】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_luode_zhongli_POS",
+   "skill_id": "skill_luode_zhongli",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【重力研究】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_luode_zhongli_NEG",
+   "skill_id": "skill_luode_zhongli",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【重力研究】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_luode_zhongli_EDGE",
+   "skill_id": "skill_luode_zhongli",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【重力研究】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_luode_changjing_POS",
+   "skill_id": "skill_luode_changjing",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【场景改造】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_luode_changjing_NEG",
+   "skill_id": "skill_luode_changjing",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【场景改造】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_luode_changjing_EDGE",
+   "skill_id": "skill_luode_changjing",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【场景改造】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_delong_qiandao_POS",
+   "skill_id": "skill_delong_qiandao",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【前目的地】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_delong_qiandao_NEG",
+   "skill_id": "skill_delong_qiandao",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【前目的地】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_delong_qiandao_EDGE",
+   "skill_id": "skill_delong_qiandao",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【前目的地】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_lusuozhi_dengdao_POS",
+   "skill_id": "skill_lusuozhi_dengdao",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【登岛劫掠】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_lusuozhi_dengdao_NEG",
+   "skill_id": "skill_lusuozhi_dengdao",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【登岛劫掠】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_lusuozhi_dengdao_EDGE",
+   "skill_id": "skill_lusuozhi_dengdao",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【登岛劫掠】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_zhangzhenhai_hangxing_POS",
+   "skill_id": "skill_zhangzhenhai_hangxing",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【航行技巧】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_zhangzhenhai_hangxing_NEG",
+   "skill_id": "skill_zhangzhenhai_hangxing",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【航行技巧】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_zhangzhenhai_hangxing_EDGE",
+   "skill_id": "skill_zhangzhenhai_hangxing",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【航行技巧】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_zhangzhenhai_tianhou_POS",
+   "skill_id": "skill_zhangzhenhai_tianhou",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【航海天候】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_zhangzhenhai_tianhou_NEG",
+   "skill_id": "skill_zhangzhenhai_tianhou",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【航海天候】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_zhangzhenhai_tianhou_EDGE",
+   "skill_id": "skill_zhangzhenhai_tianhou",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【航海天候】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_bodisi_zhanjian_POS",
+   "skill_id": "skill_bodisi_zhanjian",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【海军战舰】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_bodisi_zhanjian_NEG",
+   "skill_id": "skill_bodisi_zhanjian",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【海军战舰】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_bodisi_zhanjian_EDGE",
+   "skill_id": "skill_bodisi_zhanjian",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【海军战舰】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_bodisi_zhengyi_POS",
+   "skill_id": "skill_bodisi_zhengyi",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【海军正义】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_bodisi_zhengyi_NEG",
+   "skill_id": "skill_bodisi_zhengyi",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【海军正义】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_bodisi_zhengyi_EDGE",
+   "skill_id": "skill_bodisi_zhengyi",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【海军正义】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_xingqisan_songxin_POS",
+   "skill_id": "skill_xingqisan_songxin",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【送信】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_xingqisan_songxin_NEG",
+   "skill_id": "skill_xingqisan_songxin",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【送信】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_xingqisan_songxin_EDGE",
+   "skill_id": "skill_xingqisan_songxin",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【送信】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_ailisi_meihuo_POS",
+   "skill_id": "skill_ailisi_meihuo",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【魅惑】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_ailisi_meihuo_NEG",
+   "skill_id": "skill_ailisi_meihuo",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【魅惑】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_ailisi_meihuo_EDGE",
+   "skill_id": "skill_ailisi_meihuo",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【魅惑】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_ailisi_meisha_POS",
+   "skill_id": "skill_ailisi_meisha",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【媚杀】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_ailisi_meisha_NEG",
+   "skill_id": "skill_ailisi_meisha",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【媚杀】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_ailisi_meisha_EDGE",
+   "skill_id": "skill_ailisi_meisha",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【媚杀】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_boni_keeper_dengta_POS",
+   "skill_id": "skill_boni_keeper_dengta",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【灯塔】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_boni_keeper_dengta_NEG",
+   "skill_id": "skill_boni_keeper_dengta",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【灯塔】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_boni_keeper_dengta_EDGE",
+   "skill_id": "skill_boni_keeper_dengta",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【灯塔】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_boni_keeper_zhiyin_POS",
+   "skill_id": "skill_boni_keeper_zhiyin",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【指引】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_boni_keeper_zhiyin_NEG",
+   "skill_id": "skill_boni_keeper_zhiyin",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【指引】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_boni_keeper_zhiyin_EDGE",
+   "skill_id": "skill_boni_keeper_zhiyin",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【指引】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_boseixi_yexin_POS",
+   "skill_id": "skill_boseixi_yexin",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【野心】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_boseixi_yexin_NEG",
+   "skill_id": "skill_boseixi_yexin",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【野心】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_boseixi_yexin_EDGE",
+   "skill_id": "skill_boseixi_yexin",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【野心】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_boseixi_haiwang_POS",
+   "skill_id": "skill_boseixi_haiwang",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【海王】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_boseixi_haiwang_NEG",
+   "skill_id": "skill_boseixi_haiwang",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【海王】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_boseixi_haiwang_EDGE",
+   "skill_id": "skill_boseixi_haiwang",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【海王】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_boseixi_tianwang_POS",
+   "skill_id": "skill_boseixi_tianwang",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【天王】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_boseixi_tianwang_NEG",
+   "skill_id": "skill_boseixi_tianwang",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【天王】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_boseixi_tianwang_EDGE",
+   "skill_id": "skill_boseixi_tianwang",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【天王】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_boseixi_mingwang_POS",
+   "skill_id": "skill_boseixi_mingwang",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【冥王】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_boseixi_mingwang_NEG",
+   "skill_id": "skill_boseixi_mingwang",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【冥王】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_boseixi_mingwang_EDGE",
+   "skill_id": "skill_boseixi_mingwang",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【冥王】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "skill_boseixi_daozhu_POS",
+   "skill_id": "skill_boseixi_daozhu",
+   "kind": "positive",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在我的合法时点发动【岛主】，按正例路径完成选择",
+   "expect": {
+    "skill.state": "Ready",
+    "skill.reason": "",
+    "resolved": true
+   }
+  },
+  {
+   "case": "skill_boseixi_daozhu_NEG",
+   "skill_id": "skill_boseixi_daozhu",
+   "kind": "negative",
+   "given": {
+    "phase": "NOT_PLAY",
+    "self_hand": 4,
+    "target_hand": 3,
+    "target_hp": 3,
+    "legal_targets": 1
+   },
+   "when": "在非合法时点尝试发动【岛主】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason": "只能在出牌阶段发动",
+    "resolved": false
+   }
+  },
+  {
+   "case": "skill_boseixi_daozhu_EDGE",
+   "skill_id": "skill_boseixi_daozhu",
+   "kind": "boundary",
+   "given": {
+    "phase": "PLAY",
+    "self_hand": 0,
+    "target_hand": 0,
+    "target_hp": 1,
+    "legal_targets": 0
+   },
+   "when": "极端边界：0 手牌 / 1 血 / 无合法目标时尝试发动【岛主】",
+   "expect": {
+    "skill.state": "Blocked",
+    "skill.reason_nonempty": true,
+    "no_exception": true
+   }
+  },
+  {
+   "case": "DUEL_POS_01",
+   "skill_id": "skill_jielun_juedou",
+   "kind": "positive",
+   "given": {
+    "self": {
+     "hand": 3
+    },
+    "target": {
+     "hand": 4,
+     "hp": 3
+    },
+    "phase": "PLAY"
+   },
+   "when": "弃 1 张手牌，视为对目标使用【真理交锋】，目标打出 2 张【开火】",
+   "expect": {
+    "target.hp": 3,
+    "target.hand": 2,
+    "log": [
+     "USE_AS CARD_TRUTH_DUEL",
+     "PLAY 2",
+     "NO_DAMAGE"
+    ]
+   }
+  },
+  {
+   "case": "DUEL_NEG_01",
+   "skill_id": "skill_jielun_juedou",
+   "kind": "negative",
+   "given": {
+    "self": {
+     "hand": 3
+    },
+    "target": {
+     "hand": 2,
+     "hp": 3
+    },
+    "phase": "PLAY"
+   },
+   "when": "视为使用【真理交锋】，目标只打出 1 张【开火】",
+   "expect": {
+    "target.hp": 2,
+    "target.hand": 0,
+    "log": [
+     "DAMAGE 1"
+    ]
+   }
+  },
+  {
+   "case": "DUEL_EDGE_01",
+   "skill_id": "skill_jielun_juedou",
+   "kind": "boundary",
+   "given": {
+    "self": {
+     "hand": 3
+    },
+    "target": {
+     "hand": 0,
+     "hp": 1
+    },
+    "phase": "PLAY"
+   },
+   "when": "视为使用【真理交锋】，目标 0 手牌选择不响应",
+   "expect": {
+    "target.hp": 0,
+    "target.hand": 0,
+    "log": [
+     "DAMAGE 1",
+     "DISCARD_SKIPPED_NO_HAND"
+    ]
+   }
+  },
+  {
+   "case": "VINE_POS_01",
+   "skill_id": "EQ_VINE_ARMOR",
+   "kind": "positive",
+   "given": {
+    "self": {
+     "equip": "vine_armor"
+    },
+    "source": {
+     "hand": [
+      "normal_strike"
+     ]
+    },
+    "phase": "PLAY"
+   },
+   "when": "对穿藤蔓护甲者使用普通开火（无属性）",
+   "expect": {
+    "target.hp_delta": 0,
+    "log": [
+     "NULLIFY NORMAL_STRIKE"
+    ]
+   }
+  },
+  {
+   "case": "VINE_NEG_01",
+   "skill_id": "EQ_VINE_ARMOR",
+   "kind": "negative",
+   "given": {
+    "self": {
+     "equip": "vine_armor"
+    },
+    "source": {
+     "hand": [
+      "fire_strike"
+     ]
+    },
+    "phase": "PLAY"
+   },
+   "when": "对穿藤蔓护甲者使用强力开火（火焰属性）",
+   "expect": {
+    "target.hp_delta": -2,
+    "log": [
+     "DAMAGE 2 FIRE"
+    ]
+   }
+  },
+  {
+   "case": "VINE_EDGE_01",
+   "skill_id": "EQ_VINE_ARMOR",
+   "kind": "boundary",
+   "given": {
+    "self": {
+     "equip": "vine_armor",
+     "hp": 1
+    },
+    "source": {
+     "hand": [
+      "thunder_strike"
+     ]
+    },
+    "phase": "PLAY"
+   },
+   "when": "1 血穿藤蔓护甲者挨电击（雷电属性）",
+   "expect": {
+    "target.hp_delta": -1,
+    "log": [
+     "DAMAGE 1 THUNDER",
+     "NOT_NULLIFIED"
+    ]
+   }
+  }
+ ]
+}

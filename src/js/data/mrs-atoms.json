@@ -1,0 +1,42 @@
+{
+  "version": "1.0",
+  "note": "MRS L1 原子动作表（28 个）+ L2 时点枚举（23 个），以文档第 3/4 节实际枚举列表为准（正文 20/22/26 为笔误）。Spec 里不允许出现表外动作或表外时点。",
+  "actions": [
+    { "op": "USE", "semantics": "使用一张牌", "params": ["card", "target", "from"] },
+    { "op": "PLAY", "semantics": "打出一张牌（响应）", "params": ["card", "by"] },
+    { "op": "USE_AS", "semantics": "视为使用某牌", "params": ["asCard", "on", "by"] },
+    { "op": "DISCARD", "semantics": "弃置", "params": ["who", "from", "count", "chooser"] },
+    { "op": "DRAW", "semantics": "摸牌", "params": ["who", "count", "source"] },
+    { "op": "GAIN", "semantics": "获得", "params": ["who", "from", "zone", "count"] },
+    { "op": "GIVE", "semantics": "交给", "params": ["from", "to", "card"] },
+    { "op": "RECOVER", "semantics": "回复体力", "params": ["who", "amount"] },
+    { "op": "LOSE_HP", "semantics": "失去体力", "params": ["who", "amount"] },
+    { "op": "DAMAGE", "semantics": "造成伤害", "params": ["from", "to", "amount", "attr"] },
+    { "op": "PREVENT_DAMAGE", "semantics": "防止伤害", "params": ["filter", "to"] },
+    { "op": "CANCEL", "semantics": "抵消一张牌", "params": ["card", "by"] },
+    { "op": "NULLIFY", "semantics": "令对某角色无效", "params": ["card", "to"] },
+    { "op": "JUDGE", "semantics": "判定", "params": ["who", "branch"] },
+    { "op": "PINDian", "semantics": "拼点", "params": ["a", "b", "winCondition"] },
+    { "op": "TURN_OVER", "semantics": "横置", "params": ["who"] },
+    { "op": "RESET", "semantics": "重置", "params": ["who"] },
+    { "op": "FLIP", "semantics": "翻面", "params": ["who"] },
+    { "op": "SKIP_PHASE", "semantics": "跳过阶段", "params": ["who", "phase"] },
+    { "op": "MODIFY_DISTANCE", "semantics": "距离修正", "params": ["who", "value"] },
+    { "op": "MODIFY_RANGE", "semantics": "范围修正", "params": ["who", "value"] },
+    { "op": "MODIFY_QUOTA", "semantics": "改使用次数上限", "params": ["card", "value"] },
+    { "op": "EXTRA_TARGET", "semantics": "额外指定目标", "params": ["count"] },
+    { "op": "VIEW", "semantics": "观看", "params": ["who", "zone", "count"] },
+    { "op": "REVEAL", "semantics": "展示", "params": ["who", "zone", "count"] },
+    { "op": "LIMIT_HAND", "semantics": "手牌上限修正", "params": ["who", "value"] },
+    { "op": "CHOOSE", "semantics": "由某人选择一项", "params": ["chooser", "options"] },
+    { "op": "BRANCH", "semantics": "按条件分支", "params": ["chooser", "options"] }
+  ],
+  "timings": [
+    "TURN_START", "PHASE_PREPARE", "PHASE_JUDGE", "PHASE_DRAW", "PHASE_PLAY",
+    "PHASE_DISCARD", "PHASE_END", "TURN_END", "ON_USE_CARD", "AFTER_USE_CARD",
+    "ON_BECOME_TARGET", "AFTER_BECOME_TARGET", "ON_DAMAGE_DEAL", "AFTER_DAMAGE_DEAL",
+    "ON_DAMAGE_TAKE", "AFTER_DAMAGE_TAKE", "ON_DYING", "ON_DEATH",
+    "BEFORE_JUDGE", "AFTER_JUDGE", "ON_RESPOND", "ON_EQUIP_CHANGE", "PASSIVE_ALWAYS"
+  ],
+  "quota_enum": ["ONCE_PER_PHASE", "ONCE_PER_ROUND", "ONCE_PER_GAME", "ONCE_PER_TURN", "UNLIMITED"]
+}
