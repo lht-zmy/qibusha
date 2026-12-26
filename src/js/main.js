@@ -321,7 +321,7 @@
         var roleCn = (QBS.Core && QBS.Core.Data && QBS.Core.Data.lang && QBS.Core.Data.lang.identities) || {};
         var RESULT_CN = { WIN: '胜', LOSE: '负', DRAW: '平' };
         rosterHtml = '<div class="qbs-result-roster">' + rawGame.players.map(function (rp) {
-          var rn = roleCn[rp.role] || '';
+          var rn = isDuel ? '单挑' : (roleCn[rp.role] || '');
           var res = RESULT_CN[rp.result] || '—';
           return '<div class="qbs-result-row' + (rp.id === selfSlot ? ' is-self' : '') + '">' +
             '<span>' + escText(rp.heroName || '') + (rp.id === selfSlot ? '（你）' : '') + '</span>' +

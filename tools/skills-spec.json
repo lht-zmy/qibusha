@@ -1331,7 +1331,7 @@
   },
   {
    "hero_index": 26,
-   "hero_name": "郭嘉",
+   "hero_name": "郭杰",
    "skill_name": "赌运",
    "skill_id": "skill_guojia_duyun",
    "trigger": "TURN_START",
@@ -1360,7 +1360,7 @@
   },
   {
    "hero_index": 26,
-   "hero_name": "郭嘉",
+   "hero_name": "郭杰",
    "skill_name": "对赌",
    "skill_id": "skill_guojia_duidu",
    "trigger": "PHASE_START",
@@ -1382,7 +1382,7 @@
   },
   {
    "hero_index": 26,
-   "hero_name": "郭嘉",
+   "hero_name": "郭杰",
    "skill_name": "反悔",
    "skill_id": "skill_guojia_fanhui",
    "trigger": "BEFORE_JUDGE_EFFECT",
@@ -1938,7 +1938,7 @@
   },
   {
    "hero_index": 41,
-   "hero_name": "波尼",
+   "hero_name": "波妮",
    "skill_name": "灯塔",
    "skill_id": "skill_boni_keeper_dengta",
    "trigger": "AFTER_DAMAGE",
@@ -1954,7 +1954,7 @@
   },
   {
    "hero_index": 41,
-   "hero_name": "波尼",
+   "hero_name": "波妮",
    "skill_name": "指引",
    "skill_id": "skill_boni_keeper_zhiyin",
    "trigger": "BECOME_TARGET",
