@@ -372,6 +372,8 @@
       legalT && legalT[String(p.id)] ? 'is-legal-target' : ''].join(' ');
   }
   function playerSeatHtml(p, state, idx, legalT, slotCfg) {
+    // 自我面板固定由 CSS 布局在左下角（不读模板坐标，避免内联样式覆盖 V3 视觉布局）
+    if (p.id === state.self) slotCfg = null;
     var identCls = p.identity ? 'ident-' + esc(p.identity) : 'ident-unknown';
     return '<div class="' + seatClasses(p, state, idx, legalT) + '" data-pid="' + p.id + '"' +
       slotStyle(slotCfg) + '>' +
@@ -456,9 +458,8 @@
   }
   function playHtml(state) {
     var top = state.discardTop;
-    var out = top ? tallGameHtml(top, 'play') : '<div class="card-slot play-slot"><div class="slot-art"></div></div>';
-    for (var i = 1; i < 3; i++) out += '<div class="card-slot play-slot"><div class="slot-art"></div></div>';
-    return out;
+    // 牌桌只保留一个出牌位：有牌亮牌，无牌为低对比虚位，避免三个大空框占满桌面
+    return top ? tallGameHtml(top, 'play') : '<div class="card-slot play-slot"><div class="slot-art"></div></div>';
   }
 
   /* ---------- 深墨蓝宝石手牌 ---------- */
@@ -1045,17 +1046,18 @@
       var n = leaving[uid];
       if (n && n.parentNode === scroll) scroll.appendChild(n);
     });
-    var ANGLE = { 1: 0, 2: 10, 3: 16, 4: 22, 5: 28, 6: 32, 7: 36, 8: 40, 9: 42, 10: 44 };
-    var DROP = { 1: 0, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 7: 28, 8: 32, 9: 38, 10: 44 };
+    var ANGLE = { 1: 0, 2: 8, 3: 13, 4: 18, 5: 22, 6: 26, 7: 29, 8: 32, 9: 34, 10: 36 };
+    var DROP = { 1: 0, 2: 6, 3: 9, 4: 12, 5: 15, 6: 18, 7: 21, 8: 24, 9: 27, 10: 30 };
     var keep = {};
     var ordered = [];
     var nTotal = hand.length;
     var n = Math.min(nTotal, 10);
-    var dx = n <= 1 ? 0 : Math.min(126, 900 / (n - 1));
+    // 扇形收拢：最大展开宽度 740，避免与左下自我面板、右下结束按钮相撞；牌多时整体略缩
+    var dx = n <= 1 ? 0 : Math.min(110, 740 / (n - 1));
     var dTheta = n <= 1 ? 0 : ANGLE[n] / (n - 1);
     var uMax = (n - 1) / 2;
     var K = uMax ? DROP[n] / (uMax * uMax) : 0;
-    var fanScale = 1;
+    var fanScale = n >= 9 ? 0.92 : (n >= 7 ? 0.96 : 1);
     if (refs.fanExtra) {
       refs.fanExtra.style.display = nTotal > 10 ? 'flex' : 'none';
       if (nTotal > 10) setText(refs.fanExtra, '+' + (nTotal - 10));

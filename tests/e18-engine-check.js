@@ -53,26 +53,30 @@ ok(!!p0.skillId && c0Hero.skills.indexOf(p0.skillId) >= 0, '座位 0 skillId 属
 console.log('  [info] 在场英雄技能总数=' + expectedPresent + '，注册条目=' + allEntries.length);
 
 /* ---- A2: 主动技能真实效果 ---- */
+// AI 决策带随机性，且座位 0 可能因判定类延时锦囊跳过出牌阶段；多开几局直到座位 0 拿到出牌阶段
 var foundSkill = false, skillEvidence = '';
-for (var step = 0; step < 60 && !foundSkill; step++) {
-  var st = g.getState(0);
-  if (st.gameOver) break;
-  var pid = st.pending ? st.pending.pid : st.current;
-  if (pid === 0 && st.pending && st.pending.type === 'play') {
-    var act = (st.legal || []).filter(function (a) { return a.type === 'skill'; })[0];
-    if (act) {
-      var before = JSON.stringify({ flags: g.raw.flags.manualSkillUsed, dodge: g.raw.flags.dodgeRequired });
-      g.step(act);
-      var after = JSON.stringify({ flags: g.raw.flags.manualSkillUsed, dodge: g.raw.flags.dodgeRequired });
-      foundSkill = true;
-      skillEvidence = 'skillId=' + act.skillId + ', cardUid=' + act.cardUid + ', changed=' + (before !== after);
-      ok(before !== after, '主动技能结算产生真实状态变化', skillEvidence);
-      ok(!(g.getState(0).legal || []).some(function (a) { return a.type === 'skill' && a.skillId === act.skillId; }),
-         '同一回合主动技不重复生成按钮');
-    } else g.step({ type: 'pass', pid: 0 });
-  } else {
-    var s2 = g.getState(pid);
-    g.step(AI.aiDecide(s2, pid, 2));
+for (var attempt = 0; attempt < 30 && !foundSkill; attempt++) {
+  var ag = Core.newGame({ mode: 'identity5', humanHeroId: 's1_cowboy', seed: 12345 + attempt });
+  for (var step = 0; step < 420 && !foundSkill; step++) {
+    var st = ag.getState(0);
+    if (st.gameOver) break;
+    var pid = st.pending ? st.pending.pid : st.current;
+    if (pid === 0 && st.pending && st.pending.type === 'play') {
+      var act = (st.legal || []).filter(function (a) { return a.type === 'skill'; })[0];
+      if (act) {
+        var before = JSON.stringify({ flags: ag.raw.flags.manualSkillUsed, dodge: ag.raw.flags.dodgeRequired });
+        ag.step(act);
+        var after = JSON.stringify({ flags: ag.raw.flags.manualSkillUsed, dodge: ag.raw.flags.dodgeRequired });
+        foundSkill = true;
+        skillEvidence = 'attempt=' + attempt + ', skillId=' + act.skillId + ', cardUid=' + act.cardUid + ', changed=' + (before !== after);
+        ok(before !== after, '主动技能结算产生真实状态变化', skillEvidence);
+        ok(!(ag.getState(0).legal || []).some(function (a) { return a.type === 'skill' && a.skillId === act.skillId; }),
+           '同一回合主动技不重复生成按钮');
+      } else ag.step({ type: 'pass', pid: 0 });
+    } else {
+      var s2 = ag.getState(pid);
+      ag.step(AI.aiDecide(s2, pid, 2));
+    }
   }
 }
 ok(foundSkill, '主动技能可在真实对局中发动', skillEvidence);

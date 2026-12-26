@@ -390,7 +390,9 @@
         preventDamage: {}, rangeMod: {}, rangeOverride: {}, distMod: {},
         canUseStrike: {}, canUseTrick: {}, skippedDraw: {}, skippedPlay: {},
         usedSkills: {}, manualSkillUsed: {}, revealedHands: {}, dodgeRequired: {}, ignoreArmor: {},
-        ignoreDistance: {}, ignoreStrikeLimit: {}, banUse: {}
+        ignoreDistance: {}, ignoreStrikeLimit: {}, banUse: {},
+        playedTurn: {}, healedTurn: {}, usedLastTurn: {}, everUsedSkills: {},
+        optionSets: {}, choiceSeq: {}, declaredFor: {}
       },
       judgeQueue: [],
       judgeModifiers: [],
@@ -862,6 +864,8 @@
       p.hp = Math.max(0, Math.min(p.maxHp, p.hp + ctx.delta));
       var actual = p.hp - before;
       if (actual !== 0) {
+        if (actual < 0) p.flags.cumHpLost = Number(p.flags.cumHpLost || 0) + (-actual);
+        if (actual > 0) { g.flags.healedTurn = g.flags.healedTurn || {}; g.flags.healedTurn[pid] = true; }
         ruleLog('HP_CHANGE', { dst: pid, value: actual, type: ctx.delta > 0 ? 'heal' : 'lose',
                                src: meta && meta.source, by: meta && meta.by });
         if (!ctx.maskListeners) trigger(TIMING.ON_HP_CHANGE, {
@@ -1288,6 +1292,13 @@
     }
     function prepareTurn() {
       var pid = g.current;
+      // 准备阶段技能可能弹出选择/响应而中途暂停；恢复推进时不能重复执行整个回合开始流程
+      if (g._prepPaused) {
+        g._prepPaused = false;
+        g.phase = 'judge';
+        trigger(TIMING.PHASE_START, { pid: pid, phase: g.phase });
+        return;
+      }
       if (g.players[pid].skipNextTurn || g.players[pid].flipped) {
         g.players[pid].skipNextTurn = false;
         g.players[pid].flipped = false;
@@ -1301,6 +1312,8 @@
       g.flags.strikeUsed[pid] = 0;
       g.flags.strikeLimit[pid] = 1;
       g.flags.wineUsed[pid] = false;
+      g.flags.playedTurn[pid] = 0;
+      g.flags.healedTurn[pid] = false;
       g.flags.damageBonus[pid] = 0;
       g.flags.extraTargets[pid] = 0;
       g.flags.noDodge[pid] = false;
@@ -1313,7 +1326,12 @@
       invalidateDistance();
       emit('turnStart', { pid: pid, round: g.round });
       ruleLog('TURN_START', { src: pid });
+      g.phase = 'prepare';
       trigger(TIMING.TURN_START, { pid: pid });
+      if (g.resp.length || g.pending) { g._prepPaused = true; syncPending(); return; }
+      // 准备阶段固定入口（共舞 / 藤蔓 / 堕光 等 phase==prepare 的技能）
+      trigger(TIMING.PHASE_START, { pid: pid, phase: 'prepare' });
+      if (g.resp.length || g.pending) { g._prepPaused = true; syncPending(); return; }
       g.phase = 'judge';
       trigger(TIMING.PHASE_START, { pid: pid, phase: g.phase });
     }
@@ -1339,6 +1357,7 @@
     }
     function endPhase() {
       trigger(TIMING.TURN_END, { pid: g.current });
+      g.flags.usedLastTurn[g.current] = Number(g.flags.playedTurn[g.current] || 0) > 0;
       var next = nextAlive(g.current);
       if (next <= g.current) {
         g.round++;
@@ -1406,34 +1425,51 @@
     }
     function manualSkillCard(pid, spec) {
       var p = g.players[pid];
-      if (!Cards || !Cards.canPlay) return null;
-      // 代价为弃置/交出/失去手牌时，任意手牌均可作为代价锚点，不要求该牌“可打出”
-      if (requiredHandCost(spec.cost) > 0) {
-        for (var k = 0; k < p.hand.length; k++) {
-          var costCard = p.hand[k];
-          var costCtx = { card: costCard, targets: [], target: null, pid: pid, actor: pid, source: pid };
-          if (Skills && Skills.evalCond && !Skills.evalCond(spec.condition, g, api, pid, costCtx)) continue;
-          // 技能目标由技能规范决定，代价牌的 targetsFor 不适用；提供全部存活其他角色供 SkillUX 选择
-          var costTargets = alivePlayers().filter(function (t) { return t !== pid; })
-            .map(function (t) { return t.id; });
-          return { cardUid: costCard.card_id, targets: costTargets, isCost: true };
+      if (!p || p.dead) return null;
+      var cond = String(spec.condition || '');
+      var cost = String(spec.cost || '');
+      var allTargets = alivePlayers().filter(function (t) { return t !== pid; })
+        .map(function (t) { return t.id; });
+      // 代价为交出装备：身上没有装备直接不可发动
+      if (/^give_equip/.test(cost)) {
+        var hasEq = false;
+        for (var ek in p.equip) if (p.equip[ek]) hasEq = true;
+        if (!hasEq) return null;
+      }
+      var need = requiredHandCost(spec.cost);
+      if (need > 0 && p.hand.length < need) return null;
+      // 「将一张手牌当【开火】使用」类代价：手上必须有一张牌
+      if (/^use_card_as:/.test(cost) && p.hand.length < 1) return null;
+      // 1) 条件依赖牌面（card./played./used.）：从手牌中找一张可打出且有目标的牌作锚点
+      if (/\b(card|played|used)\./.test(cond)) {
+        if (!Cards || !Cards.canPlay) return null;
+        for (var i = 0; i < p.hand.length; i++) {
+          var c = p.hand[i];
+          if (!Cards.canPlay(g, api, pid, c)) continue;
+          var targets = (Cards.targetsFor && Cards.targetsFor(g, api, pid, c)) || [];
+          if (!targets.length) continue;
+          var cctx = { card: c, targets: targets, target: targets[0], pid: pid, actor: pid, source: pid };
+          if (Skills && Skills.evalCond && !Skills.evalCond(cond, g, api, pid, cctx)) continue;
+          return { cardUid: c.card_id, targets: allTargets.length ? allTargets : targets, isCost: false };
         }
         return null;
       }
-      for (var i = 0; i < p.hand.length; i++) {
-        var c = p.hand[i];
-        if (!Cards.canPlay(g, api, pid, c)) continue;
-        var targets = (Cards.targetsFor && Cards.targetsFor(g, api, pid, c)) || [];
-        if (!targets.length) continue;
-        var ctx = { card: c, targets: targets, target: targets[0], pid: pid, actor: pid, source: pid };
-        if (Skills && Skills.evalCond && Skills.evalCond(spec.condition, g, api, pid, ctx)) {
-          // 技能目标由技能规范决定，提供全部存活其他角色供 SkillUX 选择
-          var allTargets = alivePlayers().filter(function (t) { return t !== pid; })
-            .map(function (t) { return t.id; });
-          return { cardUid: c.card_id, targets: allTargets.length ? allTargets : targets };
-        }
+      // 2) 其余出牌阶段主动技不要求手牌锚点（代价、目标都由技能规范决定）
+      var anchorCard = p.hand.length ? p.hand[0] : null;
+      var ctx = { card: anchorCard, targets: allTargets.length ? allTargets : [pid],
+                  target: allTargets.length ? allTargets[0] : pid, pid: pid, actor: pid, source: pid };
+      var condOk = false;
+      if (/declared_for\(tgt\)/.test(cond)) {
+        // 需逐个候选目标检查（已声明过身份的目标不可再选）
+        condOk = allTargets.some(function (t2) {
+          ctx.target = t2;
+          return Skills.evalCond(cond, g, api, pid, ctx);
+        });
+      } else {
+        condOk = !!Skills && Skills.evalCond(cond, g, api, pid, ctx);
       }
-      return null;
+      if (!condOk) return null;
+      return { cardUid: null, targets: allTargets.length ? allTargets : [pid], isCost: false };
     }
     var MISSING_SKILL_FIELDS = ['usable_phase', 'frequency', 'max_times', 'targets', 'options',
       'condition_text', 'description', 'effect_hint'];
@@ -1459,16 +1495,14 @@
       ACTIVE: '主动技', TRIGGERED: '触发技', LOCKED: '锁定技',
       LIMITED: '限定技', AWAKEN: '觉醒技'
     };
-    // 统一主动技判定：skills-spec.json 的 manual 字段普遍缺失，需按阶段/代价/效果保守推断
+    // 统一主动技判定：与五管线分类保持同一口径 —— 管线 A（出牌阶段主动技）即可手动发动，
+    // 不再用「代价/效果关键词」猜测（此前漏判 15 条，导致无法点击或被阶段自动触发）。
     function isManualSkill(spec) {
       if (!spec) return false;
       if (spec.type === 'locked' || spec.type === 'awakening') return false;
+      if (spec.trigger === 'GAME_START') return false;
       if (spec.manual === true || spec.trigger === 'BEFORE_USE_CARD') return true;
-      if (!/phase==play/.test(String(spec.condition || ''))) return false;
-      var cost = String(spec.cost || '');
-      if (cost && cost !== 'none' && /discard|give_equip|lose_hp|max_hp|remove_marker|hand/.test(cost)) return true;
-      var effs = spec.effects || [];
-      return effs.some(function (e) { return /^EFF_CHOICE:/.test(e) || /^EFF_ADD_MARKER:/.test(e); });
+      return pipelineOf(spec) === 'A';
     }
     Core.isManualSkill = isManualSkill;
     // 管线 E 判据（唯一入口 Core.isStageEntrySkill）：固定阶段入口 = 非锁定/非觉醒，
@@ -1613,7 +1647,10 @@
           timingOk = !g.gameOver && canPlayPhase && lordSkillActive(pid, sid);
           quotaOk = manualSkillReady(pid, sid) && limitOk;
           var need = requiredHandCost(spec.cost);
-          costOk = need <= p.hand.length;
+          var needEquip = /^give_equip/.test(String(spec.cost || ''));
+          var hasEquip = false;
+          for (var q in p.equip) if (p.equip[q]) hasEquip = true;
+          costOk = need <= p.hand.length && (!needEquip || hasEquip);
           var act = legalMap[sid];
           conditionOk = !!act;
           if (!lordSkillActive(pid, sid)) { reason = '身份限定技能，当前身份不可发动'; reasonCode = 'NOT_LORD'; }
@@ -1623,7 +1660,8 @@
             reason = domain === Core.LIMIT.PER_GAME ? '本局已使用' : '本阶段已使用';
             reasonCode = 'QUOTA_USED';
           } else if (!costOk) {
-            reason = need === 1 ? '手牌不足，需弃 1 张' : ('手牌不足，需弃 ' + need + ' 张');
+            reason = needEquip && !hasEquip ? '装备区没有可交出的装备' :
+              (need === 1 ? '手牌不足，需弃 1 张' : ('手牌不足，需弃 ' + need + ' 张'));
             reasonCode = 'COST_UNPAYABLE';
           } else if (!conditionOk) {
             reason = '当前没有可指定的角色'; reasonCode = 'NO_LEGAL_TARGET';
@@ -1865,6 +1903,12 @@
           var card = uid ? handCard(pid, uid) : null;
           var targets = (action.targets && action.targets.length) ? action.targets : anchor.targets;
           g.flags.manualSkillUsed[pid][sid] = true;
+          g.flags.everUsedSkills = g.flags.everUsedSkills || {};
+          g.flags.everUsedSkills[pid] = g.flags.everUsedSkills[pid] || {};
+          g.flags.everUsedSkills[pid][sid] = true;
+          g.flags.usedSkills = g.flags.usedSkills || {};
+          g.flags.usedSkills[pid] = g.flags.usedSkills[pid] || {};
+          g.flags.usedSkills[pid][sid] = true;
           consumeLimit(pid, sid, spec.limit_domain);
           ruleLog('SKILL', { src: pid, extra: sid });
           emit('skill', { pid: pid, skill_id: sid, name: skillText(sid) });
@@ -1909,7 +1953,7 @@
         duel: g.duel, log: g.log, distanceCache: {}, flags: g.flags,
         judgeQueue: g.judgeQueue, judgeModifiers: [], lastJudge: g.lastJudge,
         _judgeSeq: g._judgeSeq, _cb: {}, _cbId: g._cbId, _stackSeq: g._stackSeq,
-        _seenGameStart: g._seenGameStart, stats: g.stats
+        _seenGameStart: g._seenGameStart, stats: g.stats, _prepKey: g._prepKey, _prepPaused: g._prepPaused
       }));
     }
     function restoreState(snap) {
@@ -1917,7 +1961,7 @@
                   'resp', 'dying', 'gameOver', 'winner', 'winnerFaction', 'winnerPid', 'mode',
                   'seatCount', 'duelBalance', 'firstPlayer', 'playerCount', 'duel', 'log', 'flags',
                   'judgeQueue', 'judgeModifiers', 'lastJudge', '_judgeSeq', '_cb',
-                  '_cbId', '_stackSeq', '_seenGameStart', 'stats'];
+                  '_cbId', '_stackSeq', '_seenGameStart', 'stats', '_prepKey', '_prepPaused'];
       keys.forEach(function (k) {
         if (snap[k] !== undefined) g[k] = JSON.parse(JSON.stringify(snap[k]));
       });

@@ -144,10 +144,22 @@
   }
   function decidePlay(state, pid, level) {
     // Manual active skills are bounded once per turn by the engine.
-    var manual = (state.legal || []).filter(function (a) { return a.type === 'skill' && a.cardUid; });
+    var manual = (state.legal || []).filter(function (a) { return a.type === 'skill'; });
     if (manual.length) {
       var chosenSkill = chooseManualSkill(state, pid, level, manual);
-      if (chosenSkill) return chosenSkill;
+      if (chosenSkill) {
+        // 主动技目标：从合法目标里挑一个（优先选敌方/低体力者），不要把所有候选一并传给引擎
+        var sTs = chosenSkill.targets || [];
+        if (sTs.length > 1) {
+          var sBest = sTs[0], sBestScore = -999;
+          for (var si = 0; si < sTs.length; si++) {
+            var ssc = scoreTarget(state, pid, sTs[si], level) + (level >= 3 ? 0 : rnd() * 2);
+            if (ssc > sBestScore) { sBestScore = ssc; sBest = sTs[si]; }
+          }
+          return Object.assign({}, chosenSkill, { targets: [sBest] });
+        }
+        return chosenSkill;
+      }
     }
     var legal = (state.legal || []).filter(function (a) { return a.type === 'play'; });
     if (!legal.length) return { type: 'pass', pid: pid };

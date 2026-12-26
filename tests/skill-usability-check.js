@@ -88,7 +88,7 @@ async function main() {
           while (!g.raw.gameOver && steps < 600) {
             const pid = g.raw.pending ? g.raw.pending.pid : g.raw.current;
             const st = g.getState(pid);
-            const m = (st.legal || []).filter(a => a.type === 'skill' && a.cardUid);
+            const m = (st.legal || []).filter(a => a.type === 'skill');
             if (pid === 1) manualOffers += m.length;
             const act = QBS.AI.aiDecide(st, pid, lv);
             if (pid === 1 && act && act.type === 'skill') uses++;

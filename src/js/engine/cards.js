@@ -307,6 +307,8 @@
                 extra_targets: [], force_damage: false };
 
     // Stage 1: DECLARE
+    g.flags.playedTurn = g.flags.playedTurn || {};
+    g.flags.playedTurn[actor] = Number(g.flags.playedTurn[actor] || 0) + 1;
     api.ruleLog('USE_CARD', { src: actor, by: 'card:' + card.card_id, extra: d.effect_id });
     api.trigger(TIMING.BEFORE_USE_CARD, ctx);
     if (ctx.cancelled) { api.ruleLog('USE_CANCELLED', { src: actor, by: 'card:' + card.card_id }); return; }

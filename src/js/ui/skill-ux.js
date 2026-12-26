@@ -210,6 +210,25 @@
   };
 
   /* ---------- Parameter derivation (only from existing spec definitions) ---------- */
+  // 选项枚举键 → 中文按钮文案（仅影响展示，回传引擎的仍是规范枚举键）
+  var OPTION_LABEL = {
+    RESPOND: '响应', DECLINE: '放弃', DRAW2: '摸两张牌', EACH_DRAW1: '各摸一张牌',
+    TAKE_HAND: '获得其一张手牌', DISCARD_LOSE_HP: '弃一张手牌，令其失去1点体力',
+    PLACE_CLUE: '放置线索', TAKE_AND_PLACE: '取一张牌并放置线索',
+    DISCARD2: '弃两张牌', DAMAGE1: '造成1点伤害', DRAW3: '摸三张牌',
+    GIVE_2_HAND: '交给你两张手牌', GIVE_1_EQUIP: '交给你一张装备牌',
+    CONTEST: '对抗', PASS: '放弃', WOOD: '木材', STONE: '石料',
+    HEAL_WOOD2: '回复1点体力（移去2木材）', DRAW_STONE2: '摸两张牌（移去2石料）', FORT_WOOD3_STONE3: '建造要塞',
+    SCAN: '扫描', ATTACK: '攻击', HEAL: '治疗', EAGLE: '老鹰', SNAKE: '毒蛇', ELEPHANT: '大象',
+    MISSILE: '飞弹', BLAST: '爆裂', TORRENT: '洪流', EXPLOSION: '爆炸',
+    DAMAGE2: '造成2点伤害', HEAL2: '回复2点体力', SWEET_DREAM: '美梦', NIGHTMARE: '噩梦',
+    TIME: '时间悖论', TECH: '科技悖论', LIFE: '生命悖论', SPACE: '空间悖论', GRAVITY: '重力悖论',
+    TRUTH: '真理悖论', MIND: '心灵悖论', GIVE_HAND: '交给你一张手牌', TAKE_DAMAGE: '你对其造成1点伤害',
+    HEAVY: '重型', LIGHT: '轻型', WHIRLPOOL: '漩涡', THUNDERSTORM: '雷暴', CONVECTION: '对流',
+    BOUNTY: '悬赏', INTEL: '情报', BLOOD_DEBT: '血债', HEAL1: '回复1点体力', DAMAGE_SRC1: '令伤害来源受到1点伤害',
+    CONQUEST: '征服', TREASURE: '掠夺', DIST_PLUS: '距离+1', DIST_MINUS: '距离-1'
+  };
+  function optLabel(o) { return OPTION_LABEL[o] || o; }
   function deriveSteps(info) {
     var spec = (QBS.Core && QBS.Core.Data && QBS.Core.Data.skillById[info.skill_id]) || {};
     var s = state();
@@ -222,11 +241,16 @@
         legal: s.players[s.self].hand.map(function (c) { return c.uid; }) });
     }
     var effs = Array.isArray(spec.effects) ? spec.effects : [];
-    var wantsTarget = effs.some(function (e) { return /^EFF_CHOICE:TARGET/.test(e) || /^EFF_USE_AS:/.test(e); });
-    if (wantsTarget) {
+    // 需要指定目标：效果串里出现 TGT / ALL_OTHER 之类的目标占位，或有显式 TARGET 选项
+    var effStr = effs.join(',');
+    var needsTarget = effs.some(function (e) { return /^EFF_CHOICE:TARGET/.test(e) || /^EFF_USE_AS:/.test(e); }) ||
+      /(^|[:,])TGT([:,]|$)/.test(effStr);
+    if (needsTarget) {
       var targets = (info.action && info.action.targets) || [];
-      var tCount = (spec.targets && spec.targets.count) ? Math.max(1, Number(spec.targets.count)) : 1;
-      steps.push({ kind: 'target', count: tCount, prompt: '请选择 ' + tCount + ' 名角色', legal: targets });
+      if (targets.length) {
+        var tCount = (spec.targets && spec.targets.count) ? Math.max(1, Number(spec.targets.count)) : 1;
+        steps.push({ kind: 'target', count: tCount, prompt: '请选择 ' + tCount + ' 名角色', legal: targets });
+      }
     }
     var opts = [];
     effs.forEach(function (e) {
@@ -235,7 +259,12 @@
         mm[1].split('|').forEach(function (o) { if (opts.indexOf(o) < 0) opts.push(o); });
       }
     });
-    if (opts.length) steps.push({ kind: 'options', count: 1, prompt: '选择选项', options: opts });
+    if (cost === 'declare_identity') {
+      // 探查真凶：声明目标身份（引擎用中文标签映射到身份键）
+      steps.push({ kind: 'options', count: 1, prompt: '声明目标身份', options: ['主公', '忠臣', '反贼', '内奸'] });
+    } else if (opts.length) {
+      steps.push({ kind: 'options', count: 1, prompt: '选择选项', options: opts });
+    }
     return steps;
   }
   function stepSelection(flow) {
@@ -310,13 +339,13 @@
       ? ('确认发动【' + f.info.name + '】' +
          (f.selected.targets.length ? ' · 目标 ' + f.selected.targets.length + ' 名' : '') +
          (f.selected.cards.length ? ' · 弃牌 ' + f.selected.cards.length + ' 张' : '') +
-         (f.selected.option ? ' · ' + f.selected.option : ''))
+         (f.selected.option ? ' · ' + optLabel(f.selected.option) : ''))
       : (step ? step.prompt : '');
     var optsHtml = '';
     if (!isConfirm && step && step.kind === 'options') {
       optsHtml = '<div class="skill-param-opts">' + (step.options || []).map(function (o) {
         return '<button type="button" class="skill-param-opt' + (f.selected.option === o ? ' selected' : '') +
-          '" data-ux-act="param-pick" data-opt="' + esc(o) + '">' + esc(o) + '</button>';
+          '" data-ux-act="param-pick" data-opt="' + esc(o) + '">' + esc(optLabel(o)) + '</button>';
       }).join('') + '</div>';
     }
     var stepTag = isConfirm ? ('确认 · ' + f.steps.length + '/' + f.steps.length) :
