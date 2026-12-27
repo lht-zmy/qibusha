@@ -37,7 +37,13 @@
   var timeoutStreak = 0;
   var currentMatch = null;
   var settledMatch = false;
-  var KEY_FX_FALLBACK = { playCard: 380, trick: 420, damage: 800, skill: 380, turnStart: 380 };
+  var KEY_FX_FALLBACK = { playCard: 380, useCard: 420, trick: 420, damage: 800, skill: 380, turnStart: 380 };
+  var AI_SETTLE_MS = 420; // 每个电脑动作的动画播完后，额外停顿让玩家看清结果
+  var aiFxSettled = true, aiReadyAt = 0;
+  function aiSettleMs() {
+    // 玩家选择"最快（跟随动效）"时，动效本身已经承担了节奏，额外停顿缩短；固定慢速档保留完整停顿
+    return speedMode === 'fx' ? 140 : AI_SETTLE_MS;
+  }
 
   function FX() { return QBS.FX || (root && root.QBS && root.QBS.FX) || null; }
   function fx(kind, payload) {
@@ -179,6 +185,8 @@
     keyFxDeadline = 0;
     timeoutStreak = 0;
     autoPilot = false;
+    aiFxSettled = true;
+    aiReadyAt = 0;
     var badge = el('qbs-autopilot'); if (badge) badge.hidden = true;
     var bc = el('qbs-broadcast'); if (bc) bc.classList.remove('show');
     unbindEvents.forEach(function (off) { try { if (typeof off === 'function') off(); } catch (e) {} });
@@ -193,7 +201,7 @@
     unbindEvents.forEach(function (off) { try { if (typeof off === 'function') off(); } catch (e) {} });
     unbindEvents = [];
     var map = {
-      draw: 'draw', playCard: 'playCard', kill: 'death', dodge: 'dodge', damage: 'damage',
+      draw: 'draw', playCard: 'playCard', useCard: 'playCard', kill: 'death', dodge: 'dodge', damage: 'damage',
       peach: 'peach', trick: 'trick', equip: 'equip', judge: 'judge', turnStart: 'turnStart', skill: 'skill'
     };
     Object.keys(map).forEach(function (ev) {
@@ -210,9 +218,11 @@
           var base = speedMode === 'fx' ? Math.max(180, rem) : Math.max(speed, rem || KEY_FX_FALLBACK[ev]);
           keyFxDeadline = Date.now() + Math.min(950, Math.max(380, base));
         }
-        if (ev === 'playCard' && payload && payload.card) {
+        if ((ev === 'useCard' || ev === 'playCard') && payload && payload.card) {
           QBS.Render.markLearned(payload.card.uid || payload.card.card_id);
-          broadcast(playerName(payload.pid) + ' 使用【' + cardDisplayName(payload.card) + '】');
+          var tgts = Array.isArray(payload.targets) ? payload.targets.filter(function (t) { return t !== payload.pid; }) : [];
+          var tgtText = tgts.length ? ' → ' + tgts.map(playerName).join('、') : '';
+          broadcast(playerName(payload.pid) + ' 使用【' + cardDisplayName(payload.card) + '】' + tgtText, 2400);
           trackPlayedCard(payload.card);
         } else if (ev === 'damage' && payload) {
           trackDamage(payload);
@@ -429,18 +439,35 @@
   }
   function loop() {
     if (!game) return;
+    var afx = QBS.ActionFX;
+    var busy = !!(afx && typeof afx.isBusy === 'function' && afx.isBusy());
+    // ① 电脑的每一步都要等行动展示播完，绝不在动画还没播完时偷偷推进下一步
+    if (busy) { aiFxSettled = false; schedule(loop, 90); return; }
+    // ② 动画刚播完：先把棋盘刷新到最新状态（血量/手牌数/装备/阵亡），再停顿片刻让玩家消化
+    if (!aiFxSettled) {
+      aiFxSettled = true;
+      renderNow();
+      if (game.getState(selfSlot).gameOver) { settleOnce(); return; }
+      aiReadyAt = Date.now() + aiSettleMs();
+      schedule(loop, aiSettleMs());
+      return;
+    }
+    if (Date.now() < aiReadyAt) { schedule(loop, Math.max(30, aiReadyAt - Date.now())); return; }
     var probe = game.getState(selfSlot);
     if (probe.gameOver) { renderNow(); settleOnce(); return; }
+    var pid = probe.pending ? probe.pending.pid : probe.current;
+    if (pid === selfSlot) { renderNow(); return; }
     if (++steps > 12000) {
       game.raw.log.push({ t: probe.round, text: '[engine] 全局步数保护，对局已停止' });
       renderNow(); return;
     }
-    var pid = probe.pending ? probe.pending.pid : probe.current;
-    if (pid === selfSlot) { renderNow(); return; }
     var state = game.getState(pid);
     var action = QBS.AI.aiDecide(state, pid, level);
+    if (!action) { schedule(loop, 400); return; }
     game.step(action);
-    schedule(loop, nextWait(0));
+    aiFxSettled = false;
+    if (afx && typeof afx.isBusy === 'function' && afx.isBusy()) schedule(loop, 70);
+    else { renderNow(); aiFxSettled = true; aiReadyAt = Date.now() + aiSettleMs(); schedule(loop, aiSettleMs()); }
   }
   function applyAction(action, isManual) {
     if (!game) return;
@@ -471,6 +498,8 @@
     routerRecord('battle', null, { closableByBack: false });
     steps = 0;
     settledMatch = false;
+    aiFxSettled = true;
+    aiReadyAt = 0;
     selfSlot = opts.selfSlot == null ? selfSlot : Number(opts.selfSlot);
     if (QBS.ActionFX) { QBS.ActionFX.reset(); QBS.ActionFX.setSelf(selfSlot); }
     if (opts.level) level = Math.max(1, Math.min(3, Number(opts.level)));
@@ -857,6 +886,10 @@
         applySpeed(sp ? sp.value : '600');
         var fxSel = panel.querySelector('[data-field="fxlevel"]');
         try { var f2 = FX(); if (f2 && typeof f2.setLevel === 'function') f2.setLevel(fxSel ? fxSel.value : 2); } catch (e) {}
+        try {
+          var afxSet = QBS.ActionFX;
+          if (afxSet && typeof afxSet.setEnabled === 'function') afxSet.setEnabled(!fxSel || fxSel.value !== '0');
+        } catch (e) {}
         var aliasChk = panel.querySelector('[data-field="always-alias"]');
         if (aliasChk) {
           var st = QBS.Render.settings();

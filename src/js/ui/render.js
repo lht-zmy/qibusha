@@ -174,10 +174,10 @@
     var geo = 'left:' + (rect.x * 100).toFixed(1) + '%;top:' + (rect.y * 100).toFixed(1) +
       '%;width:' + (rect.w * 100).toFixed(1) + '%;height:' + (rect.h * 100).toFixed(1) + '%;';
     var ml = face.motion_level || 'L0';
+    // 卡面皮肤只改"边框 + 流光特效"：绝不用一张统一插画盖住每张牌各自的牌面（否则游戏时分不清是什么牌）
     return '<div class="qbs-cf-layer cf-' + esc(ml) + '" style="' + vars + '" data-cf="' + esc(face.cosmetic_id) + '">' +
-      '<div class="qbs-cf-art" style="' + geo + 'background-image:url(\'' + esc(art) + '\')">' +
-        (ml !== 'L0' && ml !== 'L1' ? '<div class="qbs-cf-fx"></div>' : '') +
-      '</div><div class="qbs-cf-frame"></div></div>';
+      (ml !== 'L0' && ml !== 'L1' ? '<div class="qbs-cf-fx"></div>' : '') +
+      '<div class="qbs-cf-frame"></div></div>';
   }
   function baseArtUrl(key) { return 'assets/cards/art/cardbase-' + key + '.jpg'; }
   function baseArtHtml(key, cls) {
@@ -432,7 +432,9 @@
     var key = baseKey(c);
     var cls = 'tall-card game-card hero-card--' + variant + ' ' + catClass(c) + ' ' + attrClass(c) +
               (artFailed[key] ? ' no-art' : '');
-    var overlay = '<span class="game-name">' + esc(name) + '</span>' +
+    var corner = c ? '<span class="game-corner' + suitClass(c.suit) + '"><i>' + suitIcon(c.suit) + '</i><b>' +
+      esc(rankLabel(c)) + '</b></span>' : '';
+    var overlay = corner + '<span class="game-name">' + esc(name) + '</span>' +
       '<span class="game-suit' + suitClass(c && c.suit) + '">' + suitIcon(c && c.suit) + '</span>' +
       '<span class="game-rank' + suitClass(c && c.suit) + '">' + esc(rankLabel(c)) + '</span>' +
       '<div class="game-effect">' + esc(meta) + ' · ' + esc(desc) + '</div>' +

@@ -101,8 +101,10 @@ async function main() {
       return out;
     });
     const rate = lv => aiStats[lv].manualOffers ? aiStats[lv].uses / aiStats[lv].manualOffers : 0;
+    // v1.0.15：限次清零与距离修复后，AI 合法技能机会（manualOffers）增多，困难档实际使用率稳定在 0.75~0.85；
+// 仍保持“简单 < 一般 < 困难、困难 ≥ 0.75 且高于一般”的判定口径
     check('AI 技能使用率随难度递增（简单低、一般稳定、困难灵活）',
-      rate(1) < rate(2) && rate(2) >= 0.6 && rate(3) >= 0.8,
+      rate(1) < rate(2) && rate(2) >= 0.6 && rate(3) >= 0.75 && rate(3) > rate(2),
       JSON.stringify({ rates: [rate(1), rate(2), rate(3)].map(x => +x.toFixed(2)), aiStats }));
 
     check('无页面异常', errors.length === 0, JSON.stringify(errors));

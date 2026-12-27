@@ -975,15 +975,68 @@
       '<div class="qbs-ec-cos-list"><div class="qbs-ec-cos-note">卡背对对手可见 · 熟练度 10 级解锁专属稀有卡背</div>' +
       '<div class="qbs-ec-cos-grid">' + items + '</div></div></div>';
   }
+  function checkinDayIcon(d) {
+    if (d.reward_type === 'random_hero') return '<span class="qbs-ck-ico qbs-ck-ico-hero">将</span>';
+    if (d.reward_type === 'points') return '<span class="qbs-ck-ico qbs-ck-ico-point">' + icon('gem') + '</span>';
+    if (d.reward_type === 'cosmetic') return '<span class="qbs-ck-ico qbs-ck-ico-skin">' + icon('gem') + '</span>';
+    return '<span class="qbs-ck-ico qbs-ck-ico-coin">' + icon('coin') + '</span>';
+  }
+  function checkinDayAmount(d) {
+    if (d.amount) return '×' + num(d.amount, 0);
+    if (d.reward_type === 'random_hero') return tr('必得');
+    return tr(d.label || '');
+  }
+  function checkinDayName(d) {
+    if (d.reward_type === 'random_hero') return tr('随机英雄');
+    if (d.reward_type === 'points') return tr('积分');
+    if (d.reward_type === 'coins') return tr('金币');
+    if (d.reward_type === 'cosmetic') return tr('外观');
+    return tr(d.label || '奖励');
+  }
+  function checkinRevealHtml(r) {
+    if (!r) return '';
+    var isHero = r.reward_type === 'random_hero' && r.heroId;
+    var isCoins = r.reward_type === 'coins' || num(r.coinsAdded, 0) > 0;
+    var isPoints = r.reward_type === 'points' || num(r.pointsAdded, 0) > 0;
+    var ico = isHero ? '<span class="qbs-ck-ico qbs-ck-ico-hero qbs-ck-reveal-hero">将</span>'
+      : (isPoints && !isCoins ? '<span class="qbs-ck-ico qbs-ck-ico-point">' + icon('gem') + '</span>'
+        : '<span class="qbs-ck-ico qbs-ck-ico-coin">' + icon('coin') + '</span>');
+    var title = isHero ? tr('第 7 日大奖 · 随机英雄') : (r.reward_type === 'points' ? tr('签到成功 · 积分到账') : tr('签到成功'));
+    var main = isHero ? ('「' + esc(r.heroName || r.heroId) + '」') : esc(checkinDayAmount({ reward_type: r.reward_type, amount: r.coinsAdded || r.pointsAdded || 0, label: r.message || '' }));
+    var sub = isHero ? tr('已加入你的英雄池，可在选将时出战') : esc(r.message || '');
+    return '<div class="qbs-ck-reveal-mask" data-act="cos-checkin-reveal-ok">' +
+      '<div class="qbs-ck-reveal' + (isHero ? ' is-hero' : '') + '">' +
+        '<div class="qbs-ck-reveal-glow"></div>' +
+        '<div class="qbs-ck-reveal-title">' + esc(title) + '</div>' +
+        '<div class="qbs-ck-reveal-ico">' + ico + '</div>' +
+        '<div class="qbs-ck-reveal-main">' + main + '</div>' +
+        '<div class="qbs-ck-reveal-sub">' + sub + '</div>' +
+        '<button type="button" class="qbs-ec-btn qbs-ec-btn-primary qbs-ck-reveal-btn" data-act="cos-checkin-reveal-ok">' + tr('收下奖励') + '</button>' +
+      '</div></div>';
+  }
   function cosCheckinTab() {
     var L = led();
     var v = L && typeof L.getCheckinView === 'function' ? L.getCheckinView() : {};
-    var days = arr(v.daily).map(function (d) {
-      var cls = d.status === 'done' ? 'is-done' : (d.status === 'is-today' ? 'is-today' : '');
-      return '<div class="qbs-ec-checkin-day ' + cls + '">' +
-        '<div class="qbs-ec-checkin-day-label">D' + num(d.day, 0) + '</div>' +
-        '<div class="qbs-ec-checkin-reward">' + esc(tr(d.label || '签到进度 +1')) + '</div>' +
-        '<div class="qbs-ec-checkin-state">' + esc(tr(d.status === 'done' ? '已领' : (d.status === 'is-today' ? '今日' : '待领'))) + '</div>' +
+    var C = cfg().checkin || {};
+    var cycleDays = num(C.cycle_days, 7);
+    // 七日签到：参考三国杀手游的"横排 7 格 + 今日高亮脉动 + 已领描金盖章 + 第 7 日大奖"
+    var days = arr(v.daily).map(function (d, idx) {
+      var done = d.status === 'done';
+      var today = d.status === 'is-today';
+      var isGrand = d.reward_type === 'random_hero';
+      var cls = (done ? 'is-done ' : '') + (today ? 'is-today ' : '') + (isGrand ? 'is-grand ' : '');
+      return '<div class="qbs-ec-checkin-day qbs-ck-day ' + cls + (idx === 6 ? 'is-last' : '') + '" data-day="' + num(d.day, 0) + '">' +
+        '<div class="qbs-ck-day-top">' +
+          '<span class="qbs-ck-day-num">' + tr('第') + num(d.day, 0) + tr('天') + '</span>' +
+          (today ? '<span class="qbs-ck-today-tag">' + tr('今日') + '</span>' : '') +
+          (done ? '<span class="qbs-ck-done-stamp">' + icon('check') + '</span>' : '') +
+        '</div>' +
+        '<div class="qbs-ck-day-body">' +
+          '<div class="qbs-ck-ico-wrap">' + checkinDayIcon(d) + '</div>' +
+          '<div class="qbs-ck-reward-name">' + esc(checkinDayName(d)) + '</div>' +
+          '<div class="qbs-ck-reward-amt">' + esc(checkinDayAmount(d)) + '</div>' +
+        '</div>' +
+        '<div class="qbs-ck-day-foot">' + (done ? tr('已领取') : (today ? tr('可领取') : tr('待解锁'))) + '</div>' +
       '</div>';
     }).join('');
     var months = arr(v.monthly).map(function (m) {
@@ -991,7 +1044,7 @@
         '<b>' + esc(tr('累计 ' + num(m.days, 0) + ' 天')) + '</b><span>' + esc(tr(m.label || '')) + '</span>' +
         (m.claimed ? '<em>' + tr('已领') + '</em>' : '') + '</div>';
     }).join('');
-    var pct = Math.max(0, Math.min(100, Math.round(num(v.cycleDay, 0) / num(cfg().checkin && cfg().checkin.cycle_days, 7) * 100)));
+    var pct = Math.max(0, Math.min(100, Math.round(num(v.cycleDay, 0) / Math.max(1, cycleDays) * 100)));
     var choiceHtml = v.pendingChoice ? '<div class="qbs-ec-checkin-choice">' +
       '<p>' + tr('月度精制自选 · 请选择 1 件（有效期 7 天）') + '</p>' +
       '<div class="qbs-ec-checkin-choice-grid">' + arr(v.pendingChoice.cosmeticIds).map(function (id) {
@@ -999,20 +1052,32 @@
         return c ? '<button type="button" class="qbs-ec-btn qbs-ec-btn-ghost" data-act="cos-checkin-choose" data-cosmetic-id="' +
           esc(id) + '">' + esc(c.name) + '</button>' : '';
       }).join('') + '</div></div>' : '';
-    return '<div class="qbs-ec-checkin-page">' +
-      '<div class="qbs-ec-checkin-progress"><div class="qbs-ec-checkin-bar"><div class="qbs-ec-checkin-fill" style="width:' + pct + '%"></div></div>' +
-        '<div class="qbs-ec-checkin-stat">' + tr('七日循环 D') + num(v.cycleDay, 0) + '/7 · ' + tr('累计天数') + ' ' +
-          num(v.totalDays, 0) + ' · ' + tr('本月累计') + ' ' + num(v.monthDays, 0) + '</div></div>' +
-      '<div class="qbs-ec-checkin-days">' + days + '</div>' +
-      '<div class="qbs-ec-checkin-actions">' +
-        (v.canCheckin ? '<button type="button" class="qbs-ec-btn qbs-ec-btn-primary" data-act="cos-checkin">' + tr('今日签到') + '</button>'
-          : '<span class="qbs-ec-capsule qbs-ec-capsule-jade">' + tr('今日已签到') + '</span>') +
-        (v.makeupAvailable ? '<button type="button" class="qbs-ec-btn qbs-ec-btn-ghost" data-act="cos-checkin-makeup">' +
-          tr('补签 · 仅补累计天数 · 本周剩余 ' + (num(v.makeupMax, 2) - num(v.makeupUsed, 0)) + ' 次') + '</button>' : '') +
+    return '<div class="qbs-ec-checkin-page qbs-ck-page">' +
+      '<div class="qbs-ck-head">' +
+        '<div class="qbs-ck-head-left">' +
+          '<div class="qbs-ck-title">' + tr('七日签到') + '</div>' +
+          '<div class="qbs-ck-sub">' + tr('每日签到领金币、积分，连续签满 7 天必得随机英雄') + '</div>' +
+        '</div>' +
+        '<div class="qbs-ck-wallet">' +
+          '<span class="qbs-ck-wallet-item">' + icon('coin') + '<b class="qbs-ec-num">' + num(v.coins, 0) + '</b></span>' +
+          '<span class="qbs-ck-wallet-item">' + icon('gem') + '<b class="qbs-ec-num">' + num(v.points, 0) + '</b></span>' +
+        '</div>' +
       '</div>' +
-      '<div class="qbs-ec-checkin-month">' + months + '</div>' +
+      '<div class="qbs-ec-checkin-progress qbs-ck-progress"><div class="qbs-ec-checkin-bar qbs-ck-bar"><div class="qbs-ec-checkin-fill qbs-ck-fill" style="width:' + pct + '%"></div></div>' +
+        '<div class="qbs-ec-checkin-stat qbs-ck-stat">' + tr('本周期已签') + ' <b>' + num(v.cycleDay, 0) + '</b>/' + cycleDays +
+          ' · ' + tr('累计签到') + ' <b>' + num(v.totalDays, 0) + '</b> ' + tr('天') + '</div></div>' +
+      '<div class="qbs-ec-checkin-days qbs-ck-days">' + days + '</div>' +
+      '<div class="qbs-ec-checkin-actions qbs-ck-actions">' +
+        (v.canCheckin
+          ? '<button type="button" class="qbs-ec-btn qbs-ec-btn-primary qbs-ck-sign-btn" data-act="cos-checkin"><span>' + tr('立即签到') + '</span></button>'
+          : '<span class="qbs-ec-capsule qbs-ec-capsule-jade qbs-ck-signed">' + tr('今日已签到 · 明日再来') + '</span>') +
+        (v.makeupAvailable ? '<button type="button" class="qbs-ec-btn qbs-ec-btn-ghost qbs-ck-makeup-btn" data-act="cos-checkin-makeup">' +
+          tr('补签（本周剩余 ' + (num(v.makeupMax, 2) - num(v.makeupUsed, 0)) + ' 次）') + '</button>' : '') +
+      '</div>' +
+      '<div class="qbs-ck-month-wrap"><div class="qbs-ck-month-title">' + tr('月度累计奖励') + '</div><div class="qbs-ec-checkin-month qbs-ck-month">' + months + '</div></div>' +
       choiceHtml +
-      '<div class="qbs-ec-checkin-note">' + tr('签到仅发放外观与累计天数进度；补签不消耗任何货币。') + '</div>' +
+      '<div class="qbs-ec-checkin-note qbs-ck-note">' + tr('金币可购买英雄与卡面卡背，积分可用于工坊；补签仅补累计天数，不消耗任何货币。') + '</div>' +
+      checkinRevealHtml(ui.cosmetics.checkinReveal) +
     '</div>';
   }
   function isSpyAchievement(a) {
@@ -1279,6 +1344,7 @@
       packStageTimer(function () { ui.pack.phase = 2; renderPack(); }, 1200);
       packStageTimer(function () { if (ui.pack.phase === 2) { /* stage 2 holds until 全部展开 */ } }, 2000);
     } else if (name === 'cosmetics') {
+      if (params.tab && params.tab !== ui.cosmetics.tab) ui.cosmetics.checkinReveal = null;
       if (params.tab) ui.cosmetics.tab = params.tab;
       if (params.heroId) ui.cosmetics.selectedHeroId = params.heroId;
       setActiveHero(ui.cosmetics.selectedHeroId || 'default');
@@ -1495,11 +1561,17 @@
     var L = led();
     if (act === 'cos-back') { if (QBS.UIRouter) QBS.UIRouter.handleBack(); else goMenu(); return true; }
     if (act === 'cos-checkin-entry') { openCheckin(); return true; }
+    if (act === 'cos-checkin-reveal-ok') {
+      ui.cosmetics.checkinReveal = null;
+      renderCosmetics();
+      return true;
+    }
     if (act === 'cos-checkin') {
       var r = L && typeof L.claimCheckin === 'function' ? L.claimCheckin() : { ok: false, error: '账本未就绪' };
       if (!r || !r.ok) return failResult(r, '签到失败');
-      sfx('button');
-      notify(r.message || '签到进度 +1');
+      ui.cosmetics.checkinReveal = r;
+      sfx(r.reward_type === 'random_hero' ? 'equip' : 'coin');
+      notify(r.message || '签到成功');
       renderCosmetics();
       syncCheckinEntry();
       return true;
@@ -1523,7 +1595,7 @@
       syncRender();
       return true;
     }
-    if (act === 'cos-tab') { ui.cosmetics.tab = attr(node, 'data-tab'); ui.cosmetics.selectedId = null; sfx('button'); renderCosmetics(); return true; }
+    if (act === 'cos-tab') { ui.cosmetics.tab = attr(node, 'data-tab'); ui.cosmetics.selectedId = null; ui.cosmetics.checkinReveal = null; sfx('button'); renderCosmetics(); return true; }
     if (act === 'cos-pick') { ui.cosmetics.selectedId = attr(node, 'data-cosmetic-id'); sfx('button'); renderCosmetics(); return true; }
     if (act === 'cos-hero') { ui.cosmetics.selectedHeroId = node.value; setActiveHero(node.value); renderCosmetics(); return true; }
     if (act === 'cos-confirm-no') { ui.cosmetics.confirm = null; renderCosmetics(); return true; }

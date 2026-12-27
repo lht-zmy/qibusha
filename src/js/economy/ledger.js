@@ -471,16 +471,25 @@
           ' is_free_slot=' + freeSlots + ' shop=' + shopHeroes + ' sg40=' + sg40);
       }
     }
-    var checkin = cfg().checkin;
-    if (checkin) {
-      var groups = ['daily', 'monthly'];
-      for (var g = 0; g < groups.length; g++) {
-        var rows = checkin[groups[g]] || [];
-        for (var r = 0; r < rows.length; r++) {
-          if (rows[r] && ('coins' in rows[r] || 'points' in rows[r])) {
-            throw new Error('[Ledger] 签到奖励表禁止 coins/points 字段');
-          }
+    // 签到奖励已改版为金币 / 积分 / 随机英雄（用户需求：参考三国杀手游七日签到）
+    var ck = cfg().checkin;
+    if (ck && arr(ck.daily).length) {
+      var allowedTypes = { coins: true, points: true, random_hero: true, cosmetic: true, progress: true };
+      var dailyRows = arr(ck.daily);
+      for (var ci2 = 0; ci2 < dailyRows.length; ci2++) {
+        var crow = dailyRows[ci2] || {};
+        if (!allowedTypes[crow.reward_type]) {
+          throw new Error('[Ledger] 签到奖励类型非法: ' + crow.reward_type);
         }
+        if ((crow.reward_type === 'coins' || crow.reward_type === 'points') && num(crow.amount, 0) <= 0) {
+          throw new Error('[Ledger] 签到奖励数额必须为正: D' + crow.day);
+        }
+        if (crow.reward_type === 'random_hero' && num(crow.fallback_coins, 0) <= 0) {
+          throw new Error('[Ledger] 签到随机英雄折算金币必须为正: D' + crow.day);
+        }
+      }
+      if (num(ck.cycle_days, 7) !== dailyRows.length) {
+        throw new Error('[Ledger] 签到周期天数与奖励条目不一致');
       }
     }
     return true;
@@ -1390,6 +1399,8 @@
       else if (!checkedToday && day === ci.cycleDay + 1) status = 'is-today';
       daily.push({
         day: day, reward_type: row.reward_type, label: row.label,
+        amount: num(row.amount, 0) || null,
+        fallback_coins: num(row.fallback_coins, 0) || null,
         cosmetic_type: row.cosmetic_type || null, tier: row.tier || null,
         status: status
       });
@@ -1426,7 +1437,9 @@
       monthly: monthly,
       avatarFrames: ci.avatarFrames.slice(),
       pendingChoice: ci.pendingChoice ? clone(ci.pendingChoice) : null,
-      rewardHint: '签到进度 +1 · 外观奖励 · 不产金币积分'
+      rewardHint: '每日签到领金币、积分，连续 7 天必得随机英雄',
+      coins: num(s.coins, 0),
+      points: num(s.points, 0)
     };
   }
   function claimCheckin(opts) {
@@ -1469,8 +1482,54 @@
     var row = arr(C.daily)[ci.cycleDay - 1] || {};
     var rewardType = row.reward_type || 'progress';
     var cosmeticId = null;
-    var message = row.label || '签到进度 +1';
-    if (rewardType === 'cosmetic') {
+    var heroId = null;
+    var heroName = null;
+    var coinsAdded = 0;
+    var pointsAdded = 0;
+    var message = row.label || '签到奖励';
+    if (rewardType === 'coins') {
+      var amtCoins = num(row.amount, 0);
+      if (amtCoins > 0) {
+        s.coins = num(s.coins, 0) + amtCoins;
+        coinsAdded = amtCoins;
+        message = '签到奖励：金币 +' + amtCoins;
+      }
+    } else if (rewardType === 'points') {
+      var amtPoints = num(row.amount, 0);
+      if (amtPoints > 0) {
+        s.points = num(s.points, 0) + amtPoints;
+        pointsAdded = amtPoints;
+        message = '签到奖励：积分 +' + amtPoints;
+      }
+    } else if (rewardType === 'random_hero') {
+      var heroPool = [];
+      var hp = allHeroes();
+      for (var hi = 0; hi < hp.length; hi++) {
+        var hrow = hp[hi];
+        if (!hrow) continue;
+        if (hrow.owned_at_start === true || num(hrow.price, 0) <= 0) continue;
+        if (hrow.is_free_slot === true) continue;
+        var hid = hrow.hero_id;
+        if (!hid || s.ownedHeroes.indexOf(hid) >= 0 || s.freeSlots.indexOf(hid) >= 0) continue;
+        heroPool.push(hid);
+      }
+      if (heroPool.length) {
+        heroId = heroPool[Math.floor(Math.random() * heroPool.length)];
+        var coreData = (Q().Core && Q().Core.Data) || {};
+        var hc = (coreData.heroById || {})[heroId] || {};
+        var hl = ((coreData.lang || {}).heroes || {})[heroId] || {};
+        heroName = hc.name || hc.hero_name || hl.name || heroId;
+        pushUnique(s.ownedHeroes, heroId);
+        if (s.stats) s.stats.heroes_owned = s.ownedHeroes.length;
+        message = '签到大奖：随机英雄「' + heroName + '」已入库';
+      } else {
+        var fbCoins = num(row.fallback_coins, 1800);
+        s.coins = num(s.coins, 0) + fbCoins;
+        coinsAdded = fbCoins;
+        rewardType = 'coins';
+        message = '英雄已全部拥有，转化为金币 +' + fbCoins;
+      }
+    } else if (rewardType === 'cosmetic') {
       var pool = checkinPool(row.tier || 'common', row.cosmetic_type || null);
       cosmeticId = firstUnowned(s, pool);
       if (cosmeticId) {
@@ -1513,13 +1572,19 @@
     });
     logTelemetry(s, 'checkin', {
       cycleDay: ci.cycleDay, totalDays: ci.totalDays, monthDays: ci.monthDays,
-      reward_type: rewardType, cosmeticId: cosmeticId, monthlyRewards: monthlyRewards
+      reward_type: rewardType, cosmeticId: cosmeticId, heroId: heroId,
+      coinsAdded: coinsAdded, pointsAdded: pointsAdded, monthlyRewards: monthlyRewards
     });
+    // 附带当前正反馈数值，供签到界面做金币/积分滚动与随机英雄揭晓
+    var afterCoins = num(s.coins, 0), afterPoints = num(s.points, 0);
     if (!commit(s)) return { ok: false, error: '保存失败' };
     return {
       ok: true, duplicate: false, makeup: false, cycleDay: ci.cycleDay,
       totalDays: ci.totalDays, monthDays: ci.monthDays,
       reward_type: rewardType, cosmeticId: cosmeticId, message: message,
+      heroId: heroId, heroName: heroName,
+      coinsAdded: coinsAdded, pointsAdded: pointsAdded,
+      coins: afterCoins, points: afterPoints,
       needChoice: !!ci.pendingChoice, monthlyRewards: monthlyRewards
     };
   }

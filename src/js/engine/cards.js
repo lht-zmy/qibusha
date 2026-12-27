@@ -340,6 +340,8 @@
     }
     ctx.targets = live;
     api.trigger(TIMING.TARGET_CONFIRMED, ctx);
+    // 行动展示：主动用牌（含目标列表）单独发事件，供出牌特写与"来源→目标"箭头线使用
+    if (api.emit) api.emit('useCard', { pid: actor, card: api.cardView(card), targets: live.slice() });
 
     // Stage 4 & 5: responses then effect
     if (d.category === 'equip') {

@@ -215,15 +215,13 @@ def build_economy():
             'pending_days': 7,
             'remind_before_days': 3,
             'daily': [
-                {'day': 1, 'reward_type': 'progress', 'label': '签到进度 +1'},
-                {'day': 2, 'reward_type': 'progress', 'label': '签到进度 +1'},
-                {'day': 3, 'reward_type': 'cosmetic', 'cosmetic_type': 'cardback',
-                 'tier': 'common', 'pool': 'plain', 'label': '素面卡背 1'},
-                {'day': 4, 'reward_type': 'progress', 'label': '签到进度 +1'},
-                {'day': 5, 'reward_type': 'cosmetic', 'cosmetic_type': 'cardface',
-                 'tier': 'common', 'pool': 'plain', 'label': '素面卡面 1'},
-                {'day': 6, 'reward_type': 'progress', 'label': '签到进度 +1'},
-                {'day': 7, 'reward_type': 'progress', 'label': '签到进度 +1'},
+                {'day': 1, 'reward_type': 'coins', 'amount': 100, 'label': '金币 ×100'},
+                {'day': 2, 'reward_type': 'points', 'amount': 60, 'label': '积分 ×60'},
+                {'day': 3, 'reward_type': 'coins', 'amount': 200, 'label': '金币 ×200'},
+                {'day': 4, 'reward_type': 'points', 'amount': 100, 'label': '积分 ×100'},
+                {'day': 5, 'reward_type': 'coins', 'amount': 300, 'label': '金币 ×300'},
+                {'day': 6, 'reward_type': 'points', 'amount': 150, 'label': '积分 ×150'},
+                {'day': 7, 'reward_type': 'random_hero', 'fallback_coins': 1800, 'label': '随机英雄'},
             ],
             'monthly': [
                 {'days': 10, 'reward_type': 'progress', 'label': '累计天数进度 +1'},
@@ -690,7 +688,8 @@ def validate_generated(economy, achievements, cosmetics, hero_pricing):
                 elif any(bad in kl for bad in FORBIDDEN_SOURCE_KEYS):
                     err('发现禁止的产币/付费字段: %s.%s' % (path, k))
                 if path == 'economy.checkin' and kl in ('coins', 'points'):
-                    err('签到奖励表禁止 coins/points 字段: %s.%s' % (path, k))
+                    # 七日签到改版后使用 amount/fallback_coins 字段，不再出现 coins/points 键
+                    err('签到奖励表应使用 amount 字段: %s.%s' % (path, k))
                 scan_forbidden(v, path + '.' + str(k))
         elif isinstance(obj, list):
             for i, v in enumerate(obj):

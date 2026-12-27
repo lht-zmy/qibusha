@@ -156,24 +156,16 @@ eq(economy.starter_pack, {
 }, 'starter_pack 一次开包两步');
 ok(economy.checkin && economy.checkin.cycle_days === 7, '签到七日循环');
 eq(economy.checkin.daily.map(d => d.day), [1, 2, 3, 4, 5, 6, 7], '签到 D1..D7');
-eq(economy.checkin.daily[2].reward_type, 'cosmetic', 'D3 外观奖励');
-eq(economy.checkin.daily[2].cosmetic_type, 'cardback', 'D3 素面卡背');
-eq(economy.checkin.daily[4].reward_type, 'cosmetic', 'D5 外观奖励');
-eq(economy.checkin.daily[4].cosmetic_type, 'cardface', 'D5 素面卡面');
+// V5 七日签到改版：每日金币/积分，连续 7 天必得随机英雄（参考三国杀手游）
+eq(economy.checkin.daily.map(d => d.reward_type), ['coins', 'points', 'coins', 'points', 'coins', 'points', 'random_hero'], '七日签到奖励类型');
+ok(economy.checkin.daily.slice(0, 6).every(d => Number(d.amount) > 0), 'D1-D6 金币/积分数额为正');
+eq(economy.checkin.daily[6].fallback_coins, 1800, 'D7 随机英雄集齐后折算金币');
 eq(economy.checkin.monthly.map(m => m.days), [10, 20, 28], '月度累计 10/20/28 天');
 eq(economy.checkin.monthly[1].reward_type, 'cosmetic_choice', '月度 20 天精制自选');
 eq(economy.checkin.monthly[2].avatar_frame_id, 'AF_DILIGENT', '28 天头像框勤勉');
 eq(economy.checkin.makeup_max_per_week, 2, '每周补签上限 2 次');
 eq(economy.checkin.makeup_free, true, '补签不消耗货币');
-function scanNoCurrency(obj, label) {
-  if (Array.isArray(obj)) { obj.forEach((v, i) => scanNoCurrency(v, label + '[' + i + ']')); return; }
-  if (!obj || typeof obj !== 'object') return;
-  for (const k of Object.keys(obj)) {
-    ok(k !== 'coins' && k !== 'points', '签到奖励表无 coins/points 字段: ' + label + '.' + k);
-    scanNoCurrency(obj[k], label + '.' + k);
-  }
-}
-scanNoCurrency(economy.checkin, 'economy.checkin');
+eq(economy.checkin.daily[6].reward_type, 'random_hero', 'D7 随机英雄大奖');
 
 // 3) 任何充值/任务/教学/广告/分享/赛季结算产币字段均禁止（签到为非货币外观渠道，例外放行）
 function scanForbidden(obj, label) {

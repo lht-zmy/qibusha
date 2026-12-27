@@ -390,7 +390,8 @@
         preventDamage: {}, rangeMod: {}, rangeOverride: {}, distMod: {},
         canUseStrike: {}, canUseTrick: {}, skippedDraw: {}, skippedPlay: {},
         usedSkills: {}, manualSkillUsed: {}, revealedHands: {}, dodgeRequired: {}, ignoreArmor: {},
-        ignoreDistance: {}, ignoreStrikeLimit: {}, banUse: {},
+        ignoreDistance: {}, ignoreStrikeLimit: {}, banUse: {}, banUseMeta: {},
+        turnSerial: 0, turnCount: {},
         playedTurn: {}, healedTurn: {}, usedLastTurn: {}, everUsedSkills: {},
         optionSets: {}, choiceSeq: {}, declaredFor: {}
       },
@@ -507,9 +508,15 @@
     }
     function seatDistance(a, b) {
       if (g.mode === 'duel') return 1; // 1v1 distance is always 1; weapon range still applies
+      if (a === b) return 0;
       var n = g.players.length;
-      var d = Math.abs(a - b) % n;
-      return Math.min(d, n - d);
+      // 阵亡角色不计入距离：顺/逆时针各数一遍"途中仍存活的角色数"，取较小值（与三国杀一致）
+      var cw = 0, ccw = 0, i = a;
+      do { i = (i + 1) % n; if (i === b) break; if (!g.players[i].dead) cw++; } while (i !== a);
+      i = a;
+      do { i = (i - 1 + n) % n; if (i === b) break; if (!g.players[i].dead) ccw++; } while (i !== a);
+      // 相邻存活座位距离恒为 1：途中存活角色数 + 1（目标本身占 1 步）
+      return Math.max(1, Math.min(cw, ccw) + 1);
     }
     function distance(a, b) {
       if (a === b) return 0;
@@ -583,9 +590,34 @@
       var p = g.players[pid];
       if (!p) return;
       Object.keys(p.limits).forEach(function (k) {
+        // 限次计数器形如 skill.<sid>:PER_TURN 与 skill.<sid>:PER_TURN:used —— 两把钥匙必须一起清
+        var base = k.replace(/:used$/, '');
         for (var i = 0; i < domains.length; i++) {
-          if (k.indexOf(':' + domains[i]) === k.length - domains[i].length - 1) delete p.limits[k];
+          if (base.slice(-(domains[i].length + 1)) === ':' + domains[i]) delete p.limits[k];
         }
+      });
+    }
+    // 禁用牌类（EFF_BAN_USE / EFF_BAN_CATEGORY）按时长过期：THIS_TURN/THIS_PHASE 到下一个回合开始即清；
+    // NEXT_TURN 在被禁角色过完一个完整回合后的下一次回合开始时清。
+    function expireBans(pid) {
+      var meta = g.flags.banUseMeta || (g.flags.banUseMeta = {});
+      var store = g.flags.banUse || (g.flags.banUse = {});
+      var serial = g.flags.turnSerial || 0;
+      Object.keys(meta).forEach(function (id) {
+        var bag = meta[id] || {};
+        Object.keys(bag).forEach(function (key) {
+          var m = bag[key] || {};
+          var expire = false;
+          if (m.dur === 'THIS_TURN' || m.dur === 'THIS_PHASE') expire = (m.serial || 0) < serial;
+          else if (m.dur === 'NEXT_TURN') {
+            if (Number(id) === pid) expire = (g.flags.turnCount[pid] || 0) > (Number(m.targetTurn) || 0) + 1;
+          }
+          if (expire) {
+            if (store[id]) delete store[id][key];
+            delete bag[key];
+          }
+        });
+        if (!Object.keys(bag).length) delete meta[id];
       });
     }
 
@@ -735,7 +767,6 @@
         g.discard.push(c);
         ruleLog('CARD_LOST', { src: pid, dst: pid, by: 'card:' + c.card_id });
         trigger(TIMING.ON_CARD_LOST, { pid: pid, card: c, zone: 'hand' });
-        emit('playCard', { pid: pid, card: cardView(c) });
       }
       return c;
     }
@@ -1299,6 +1330,10 @@
         trigger(TIMING.PHASE_START, { pid: pid, phase: g.phase });
         return;
       }
+      g.flags.turnSerial = (g.flags.turnSerial || 0) + 1;
+      g.flags.turnCount = g.flags.turnCount || {};
+      g.flags.turnCount[pid] = (g.flags.turnCount[pid] || 0) + 1;
+      expireBans(pid);
       if (g.players[pid].skipNextTurn || g.players[pid].flipped) {
         g.players[pid].skipNextTurn = false;
         g.players[pid].flipped = false;
@@ -1911,7 +1946,8 @@
           g.flags.usedSkills[pid][sid] = true;
           consumeLimit(pid, sid, spec.limit_domain);
           ruleLog('SKILL', { src: pid, extra: sid });
-          emit('skill', { pid: pid, skill_id: sid, name: skillText(sid) });
+          emit('skill', { pid: pid, skill_id: sid, name: skillText(sid),
+                           targets: (targets && targets.slice) ? targets.slice() : [] });
           trigger(TIMING.BEFORE_USE_CARD, {
             pid: pid, skill_id: sid, manual: true, card: card,
             targets: targets, target: targets[0] != null ? targets[0] : pid,

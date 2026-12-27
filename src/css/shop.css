@@ -943,3 +943,145 @@
   border: 1px solid var(--copper-deep); color: var(--text-on-copper); cursor: pointer;
 }
 .qbs-ec-go-match:disabled, .qbs-ec-go-match[data-disabled="1"] { opacity: .5; cursor: default; }
+
+/* ============================================================
+   V5 · 七步杀 七日签到（参考三国杀手游：横排七格 / 今日高亮 / 描金盖章 / 第7日随机英雄大奖）
+   ============================================================ */
+.qbs-ck-page { position: relative; margin: 6px 0 0; padding: 16px 24px 18px; border-radius: 14px; border: 1px solid rgba(210,170,96,.38);
+  background: radial-gradient(circle at 50% 0%, rgba(255,196,96,.10) 0%, transparent 52%), linear-gradient(180deg, #261C13 0%, #17110B 55%, #100B07 100%);
+  box-shadow: inset 0 1px 0 rgba(255,226,170,.12), 0 10px 26px rgba(0,0,0,.42); }
+.qbs-ck-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+.qbs-ck-title { font-family: "QBS Serif"; font-size: 26px; font-weight: 900; letter-spacing: .08em;
+  color: #F4D48A; text-shadow: 0 2px 0 rgba(60,32,8,.9), 0 0 18px rgba(240,180,80,.28); }
+.qbs-ck-sub { margin-top: 4px; font-size: 13px; color: rgba(244,232,210,.72); letter-spacing: .02em; }
+.qbs-ck-wallet { display: flex; gap: 10px; flex-shrink: 0; }
+.qbs-ck-wallet-item { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 17px;
+  background: linear-gradient(180deg, rgba(38,28,18,.92), rgba(18,12,8,.92)); border: 1px solid rgba(210,170,96,.42);
+  color: #F7E8C4; font-size: 14px; box-shadow: inset 0 1px 0 rgba(255,230,170,.14); }
+.qbs-ck-wallet-item svg, .qbs-ck-wallet-item .qbs-ec-ico { width: 16px; height: 16px; }
+.qbs-ck-bar { height: 10px; border-radius: 6px; background: rgba(12,9,6,.72); border: 1px solid rgba(210,170,96,.32);
+  box-shadow: inset 0 2px 4px rgba(0,0,0,.55); overflow: hidden; }
+.qbs-ck-fill { height: 100%; border-radius: 6px; background: linear-gradient(90deg, #9E6B2E 0%, #E8B951 55%, #FFE7A6 100%);
+  box-shadow: 0 0 12px rgba(255,200,90,.55); position: relative; transition: width .5s ease; }
+.qbs-ck-fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 20%, rgba(255,255,255,.5) 42%, transparent 64%);
+  transform: translateX(-100%); animation: qbs-ck-shine 2.6s ease-in-out infinite; }
+@keyframes qbs-ck-shine { 0%, 55% { transform: translateX(-100%); } 100% { transform: translateX(140%); } }
+.qbs-ck-progress { margin: 10px 0 14px; }
+.qbs-ck-stat { margin-top: 7px; font-size: 13px; color: rgba(246,232,206,.82); letter-spacing: .02em; }
+.qbs-ck-stat b { color: #FFD980; font-weight: 700; }
+.qbs-ck-days { display: flex; align-items: stretch; gap: 8px; padding: 4px 2px 8px; overflow-x: auto; }
+.qbs-ck-day { position: relative; flex: 1 1 0; min-width: 0; max-width: none; height: 186px; border-radius: 12px;
+  display: flex; flex-direction: column; padding: 8px 6px 6px; overflow: hidden;
+  background: linear-gradient(180deg, #2C2118 0%, #1A130D 55%, #100B07 100%);
+  border: 1px solid rgba(190,150,86,.36);
+  box-shadow: 0 8px 18px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,226,168,.12);
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease; }
+.qbs-ck-day::before { content: ''; position: absolute; inset: 3px; border-radius: 9px; border: 1px solid rgba(255,220,150,.08); pointer-events: none; }
+.qbs-ck-day-top { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 20px; z-index: 2; }
+.qbs-ck-day-num { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: rgba(242,224,190,.78); }
+.qbs-ck-today-tag { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 8px; color: #2A1706;
+  background: linear-gradient(180deg, #FFE9A8, #E8B247); box-shadow: 0 0 10px rgba(255,196,82,.7); }
+.qbs-ck-done-stamp { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  color: #FFE7A6; background: radial-gradient(circle at 35% 30%, #B8863A, #5E3C14 78%); border: 1px solid rgba(255,224,150,.65);
+  box-shadow: 0 0 8px rgba(240,180,80,.45), inset 0 1px 0 rgba(255,236,190,.45); transform: rotate(-8deg); }
+.qbs-ck-done-stamp svg, .qbs-ck-done-stamp .qbs-ec-ico { width: 13px; height: 13px; }
+.qbs-ck-day-body { position: relative; z-index: 2; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
+.qbs-ck-ico-wrap { position: relative; width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 38%, rgba(255,214,130,.22), rgba(28,20,12,.2) 62%, transparent 72%); }
+.qbs-ck-ico { position: relative; width: 46px; height: 46px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font: 900 22px/1 "QBS Serif"; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 10px rgba(0,0,0,.45); }
+.qbs-ck-ico svg, .qbs-ck-ico .qbs-ec-ico { width: 24px; height: 24px; }
+.qbs-ck-ico-coin { color: #3A2404; background: radial-gradient(circle at 34% 28%, #FFF0B8 0%, #F2C352 42%, #A8731F 100%); border: 1px solid #FFE49A; }
+.qbs-ck-ico-point { color: #0E2F33; background: radial-gradient(circle at 34% 28%, #D8FBFF 0%, #6FD6E0 42%, #1F7F8E 100%); border: 1px solid #A9F0F6; }
+.qbs-ck-ico-skin { color: #2B1436; background: radial-gradient(circle at 34% 28%, #F6DcFF 0%, #C58AF0 42%, #6B3E9E 100%); border: 1px solid #EBCBFF; }
+.qbs-ck-ico-hero { color: #FFF3D0; font-size: 24px; background: radial-gradient(circle at 34% 28%, #A6321F 0%, #6D1610 55%, #2C0806 100%);
+  border: 2px solid #F0C368; box-shadow: 0 0 16px rgba(255,170,60,.65), inset 0 1px 0 rgba(255,230,180,.45); text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+.qbs-ck-reward-name { font-size: 14px; font-weight: 700; color: #F6E6C4; letter-spacing: .04em; }
+.qbs-ck-reward-amt { font-size: 13px; font-weight: 700; color: #FFD980; font-family: "QBS Num"; }
+.qbs-ck-day-foot { position: relative; z-index: 2; text-align: center; font-size: 11px; padding: 4px 0 2px; color: rgba(236,218,184,.55);
+  border-top: 1px solid rgba(255,220,150,.1); }
+/* 已领取：压暗 + 金色描边 + 斜向"已领"绶带 */
+.qbs-ck-day.is-done { border-color: rgba(230,186,102,.62); background: linear-gradient(180deg, #2A2016 0%, #17110B 100%); }
+.qbs-ck-day.is-done::after { content: '已 领'; position: absolute; right: -30px; top: 16px; width: 108px; transform: rotate(36deg);
+  text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .24em; color: #2A1604; padding: 2px 0;
+  background: linear-gradient(90deg, rgba(240,195,104,.0), #EDC173 15%, #F8DE9E 50%, #EDC173 85%, rgba(240,195,104,0));
+  box-shadow: 0 2px 6px rgba(0,0,0,.35); z-index: 4; }
+.qbs-ck-day.is-done .qbs-ck-ico-wrap { filter: saturate(.82) brightness(.95); }
+.qbs-ck-day.is-done .qbs-ck-day-foot { color: #D9B877; }
+/* 今日：放大、金光、脉动 */
+.qbs-ck-day.is-today { transform: translateY(-5px) scale(1.045); border-color: #FFD676; z-index: 3;
+  background: linear-gradient(180deg, #3C2C1A 0%, #23180D 55%, #150E08 100%);
+  box-shadow: 0 12px 24px rgba(0,0,0,.5), 0 0 0 1px rgba(255,214,118,.55), 0 0 22px rgba(255,184,66,.5); animation: qbs-ck-pulse 1.8s ease-in-out infinite; }
+.qbs-ck-day.is-today .qbs-ck-day-foot { color: #FFD980; font-weight: 700; }
+@keyframes qbs-ck-pulse {
+  0%, 100% { box-shadow: 0 12px 24px rgba(0,0,0,.5), 0 0 0 1px rgba(255,214,118,.55), 0 0 18px rgba(255,184,66,.42); }
+  50% { box-shadow: 0 14px 26px rgba(0,0,0,.55), 0 0 0 1px rgba(255,226,150,.85), 0 0 30px rgba(255,196,82,.75); }
+}
+/* 第 7 天：大奖格，红金底 + 更宽 */
+.qbs-ck-day.is-grand { flex: 1.28 1 0; max-width: none; border-color: rgba(240,190,96,.8);
+  background:
+    radial-gradient(circle at 50% 36%, rgba(255,196,84,.28) 0%, transparent 56%),
+    linear-gradient(180deg, #521A12 0%, #2E0E0A 55%, #160706 100%);
+  box-shadow: 0 8px 22px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,214,130,.28), 0 0 16px rgba(200,90,40,.35); }
+.qbs-ck-day.is-grand .qbs-ck-day-num { color: #FFE2A6; }
+.qbs-ck-day.is-grand .qbs-ck-reward-name { color: #FFE9B8; font-size: 15px; text-shadow: 0 0 10px rgba(255,180,70,.6); }
+.qbs-ck-day.is-grand .qbs-ck-reward-amt { color: #FFB45C; }
+.qbs-ck-day.is-grand .qbs-ck-ico-wrap { width: 70px; height: 70px; }
+.qbs-ck-day.is-grand .qbs-ck-ico-wrap::before { content: ''; position: absolute; inset: 4px; border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(255,214,120,0), rgba(255,214,120,.65), rgba(255,214,120,0) 42%, rgba(255,214,120,0));
+  animation: qbs-ck-spin 3.2s linear infinite; }
+@keyframes qbs-ck-spin { to { transform: rotate(360deg); } }
+.qbs-ck-actions { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 12px 0 6px; }
+.qbs-ck-sign-btn { position: relative; min-width: 240px; height: 46px; padding: 0 34px; border-radius: 23px; font-size: 18px; font-weight: 900;
+  letter-spacing: .14em; color: #2B1604; border: 1px solid #FFE9B0;
+  background: linear-gradient(180deg, #FFEDB0 0%, #F2C25C 45%, #C98A2C 100%);
+  box-shadow: 0 6px 16px rgba(0,0,0,.45), 0 0 20px rgba(255,190,72,.5), inset 0 1px 0 rgba(255,255,255,.6); overflow: hidden; }
+.qbs-ck-sign-btn::after { content: ''; position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.65), transparent); transform: skewX(-18deg); animation: qbs-ck-btn-shine 2.2s ease-in-out infinite; }
+@keyframes qbs-ck-btn-shine { 0%, 50% { left: -60%; } 100% { left: 130%; } }
+.qbs-ck-sign-btn:active { transform: translateY(1px) scale(.985); }
+.qbs-ck-signed { height: 42px; padding: 0 26px; font-size: 15px; font-weight: 700; }
+.qbs-ck-makeup-btn { height: 38px; padding: 0 18px; font-size: 13px; border-radius: 19px; }
+.qbs-ck-month-wrap { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(210,170,96,.16); }
+.qbs-ck-month-title { font-size: 12px; font-weight: 700; letter-spacing: .12em; color: rgba(240,214,160,.72); margin-bottom: 6px; }
+.qbs-ck-month { display: flex; gap: 10px; }
+.qbs-ck-month .qbs-ec-checkin-month-item { flex: 1 1 0; padding: 7px 12px; border-radius: 9px; background: rgba(18,13,9,.62);
+  border: 1px solid rgba(190,150,86,.24); display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.qbs-ck-month .qbs-ec-checkin-month-item b { color: #F0D49A; }
+.qbs-ck-month .qbs-ec-checkin-month-item span { color: rgba(240,226,200,.72); }
+.qbs-ck-note { margin-top: 8px; font-size: 11px; color: rgba(226,208,176,.48); text-align: center; }
+/* 签到奖励揭晓弹层（随机英雄/金币） */
+.qbs-ck-reveal-mask { position: absolute; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
+  background: rgba(4,3,2,.78); backdrop-filter: blur(3px); animation: qbs-ck-mask-in .22s ease both; }
+@keyframes qbs-ck-mask-in { from { opacity: 0; } to { opacity: 1; } }
+.qbs-ck-reveal { position: relative; width: 390px; padding: 26px 28px 24px; border-radius: 18px; text-align: center; overflow: hidden;
+  background: radial-gradient(circle at 50% 24%, rgba(255,206,110,.24) 0%, transparent 58%), linear-gradient(180deg, #2E2216 0%, #17100A 100%);
+  border: 1px solid rgba(232,192,112,.62); box-shadow: 0 24px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,236,190,.2);
+  animation: qbs-ck-pop .34s cubic-bezier(.2,1.25,.4,1) both; }
+.qbs-ck-reveal.is-hero { background: radial-gradient(circle at 50% 24%, rgba(255,170,70,.36) 0%, transparent 62%), linear-gradient(180deg, #421610 0%, #1D0907 100%);
+  border-color: rgba(255,208,120,.85); box-shadow: 0 24px 70px rgba(0,0,0,.75), 0 0 40px rgba(255,140,50,.4), inset 0 1px 0 rgba(255,236,190,.25); }
+@keyframes qbs-ck-pop { from { opacity: 0; transform: scale(.82) translateY(14px); } to { opacity: 1; transform: none; } }
+.qbs-ck-reveal-glow { position: absolute; left: 50%; top: 96px; width: 240px; height: 240px; margin-left: -120px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,214,120,.5) 0%, transparent 66%); pointer-events: none; animation: qbs-ck-glow 2s ease-in-out infinite; }
+@keyframes qbs-ck-glow { 0%, 100% { opacity: .55; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.06); } }
+.qbs-ck-reveal-title { position: relative; z-index: 2; font-size: 15px; font-weight: 700; letter-spacing: .14em; color: #F4D48A; }
+.qbs-ck-reveal-ico { position: relative; z-index: 2; display: flex; justify-content: center; margin: 18px 0 12px; }
+.qbs-ck-reveal-ico .qbs-ck-ico { width: 86px; height: 86px; font-size: 26px; }
+.qbs-ck-reveal-ico .qbs-ck-ico svg, .qbs-ck-reveal-ico .qbs-ck-ico .qbs-ec-ico { width: 44px; height: 44px; }
+.qbs-ck-reveal-ico .qbs-ck-reveal-hero { width: 96px; height: 96px; font-size: 46px; animation: qbs-ck-hero-in .6s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes qbs-ck-hero-in { from { transform: scale(.4) rotate(-18deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.qbs-ck-reveal-main { position: relative; z-index: 2; font-family: "QBS Serif"; font-size: 30px; font-weight: 900; color: #FFE6AE;
+  text-shadow: 0 2px 0 rgba(50,20,4,.9), 0 0 20px rgba(255,180,72,.5); margin-bottom: 8px; }
+.qbs-ck-reveal-sub { position: relative; z-index: 2; font-size: 13px; color: rgba(246,230,200,.8); line-height: 1.5; margin-bottom: 18px; }
+.qbs-ck-reveal-btn { position: relative; z-index: 2; min-width: 180px; height: 42px; border-radius: 21px; font-weight: 900; letter-spacing: .1em; color: #2B1604;
+  background: linear-gradient(180deg, #FFEDB0, #E9B24D 55%, #BE7F24); border: 1px solid #FFE9B0; box-shadow: 0 6px 14px rgba(0,0,0,.45); }
+
+/* 签到页细节修正：今日标签不叠字、已签到胶囊统一金玉质感 */
+.qbs-ck-day-top { gap: 6px; }
+.qbs-ck-day-num { white-space: nowrap; }
+.qbs-ck-today-tag { flex-shrink: 0; }
+.qbs-ck-signed { display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 30px; border-radius: 21px;
+  font-size: 15px; font-weight: 700; letter-spacing: .06em; color: #D8F3E4;
+  background: linear-gradient(180deg, rgba(38,78,66,.95), rgba(18,42,36,.95));
+  border: 1px solid rgba(140,214,180,.55);
+  box-shadow: 0 4px 12px rgba(0,0,0,.4), inset 0 1px 0 rgba(220,255,238,.22), 0 0 14px rgba(110,200,160,.22); }

@@ -215,21 +215,24 @@ async function main() {
     });
     const battleCf = await page.evaluate(() => {
       const layer = document.querySelector('.hand-card .qbs-cf-layer');
+      const frame = layer && layer.querySelector('.qbs-cf-frame');
       const art = layer && layer.querySelector('.qbs-cf-art');
+      const baseImg = document.querySelector('.hand-card .card-base-img');
       const name = document.querySelector('.hand-card .card-name');
       return {
         layer: !!layer, cfid: layer && layer.getAttribute('data-cf'),
-        artOverflow: art && getComputedStyle(art).overflow,
-        artRect: art && [art.style.left, art.style.top, art.style.width, art.style.height],
+        frame: !!frame,
+        artOverlayVisible: !!(art && getComputedStyle(art).display !== 'none'),
+        baseImg: !!baseImg,
+        baseW: baseImg ? baseImg.getBoundingClientRect().width : 0,
         nameZ: name && getComputedStyle(name).zIndex,
         layerZ: layer && getComputedStyle(layer).zIndex
       };
     });
-    const artRectNums = (battleCf.artRect || []).map(v => parseFloat(v));
-    const artRectOk = artRectNums.length === 4 &&
-      ['6', '12', '88', '62'].every((n, i) => Math.abs(artRectNums[i] - Number(n)) < 0.01);
-    check('手牌已应用已装备卡面且插画区严格裁切', battleCf.layer && battleCf.artOverflow === 'hidden' &&
-      artRectOk && Number(battleCf.nameZ) > Number(battleCf.layerZ),
+    // V5：卡面皮肤只换边框与流光特效，绝不再用统一插画盖住每张牌自己的牌面
+    check('手牌应用卡面皮肤仅改边框特效且保留各自牌面插画', battleCf.layer && !!battleCf.cfid &&
+      battleCf.frame && !battleCf.artOverlayVisible && battleCf.baseImg && battleCf.baseW > 0 &&
+      Number(battleCf.nameZ) > Number(battleCf.layerZ),
       JSON.stringify(battleCf));
 
     // 8. 商城购买事务 / 不足提示 / 先试用一次
@@ -308,16 +311,19 @@ async function main() {
       const c0 = L.getState().coins, p0 = L.getState().points;
       const nowClock = Date.now;
       const first = L.claimCheckin();
+      const afterFirst = { coins: L.getState().coins, points: L.getState().points };
       const dup = L.claimCheckin();
+      const dupNoDouble = L.getState().coins === afterFirst.coins && L.getState().points === afterFirst.points;
       L.setClock(() => nowClock() + 86400000);
       const makeup = L.claimCheckin({ makeup: true });
+      const makeupNoCurrency = L.getState().coins === afterFirst.coins && L.getState().points === afterFirst.points;
       L.setClock(nowClock);
-      return { firstOk: first.ok, dup: dup.duplicate,
-        coinsUnchanged: L.getState().coins === c0 && L.getState().points === p0,
-        makeupOk: makeup.ok, makeupNoCurrency: L.getState().coins === c0 && L.getState().points === p0 };
+      return { firstOk: first.ok, dup: dup.duplicate, day1Coins: afterFirst.coins - c0, dupNoDouble,
+        makeupOk: makeup.ok, makeupNoCurrency };
     });
-    check('签到幂等、补签不产金币积分', checkinFlow.firstOk && checkinFlow.dup &&
-      checkinFlow.coinsUnchanged && checkinFlow.makeupOk && checkinFlow.makeupNoCurrency,
+    check('签到首日发金币、同日幂等、补签不产金币积分',
+      checkinFlow.firstOk && checkinFlow.dup && checkinFlow.day1Coins === 100 &&
+      checkinFlow.dupNoDouble && checkinFlow.makeupOk && checkinFlow.makeupNoCurrency,
       JSON.stringify(checkinFlow));
     const expiry = await page.evaluate(() => {
       const L = QBS.Ledger;

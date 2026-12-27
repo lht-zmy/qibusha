@@ -671,7 +671,8 @@ function stripOuterParens(s) {
     }
     if (!payCost(g, api, owner, spec, localCtx)) return;
     if (isPrimary) {
-      api.consumeLimit(owner, spec.skill_id, domain);
+      // 手动发动时次数已由 core.step 的 consumeLimit 消费，不能二次计数（否则每回合限一次会被当成用两次）
+      if (!(ctx.manual && ctx.skill_id === spec.skill_id)) api.consumeLimit(owner, spec.skill_id, domain);
       markSkillUsed(g, owner, spec.skill_id);
       if (entry.timing !== 'GAME_START' && api.emit) {
         api.emit('skillTrigger', {
@@ -1245,7 +1246,14 @@ function stripOuterParens(s) {
       return true;
     },
     EFF_DEATH: function (p, g, api, owner, ctx) {
-      api.kill(resolveWho(p[1], g, api, owner, ctx), owner);
+      var victim = resolveWho(p[1], g, api, owner, ctx);
+      // 满血暴毙类效果（如【无法论证】）先播报触发原因，避免玩家误以为"满血被莫名斩杀"
+      try {
+        if (ctx && ctx.skill_id) {
+          api.emit('skill', { pid: owner, skill_id: ctx.skill_id, name: api.skillText(ctx.skill_id), targets: [victim] });
+        }
+      } catch (e) {}
+      api.kill(victim, owner);
       return true;
     },
     EFF_ADD_MARKER: function (p, g, api, owner, ctx) {
@@ -1353,16 +1361,30 @@ function stripOuterParens(s) {
     },
     EFF_BAN_USE: function (p, g, api, owner, ctx) {
       var key = p[1];
+      var dur = p[3] || 'THIS_TURN';
+      g.flags.banUseMeta = g.flags.banUseMeta || {};
       forEachTarget(p[2] || 'SELF', g, api, owner, ctx, function (id) {
         g.flags.banUse[id] = g.flags.banUse[id] || {};
-        g.flags.banUse[id][key] = true;
+        g.flags.banUse[id][key] = dur;
+        g.flags.banUseMeta[id] = g.flags.banUseMeta[id] || {};
+        g.flags.banUseMeta[id][key] = {
+          dur: dur, serial: g.flags.turnSerial || 0,
+          targetTurn: (g.flags.turnCount && g.flags.turnCount[id]) || 0
+        };
       });
       return true;
     },
     EFF_BAN_CATEGORY: function (p, g, api, owner, ctx) {
+      var dur = p[3] || 'THIS_TURN';
+      g.flags.banUseMeta = g.flags.banUseMeta || {};
       forEachTarget(p[2] || 'SELF', g, api, owner, ctx, function (id) {
         g.flags.banUse[id] = g.flags.banUse[id] || {};
-        g.flags.banUse[id][p[1]] = true;
+        g.flags.banUse[id][p[1]] = dur;
+        g.flags.banUseMeta[id] = g.flags.banUseMeta[id] || {};
+        g.flags.banUseMeta[id][p[1]] = {
+          dur: dur, serial: g.flags.turnSerial || 0,
+          targetTurn: (g.flags.turnCount && g.flags.turnCount[id]) || 0
+        };
       });
       return true;
     },

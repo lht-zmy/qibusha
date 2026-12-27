@@ -700,31 +700,30 @@ test('31 SG40 开局拥有 40 位、0 价、不参与选贤、不可购买', fun
 });
 
 /* 32 */
-test('32 签到不发金币积分、D3 素面卡背 / D5 素面卡面、同日重复幂等', function () {
-  var coins0 = Ledger.getState().coins, points0 = Ledger.getState().points;
+test('32 V5 七日签到：D1-D6 金币/积分、D7 随机英雄、同日重复幂等', function () {
+  var st0 = Ledger.getState();
+  var coins0 = st0.coins, points0 = st0.points, heroes0 = st0.ownedHeroes.length;
   var seen = [];
   for (var d = 1; d <= 7; d++) {
     var r = Ledger.claimCheckin();
     assert.strictEqual(r.ok, true);
     assert.strictEqual(r.duplicate, false);
-    seen.push({ day: r.cycleDay, reward_type: r.reward_type, cosmeticId: r.cosmeticId, message: r.message });
+    seen.push({ day: r.cycleDay, reward_type: r.reward_type, amount: r.coinsAdded || r.pointsAdded || 0, heroId: r.heroId || null, message: r.message });
     var dup = Ledger.claimCheckin();
     assert.strictEqual(dup.ok, false);
     assert.strictEqual(dup.duplicate, true);
     assert.strictEqual(dup.totalDays, r.totalDays);
     clockMs += 86400000;
   }
-  assert.strictEqual(seen[2].reward_type, 'cosmetic');
-  assert.strictEqual(COSMETICS.cosmetics.filter(function (c) { return c.cosmetic_id === seen[2].cosmeticId; })[0].type, 'cardback');
-  assert.strictEqual(seen[4].reward_type, 'cosmetic');
-  assert.strictEqual(COSMETICS.cosmetics.filter(function (c) { return c.cosmetic_id === seen[4].cosmeticId; })[0].type, 'cardface');
-  [0, 1, 3, 5, 6].forEach(function (i) {
-    assert.strictEqual(seen[i].reward_type, 'progress');
-    assert.ok(/签到进度 \+1/.test(seen[i].message));
-  });
+  assert.deepStrictEqual(seen.map(function (x) { return x.reward_type; }),
+    ['coins', 'points', 'coins', 'points', 'coins', 'points', 'random_hero']);
+  assert.deepStrictEqual(seen.slice(0, 6).map(function (x) { return x.amount; }), [100, 60, 200, 100, 300, 150]);
+  assert.ok(seen[6].heroId, '第 7 日发放随机英雄');
   var s = Ledger.getState();
-  assert.strictEqual(s.coins, coins0);
-  assert.strictEqual(s.points, points0);
+  assert.strictEqual(s.coins, coins0 + 600);
+  assert.strictEqual(s.points, points0 + 310);
+  assert.strictEqual(s.ownedHeroes.length, heroes0 + 1);
+  assert.ok(s.ownedHeroes.indexOf(seen[6].heroId) >= 0);
   assert.strictEqual(s.checkin.totalDays, 7);
   assert.strictEqual(s.checkin.cycleDay, 7);
   assert.ok(s.ledgerLog.filter(function (e) { return e.channel === 'checkin'; }).length >= 7);
@@ -734,7 +733,11 @@ test('32 签到不发金币积分、D3 素面卡背 / D5 素面卡面、同日�
 test('33 补签每周最多 2 次、不消耗货币、仅补累计天数', function () {
   var s0 = Ledger.getState();
   var c0 = s0.coins, p0 = s0.points;
-  Ledger.claimCheckin();
+  assert.strictEqual(Ledger.claimCheckin({ makeup: true }).ok, false);
+  var first = Ledger.claimCheckin();
+  assert.strictEqual(first.ok, true);
+  var c1 = Ledger.getState().coins, p1 = Ledger.getState().points;
+  assert.strictEqual(c1, c0 + 100);
   clockMs += 86400000;
   var r1 = Ledger.claimCheckin({ makeup: true });
   assert.strictEqual(r1.ok, true);
@@ -749,8 +752,8 @@ test('33 补签每周最多 2 次、不消耗货币、仅补累计天数', funct
   clockMs += 86400000;
   assert.strictEqual(Ledger.claimCheckin({ makeup: true }).error, '本周补签次数已用完');
   var s = Ledger.getState();
-  assert.strictEqual(s.coins, c0);
-  assert.strictEqual(s.points, p0);
+  assert.strictEqual(s.coins, c1);
+  assert.strictEqual(s.points, p1);
   assert.strictEqual(s.checkin.makeupUsed, 2);
 });
 
@@ -774,8 +777,9 @@ test('34 月度 20 天精制自选 + 28 天头像框勤勉', function () {
   }
   assert.strictEqual(Ledger.owns('avatar_frame', 'AF_DILIGENT'), true);
   var s = Ledger.getState();
-  assert.strictEqual(s.coins, 0);
-  assert.strictEqual(s.points, 0);
+  // 28 天累计签到获得金币/积分与随机英雄，不再是 0
+  assert.ok(s.coins > 0);
+  assert.ok(s.points > 0);
 });
 
 /* 35 */
@@ -818,9 +822,9 @@ test('36 startupValidate 渠道唯一性硬校验', function () {
   assert.throws(function () { Ledger.startupValidate(); }, /成就\/熟练度专属/);
   global.QBS.COSMETICS = COSMETICS;
   var e = clone(ECONOMY);
-  e.checkin.daily[0].coins = 10;
+  e.checkin.daily[0].amount = 0;
   global.QBS.ECONOMY = e;
-  assert.throws(function () { Ledger.startupValidate(); }, /签到奖励表禁止/);
+  assert.throws(function () { Ledger.startupValidate(); }, /签到奖励数额必须为正/);
   global.QBS.ECONOMY = ECONOMY;
   var h = clone(HERO_PRICING);
   h.heroes.filter(function (x) { return x.season === 'SG40'; })[0].price = 1800;
@@ -851,22 +855,27 @@ test('37 50 局二次包 deferPack / claimPack 仍可用', function () {
 });
 
 /* 38 */
-test('38 素面集齐后提示已集齐不折算金币', function () {
-  var plain = COSMETICS.cosmetics.filter(function (c) {
-    return c.checkin_eligible && c.type === 'cardface' && c.tier === 'common';
-  });
+test('38 随机英雄奖池集齐后第 7 日折算金币', function () {
   var s = Ledger.getState();
-  plain.forEach(function (c) { s.unlockedCosmetics.push(c.cosmetic_id); });
+  HERO_PRICING.heroes.forEach(function (h) {
+    if (h.owned_at_start === true || Number(h.price) <= 0) return;
+    if (h.is_free_slot === true) return;
+    if (s.ownedHeroes.indexOf(h.hero_id) < 0) s.ownedHeroes.push(h.hero_id);
+  });
+  s.stats.heroes_owned = s.ownedHeroes.length;
   Ledger.save();
-  var coins0 = Ledger.getState().coins;
   var r = null;
-  for (var d = 0; d < 5; d++) {
+  for (var d = 0; d < 7; d++) {
+    var before = Ledger.getState().coins;
     r = Ledger.claimCheckin();
+    assert.strictEqual(r.ok, true);
+    if (d === 6) {
+      assert.strictEqual(r.reward_type, 'coins');
+      assert.ok(/英雄已全部拥有/.test(r.message));
+      assert.strictEqual(Ledger.getState().coins, before + 1800);
+    }
     clockMs += 86400000;
   }
-  assert.strictEqual(r.reward_type, 'already_complete');
-  assert.ok(/已集齐/.test(r.message));
-  assert.strictEqual(Ledger.getState().coins, coins0);
 });
 
 /* 39 */

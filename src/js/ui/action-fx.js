@@ -13,13 +13,14 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (A, QBS, root) {
   'use strict';
 
+  // 节奏参考三国杀手游：打出牌约 1s、伤害结算 0.7s、技能触发 0.9s、阵亡 1.1s
   var DUR = {
-    TURN_START: 600, CARD_PLAYED: 900, CARD_RESPONDED: 700, NO_RESPONSE: 500,
-    SKILL_ACTIVATED: 800, DAMAGE: 500, HEAL: 500, JUDGE_REVEAL: 1300,
-    DYING: 1200, DEATH: 1000, EQUIP: 600, PHASE_CHANGE: 180
+    TURN_START: 900, CARD_PLAYED: 1050, CARD_RESPONDED: 850, NO_RESPONSE: 650,
+    SKILL_ACTIVATED: 950, DAMAGE: 700, HEAL: 650, JUDGE_REVEAL: 1300,
+    DYING: 1200, DEATH: 1100, EQUIP: 800, PHASE_CHANGE: 200, DRAW: 120
   };
   var TYPE_BY_EV = {
-    turnStart: 'TURN_START', playCard: 'CARD_PLAYED', dodge: 'CARD_RESPONDED',
+    turnStart: 'TURN_START', playCard: 'CARD_PLAYED', useCard: 'CARD_PLAYED', dodge: 'CARD_RESPONDED',
     damage: 'DAMAGE', peach: 'HEAL', skill: 'SKILL_ACTIVATED', equip: 'EQUIP',
     judge: null, kill: 'DEATH', draw: 'DRAW'
   };
@@ -52,14 +53,23 @@
   }
   function capture(evName, payload, state) {
     if (!enabled || !payload) return null;
+    if (evName === 'skill' && payload.kind === 'showHand') return null;
     var type = TYPE_BY_EV[evName];
     if (!type) return null;
     var st = state || stateRef();
     var actor = payload.pid != null ? payload.pid : payload.source;
     var targets = payload.pid != null ? [payload.pid] : [];
+    // useCard（引擎新增的主动用牌事件）与带 targets 的 playCard 必须把目标写进 target_ids，才能画指向箭头
+    if (Array.isArray(payload.targets)) targets = payload.targets.slice();
+    else if (payload.target != null) targets = [payload.target];
     var data = { actor_id: actor == null ? null : actor, target_ids: targets,
                  card_id: payload.card && (payload.card.card_id || payload.card.name_key) || null,
                  skill_id: payload.skill_id || null, value: payload.amount || null, delta: payload.delta || null };
+    if (payload.card) {
+      data.suit = payload.card.suit || null;
+      data.rankLabel = payload.card.rank_label || (payload.card.rank != null ? String(payload.card.rank) : null);
+      data.cardType = payload.card.sub_type || payload.card.category || null;
+    }
     if (type === 'DAMAGE' && payload.delta) {
       data.delta = { before: payload.delta.before + '/' + payload.delta.maxHp,
                      after: payload.delta.after + '/' + payload.delta.maxHp,
@@ -67,6 +77,10 @@
     }
     if (type === 'CARD_PLAYED' && payload.card) data.cardName = cardName(payload.card);
     if (type === 'CARD_RESPONDED' && payload.card) data.cardName = cardName(payload.card);
+    if (type === 'SKILL_ACTIVATED') data.skillName = payload.name || payload.skillName || null;
+    if (type === 'TURN_START') data.round = payload.round != null ? payload.round : (st && st.round != null ? st.round : null);
+    // 某些事件 actor 不应指向自身目标：伤害事件的 pid 是受击者，来源是 source
+    if (type === 'DAMAGE' && payload.source != null) data.actor_id = payload.source;
     var e = push(type, data);
     if (type === 'CARD_PLAYED' && payload.card && payload.card.targets) {
       e.target_ids = payload.card.targets.slice();
@@ -94,8 +108,11 @@
     var actor = event.actor_id != null ? playerName(event.actor_id, state) : '';
     var tgt = t.length ? playerName(t[0], state) : '';
     var card = event.cardName || (event.card_id ? cardName(event.card_id) : '');
-    if (D && event.type === 'CARD_PLAYED' && actor && tgt && card) {
-      try { return D.action('action.strike', { target: tgt, card: card }, state); } catch (e) {}
+    if (D && event.type === 'CARD_PLAYED' && actor && tgt && card && (event.target_ids || []).indexOf(event.actor_id) < 0) {
+      try {
+        var line = D.action('action.strike', { target: tgt, card: card }, state);
+        if (line) return actor + ' ' + line;
+      } catch (e) {}
     }
     switch (event.type) {
       case 'CARD_PLAYED': return actor ? (actor + ' 使用【' + (card || '牌') + '】' + (tgt ? ' → ' + tgt : '')) : '打出【' + (card || '牌') + '】';
@@ -111,7 +128,12 @@
         var hph = dh ? ('（' + dh.before + ' → ' + dh.after + '）') : '';
         return (tgt || actor || '角色') + ' 回复 ' + (event.value || 1) + ' 点体力' + hph;
       }
-      case 'SKILL_ACTIVATED': return (actor || '角色') + ' 发动技能';
+      case 'SKILL_ACTIVATED':
+        if (event.skill_id === 'skill_aiersi_wufalunzheng') {
+          return (actor || '角色') + ' 触发【无法论证】：七悖论齐备，本回合结束时死亡';
+        }
+        return (actor || '角色') + ' 发动技能' + (event.skillName ? '【' + event.skillName + '】' : '');
+      case 'DRAW': return (actor || '角色') + ' 摸牌';
       case 'EQUIP': return (actor || tgt || '角色') + ' 装备【' + (card || '装备') + '】';
       case 'JUDGE_REVEAL': return '判定牌为【' + (card || '牌') + '】';
       case 'DYING': return (tgt || '角色') + ' 进入濒死';
@@ -121,25 +143,26 @@
     }
   }
   function focusFor(e) {
-    return (e.actor_id === selfPid || (e.target_ids || []).indexOf(selfPid) >= 0) ? 1.0 : 0.55;
+    // 其他电脑角色行动不再压到 0.55 倍看不清：给 0.85 倍，涉及自己时满速
+    return (e.actor_id === selfPid || (e.target_ids || []).indexOf(selfPid) >= 0) ? 1.0 : 0.85;
   }
   function durFor(e) {
     // 判定牌固定停留 1.3 秒（≥1.2s）：不随播放倍速、主次视角或连播压缩缩短
     if (e.type === 'JUDGE_REVEAL') return 1300;
     var base = DUR[e.type] || 500;
-    if (e.type === 'CARD_PLAYED' && e.actor_id === selfPid) base = 600;
+    if (e.type === 'CARD_PLAYED' && e.actor_id === selfPid) base = 680;
+    if (e.type === 'CARD_RESPONDED' && e.actor_id === selfPid) base = 620;
     var d = base * focusFor(e) / speed;
-    if (chainMs > 6000) d *= 0.6;
     return Math.max(80, Math.round(d));
   }
   function enqueue(e, state) {
     e._text = copy(e, state);
     queue.push(e);
-    if (queue.length > 12) speed = 2.0;
+    // 不再因为队列变长而偷偷加速：主循环会等待队列播完再推进下一步，保证每一步都看得清
     if (!playing) next();
   }
   function next() {
-    if (!queue.length) { playing = false; timer = null; return; }
+    if (!queue.length) { playing = false; timer = null; emitIdle(); return; }
     playing = true;
     if (!chainStart || Date.now() - chainStart > 4000) { chainStart = Date.now(); chainMs = 0; }
     var e = queue.shift();
@@ -150,8 +173,13 @@
     paint(e, ms);
     timer = root.setTimeout(function () {
       emitPhase(e, 'end');
+      timer = null;
       next();
     }, ms);
+  }
+  function emitIdle() {
+    if (!root || typeof root.dispatchEvent !== 'function') return;
+    try { root.dispatchEvent(new CustomEvent('qbs:fx-idle')); } catch (err) {}
   }
   function emitPhase(e, phase) {
     if (!root || typeof root.dispatchEvent !== 'function') return;
@@ -173,20 +201,24 @@
     return stageRoot;
   }
   function paint(e, ms) {
-    if (e.type === 'TURN_START') banner(e._text);
+    if (e.type === 'TURN_START') banner(e._text, ms);
     if (e.type === 'JUDGE_REVEAL') showCard(e, ms, 'is-judge');
     if (e.type === 'CARD_PLAYED' || e.type === 'CARD_RESPONDED') showCard(e, ms);
-    if (e.type === 'DAMAGE' || e.type === 'CARD_PLAYED') attackLine(e, ms);
-    broadcast(e._text, Math.max(2000, ms));
+    if (e.type === 'SKILL_ACTIVATED') showSkill(e, ms);
+    if (e.type === 'DAMAGE') flashSeat(e.target_ids && e.target_ids[0]);
+    if (e.type === 'CARD_PLAYED' || e.type === 'DAMAGE' || e.type === 'SKILL_ACTIVATED') attackLine(e, ms);
+    broadcast(e._text, Math.max(2400, ms));
     appendLog(e);
   }
-  function banner(text) {
+  function banner(text, ms) {
     var h = host(); if (!h) return;
     var node = h.querySelector('.qbs-turn-banner');
     if (!node) { node = doc().createElement('div'); node.className = 'qbs-turn-banner'; h.appendChild(node); }
     node.textContent = text;
+    node.classList.remove('show');
+    void node.offsetWidth; // 重置动画，让连续回合横幅每次都能完整滑入
     node.classList.add('show');
-    root.setTimeout(function () { node.classList.remove('show'); }, 600);
+    root.setTimeout(function () { node.classList.remove('show'); }, Math.max(800, Math.min(1400, ms || 900)));
   }
   function broadcast(text, ms) {
     var h = host(); if (!h) return;
@@ -194,15 +226,24 @@
     if (!node) { node = doc().createElement('div'); node.className = 'qbs-action-broadcast'; h.appendChild(node); }
     node.textContent = text;
     node.classList.add('show');
-    root.setTimeout(function () { node.classList.remove('show'); }, Math.min(2000, ms || 2000));
+    root.setTimeout(function () { node.classList.remove('show'); }, Math.min(2600, Math.max(1200, ms || 2000)));
   }
+  function suitGlyph(s) { return ({ spade: '♠', heart: '♥', club: '♣', diamond: '♦' })[s] || ''; }
   function showCard(e, ms, extraCls) {
     var h = host(); if (!h) return;
     var zone = h.querySelector('.qbs-play-zone');
     if (!zone) { zone = doc().createElement('div'); zone.className = 'qbs-play-zone'; h.appendChild(zone); }
     var card = doc().createElement('div');
-    card.className = 'qbs-play-card' + (extraCls ? ' ' + extraCls : '');
-    card.innerHTML = '<b>' + esc(e.cardName || '牌') + '</b>';
+    var red = e.suit === 'heart' || e.suit === 'diamond';
+    card.className = 'qbs-play-card' + (red ? ' is-red' : '') + (extraCls ? ' ' + extraCls : '');
+    var corner = '';
+    if (e.suit || e.rankLabel) {
+      var rl = e.rankLabel;
+      if (rl === '1') rl = 'A'; else if (rl === '11') rl = 'J'; else if (rl === '12') rl = 'Q'; else if (rl === '13') rl = 'K';
+      corner = '<span class="qbs-play-corner">' + esc(suitGlyph(e.suit)) + '<b>' + esc(rl || '') + '</b></span>';
+    }
+    card.innerHTML = corner + '<b>' + esc(e.cardName || '牌') + '</b><i class="qbs-play-caption">' +
+      (e.type === 'CARD_RESPONDED' ? '打出' : (extraCls === 'is-judge' ? '判定' : '使用')) + '</i>';
     zone.appendChild(card);
     while (zone.children.length > 3) zone.removeChild(zone.firstChild);
     root.setTimeout(function () {
@@ -210,27 +251,78 @@
       root.setTimeout(function () { if (card.parentNode) card.parentNode.removeChild(card); }, 240);
     }, ms);
   }
+  function showSkill(e, ms) {
+    var h = host(); if (!h) return;
+    var node = h.querySelector('.qbs-skill-flash');
+    if (!node) { node = doc().createElement('div'); node.className = 'qbs-skill-flash'; h.appendChild(node); }
+    var nm = e.skillName || '';
+    if (!nm) {
+      // 事件里只有 skill_id 时，从当前对局状态里取中文技能名
+      var st = stateRef();
+      if (st && st.players && e.actor_id != null && st.players[e.actor_id] && QBS.DisplayResolver) {
+        try { nm = QBS.DisplayResolver.skill(e.skill_id, st); } catch (err) { nm = ''; }
+      }
+    }
+    node.innerHTML = '<span class="qbs-skill-flash-name">『' + esc(nm || '技能') + '』</span>';
+    node.classList.remove('show'); void node.offsetWidth; node.classList.add('show');
+    root.setTimeout(function () { node.classList.remove('show'); }, Math.max(700, Math.min(1300, ms || 900)));
+  }
+  function flashSeat(pid) {
+    if (pid == null) return;
+    var d = doc(); if (!d) return;
+    var seat = d.querySelector('.seat[data-pid="' + pid + '"]');
+    if (!seat) return;
+    seat.classList.remove('fx-hit'); void seat.offsetWidth; seat.classList.add('fx-hit');
+    root.setTimeout(function () { seat.classList.remove('fx-hit'); }, 620);
+  }
   function seatRect(pid) {
     var d = doc(), n = d && d.querySelector('.seat[data-pid="' + pid + '"]');
     return n ? n.getBoundingClientRect() : null;
   }
   function attackLine(e, ms) {
-    if (e.type !== 'CARD_PLAYED' || !e.target_ids || !e.target_ids.length) return;
+    if (!e.target_ids || !e.target_ids.length) return;
+    // 只有"施加者 → 其他目标"才画箭头；目标与来源相同（给自己上 BUFF / 无来源伤害）时不画
+    if (e.actor_id == null) return;
     var h = host(); if (!h) return;
-    var a = seatRect(e.actor_id), b = seatRect(e.target_ids[0]);
-    if (!a || !b) return;
+    var a = seatRect(e.actor_id);
+    if (!a) return;
+    var tgts = (e.target_ids || []).filter(function (t) { return t !== e.actor_id && seatRect(t); });
+    if (!tgts.length) return;
     var svg = h.querySelector('.qbs-attack-line');
     if (!svg) { svg = doc().createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'qbs-attack-line'); h.appendChild(svg); }
-    var x1 = a.left + a.width / 2, y1 = a.top + a.height / 2, x2 = b.left + b.width / 2, y2 = b.top + b.height / 2;
-    var mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - 36;
-    svg.innerHTML = '<defs><linearGradient id="qbsLineGrad" x1="0" y1="0" x2="1" y2="0">' +
-      '<stop offset="0" stop-color="#C9A227"/><stop offset="1" stop-color="#E8C86A"/></linearGradient>' +
-      '<marker id="qbsArrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">' +
-      '<path d="M0,0 L12,6 L0,12 Z" fill="#E8C86A"/></marker></defs>' +
-      '<path d="M' + x1 + ',' + y1 + ' Q' + mx + ',' + my + ' ' + x2 + ',' + y2 +
-      '" fill="none" stroke="url(#qbsLineGrad)" stroke-width="3" marker-end="url(#qbsArrow)"/>';
-    svg.classList.add('show');
-    root.setTimeout(function () { svg.classList.remove('show'); }, Math.min(920, ms));
+    // 把视口坐标换算成 #qbs-action-fx 的本地坐标（舞台整体缩放时箭头才不会画偏）
+    function localPoint(rect, hr, scaleX, scaleY) {
+      return { x: (rect.left + rect.width / 2 - hr.left) * scaleX,
+               y: (rect.top + rect.height / 2 - hr.top) * scaleY };
+    }
+    var hr = h.getBoundingClientRect();
+    var hw = h.offsetWidth || 1600, hh = h.offsetHeight || 900;
+    var scaleX = hr.width ? hw / hr.width : 1, scaleY = hr.height ? hh / hr.height : 1;
+    var pa = localPoint(a, hr, scaleX, scaleY);
+    var x1 = pa.x, y1 = pa.y;
+    var defs = '<defs><linearGradient id="qbsLineGrad" x1="0" y1="0" x2="1" y2="0">' +
+      '<stop offset="0" stop-color="#FFE9A8"/><stop offset="1" stop-color="#FF8A3C"/></linearGradient>' +
+      '<marker id="qbsArrow" markerWidth="14" markerHeight="14" refX="10" refY="7" orient="auto">' +
+      '<path d="M0,0 L14,7 L0,14 Z" fill="#FFD678"/></marker></defs>';
+    var body = '';
+    tgts.forEach(function (t) {
+      var b = seatRect(t);
+      var pb = localPoint(b, hr, scaleX, scaleY);
+      var x2 = pb.x, y2 = pb.y;
+      var mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - 44;
+      body += '<path class="qbs-arrow-path" d="M' + x1 + ',' + y1 + ' Q' + mx + ',' + my + ' ' + x2 + ',' + y2 +
+        '" fill="none" stroke="url(#qbsLineGrad)" stroke-width="4" stroke-linecap="round" marker-end="url(#qbsArrow)"/>' +
+        '<circle class="qbs-arrow-dot" cx="' + x1 + '" cy="' + y1 + '" r="6"/>' +
+        '<circle class="qbs-arrow-hit" cx="' + x2 + '" cy="' + y2 + '" r="18"/>';
+      var seat = doc().querySelector('.seat[data-pid="' + t + '"]');
+      if (seat) { seat.classList.add('fx-target'); }
+      var actorSeat = doc().querySelector('.seat[data-pid="' + e.actor_id + '"]');
+      if (actorSeat) actorSeat.classList.add('fx-actor');
+      root.setTimeout(function () { if (seat) seat.classList.remove('fx-target'); if (actorSeat) actorSeat.classList.remove('fx-actor'); }, Math.max(600, Math.min(1100, ms)));
+    });
+    svg.innerHTML = defs + body;
+    svg.classList.remove('show'); void svg.getBoundingClientRect(); svg.classList.add('show');
+    root.setTimeout(function () { svg.classList.remove('show'); }, Math.max(650, Math.min(1150, ms)));
   }
   function appendLog(e) {
     var h = host(); if (!h) return;
@@ -276,6 +368,8 @@
   A.since = function (s) { return events.filter(function (e) { return e.seq > s; }); };
   A.lastPlayedSeq = function () { return lastPlayedSeq; };
   A.queueLength = function () { return queue.length; };
+  // 是否还有动画在播或在排队（主循环靠它等动画播完再推进电脑行动）
+  A.isBusy = function () { return !!playing || queue.length > 0 || timer != null; };
   A.setSelf = function (pid) { selfPid = Number(pid) || 0; };
   A.setEnabled = function (v) { enabled = !!v; };
   A.durFor = durFor;

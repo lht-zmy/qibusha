@@ -104,44 +104,45 @@
     "daily": [
       {
         "day": 1,
-        "reward_type": "progress",
-        "label": "签到进度 +1"
+        "reward_type": "coins",
+        "amount": 100,
+        "label": "金币 ×100"
       },
       {
         "day": 2,
-        "reward_type": "progress",
-        "label": "签到进度 +1"
+        "reward_type": "points",
+        "amount": 60,
+        "label": "积分 ×60"
       },
       {
         "day": 3,
-        "reward_type": "cosmetic",
-        "cosmetic_type": "cardback",
-        "tier": "common",
-        "pool": "plain",
-        "label": "素面卡背 1"
+        "reward_type": "coins",
+        "amount": 200,
+        "label": "金币 ×200"
       },
       {
         "day": 4,
-        "reward_type": "progress",
-        "label": "签到进度 +1"
+        "reward_type": "points",
+        "amount": 100,
+        "label": "积分 ×100"
       },
       {
         "day": 5,
-        "reward_type": "cosmetic",
-        "cosmetic_type": "cardface",
-        "tier": "common",
-        "pool": "plain",
-        "label": "素面卡面 1"
+        "reward_type": "coins",
+        "amount": 300,
+        "label": "金币 ×300"
       },
       {
         "day": 6,
-        "reward_type": "progress",
-        "label": "签到进度 +1"
+        "reward_type": "points",
+        "amount": 150,
+        "label": "积分 ×150"
       },
       {
         "day": 7,
-        "reward_type": "progress",
-        "label": "签到进度 +1"
+        "reward_type": "random_hero",
+        "fallback_coins": 1800,
+        "label": "随机英雄"
       }
     ],
     "monthly": [

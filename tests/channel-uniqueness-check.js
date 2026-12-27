@@ -71,16 +71,19 @@ check('hero-pricing.json 82 / 6 选贤 / 36 可购 / SG40 40 开局拥有', func
   });
 });
 
-check('签到表与签到页零货币字段/零货币图标', function () {
+check('V5 签到表使用金币/积分/随机英雄，签到页展示货币与七日大奖', function () {
   var rows = ECONOMY.checkin.daily.concat(ECONOMY.checkin.monthly);
   rows.forEach(function (r) {
-    assert.ok(!('coins' in r) && !('points' in r), JSON.stringify(r));
+    assert.ok(!('coins' in r) && !('points' in r), '禁止裸 coins/points 键: ' + JSON.stringify(r));
   });
+  assert.deepStrictEqual(ECONOMY.checkin.daily.map(function (r) { return r.reward_type; }),
+    ['coins', 'points', 'coins', 'points', 'coins', 'points', 'random_hero']);
   var start = SHOP_JS.indexOf('function cosCheckinTab');
   var end = SHOP_JS.indexOf('function isSpyAchievement');
   var tab = SHOP_JS.slice(start, end);
-  assert(tab.indexOf('icon(\'coin\')') < 0 && tab.indexOf('icon(\'gem\')') < 0, '签到页无货币图标');
+  assert(tab.indexOf('icon(\'coin\')') >= 0 && tab.indexOf('icon(\'gem\')') >= 0, '签到页展示金币与积分图标');
   assert(tab.indexOf('qbs-ec-checkin-day') >= 0 && tab.indexOf('qbs-ec-checkin-progress') >= 0);
+  assert(SHOP_JS.indexOf('qbs-ck-reveal') >= 0, '签到奖励揭晓弹层');
 });
 
 check('UI 每件藏品仅渲染一个获取入口按钮', function () {
@@ -142,7 +145,7 @@ check('同一自然日重复点击签到幂等，仅一条发放流水', functio
   }
   var s = Ledger.getState();
   assert.strictEqual(s.checkin.totalDays, 1);
-  assert.strictEqual(s.coins, c0);
+  assert.strictEqual(s.coins, c0 + 100, '首日签到发放金币 +100');
   assert.strictEqual(s.points, p0);
   assert.strictEqual(s.ledgerLog.filter(function (e) { return e.event === 'checkin'; }).length, 1);
 });
