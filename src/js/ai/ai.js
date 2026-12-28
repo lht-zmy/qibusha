@@ -98,7 +98,7 @@
     for (var i = 0; i < opts.length; i++) {
       var o = opts[i];
       var s = (o.key === 'heal' ? 10 : 0) + (o.key === 'paradox' ? 8 : 0) +
-              (o.zone && o.zone.indexOf('equip:') === 0 ? 3 : 0) + rnd();
+              (o.zone && o.zone.indexOf('equip:') === 0 ? 3 : 0) + (o.choice === 'hand' ? 1 : 0) + rnd();
       // 五管线阶段入口询问：可选技收益为正时发动；赌运在体力宽裕时继续押注
       if (o.key === 'stage_yes') s += (level === 1 ? 2 : 6);
       if (o.key === 'gamble_continue') s += (Number(me.hp) >= 3 ? 7 : (Number(me.hp) >= 2 ? 2 : -8));

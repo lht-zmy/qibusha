@@ -29,7 +29,7 @@
                     insufficient: '金币不足', locked: '赛季未开放' };
   var MOTION_CN = { L0: '无动效', L1: 'L1 静态烫金', L2: 'L2 扫光',
                     L3: 'L3 插画内流动', L4: 'L4 框体呼吸', L5: 'L5 出牌释放' };
-  var ACT_PREFIX = /^(shop|free|cos|pack|settle)-/;
+  var ACT_PREFIX = /^(shop|free|cos|pack|settle|stats)-/;
 
   var opts = { rootEl: null, sfx: null, broadcast: null,
                onStartMatch: null, onShowMenu: null, onBackToCodex: null };
@@ -42,6 +42,7 @@
     pack: { phase: 1, step: 'cardface', flip: false, selectedId: null, selectedBackId: null,
             confirm: false, claimedId: null, deferred: false, timers: [] },
     settle: { open: false },
+    stats: { tab: 'player', sub: 'list', replay: null, replayStep: 0, replayPlaying: false, replayTimer: null },
     lastCoins: null,
     lastPoints: null
   };
@@ -1052,7 +1053,19 @@
         return c ? '<button type="button" class="qbs-ec-btn qbs-ec-btn-ghost" data-act="cos-checkin-choose" data-cosmetic-id="' +
           esc(id) + '">' + esc(c.name) + '</button>' : '';
       }).join('') + '</div></div>' : '';
-    return '<div class="qbs-ec-checkin-page qbs-ck-page">' +
+    var thv = L && typeof L.getCheckinThemes === 'function' ? L.getCheckinThemes() : { current: 'classic', points: 0, themes: [] };
+    var themeHtml = '<div class="qbs-ck-theme-bar">' +
+      '<div class="qbs-ck-theme-title"><span>' + tr('签到主题') + '</span><em>' + tr('积分解锁 · 永久生效') + '</em></div>' +
+      '<div class="qbs-ck-theme-list">' + arr(thv.themes).map(function (t) {
+        var on = t.current, owned = t.owned;
+        return '<button type="button" class="qbs-ck-theme' + (on ? ' is-current' : '') + (owned ? ' is-owned' : '') +
+          '" data-act="cos-checkin-theme" data-theme-id="' + esc(t.id) + '">' +
+          '<span class="qbs-ck-theme-dot qbs-ck-theme-dot--' + esc(t.id) + '"></span>' +
+          '<span class="qbs-ck-theme-info"><b>' + esc(t.name) + '</b><em>' + esc(t.desc) + '</em></span>' +
+          '<span class="qbs-ck-theme-price">' + (on ? tr('使用中') : (owned ? tr('点击使用') : (icon('gem') + '<b>' + num(t.price, 0) + '</b>'))) + '</span>' +
+        '</button>';
+      }).join('') + '</div></div>';
+    return '<div class="qbs-ec-checkin-page qbs-ck-page qbs-ck-theme-' + esc(thv.current || 'classic') + '">' +
       '<div class="qbs-ck-head">' +
         '<div class="qbs-ck-head-left">' +
           '<div class="qbs-ck-title">' + tr('七日签到') + '</div>' +
@@ -1076,7 +1089,8 @@
       '</div>' +
       '<div class="qbs-ck-month-wrap"><div class="qbs-ck-month-title">' + tr('月度累计奖励') + '</div><div class="qbs-ec-checkin-month qbs-ck-month">' + months + '</div></div>' +
       choiceHtml +
-      '<div class="qbs-ec-checkin-note qbs-ck-note">' + tr('金币可购买英雄与卡面卡背，积分可用于工坊；补签仅补累计天数，不消耗任何货币。') + '</div>' +
+      themeHtml +
+      '<div class="qbs-ec-checkin-note qbs-ck-note">' + tr('金币可购买英雄与卡面卡背，积分可用于工坊与签到主题；补签仅补累计天数，不消耗任何货币。') + '</div>' +
       checkinRevealHtml(ui.cosmetics.checkinReveal) +
     '</div>';
   }
@@ -1314,10 +1328,317 @@
     syncCheckinEntry();
     return ShopUI;
   };
+  /* ============================ 战绩回放中心 (V6) ============================ */
+  function stModeName(m) {
+    return m === 'duel' ? '双人对战' : (m === 'identity5' ? '五人身份局' : (m === 'identity8' ? '八人身份局' : String(m || '对局')));
+  }
+  function stIdentityName(id) {
+    return id === 'lord' ? '主公' : (id === 'loyalist' ? '忠臣' : (id === 'rebel' ? '反贼' : (id === 'traitor' || id === 'renegade' ? '内奸' : '单挑')));
+  }
+  function stPct(a, b) { return b > 0 ? Math.round(a / b * 100) : 0; }
+  function stOne(v) { return v > 0 ? (Math.round(v * 10) / 10) : 0; }
+  function stDate(ts) {
+    try {
+      var d = new Date(ts);
+      var p = function (n) { return (n < 10 ? '0' : '') + n; };
+      return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    } catch (e) { return ''; }
+  }
+  function statsData() {
+    var L = led();
+    var s = (L && typeof L.getState === 'function') ? (L.getState() || {}) : {};
+    var hist = [];
+    try { var h = L && L.getMatchHistory ? L.getMatchHistory() : null; hist = (h && h.list) || []; } catch (e) {}
+    var ai = q().AI_STATS || {};
+    return { s: s, player: hist, ai: ai };
+  }
+  function stAgg(list, keyFn) {
+    var map = {};
+    list.forEach(function (r) {
+      var k = keyFn(r);
+      if (!map[k]) map[k] = { key: k, games: 0, wins: 0, damage: 0, kills: 0, score: 0, mvp: 0, rounds: 0, rescues: 0, dodges: 0 };
+      var m = map[k];
+      m.games++; if (r.won) m.wins++;
+      m.damage += num(r.damage, 0); m.kills += num(r.kills, 0); m.score += num(r.score, 0);
+      m.mvp += r.mvp ? 1 : 0; m.rounds += num(r.rounds, 0);
+      m.rescues += num(r.rescues, 0); m.dodges += num(r.dodges, 0);
+    });
+    return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.games - a.games; });
+  }
+  function stCard(label, value, cls) {
+    return '<div class="qbs-st-metric' + (cls ? ' ' + cls : '') + '"><b>' + esc(String(value)) + '</b><span>' + esc(label) + '</span></div>';
+  }
+  function stPlayerOverview(d) {
+    var c = d.s.career || {};
+    var n = num(c.games, 0);
+    var avg = function (v) { return n > 0 ? stOne(num(v, 0) / n) : 0; };
+    var heroList = stAgg(d.player, function (r) { return r.heroId || 'unknown'; });
+    return '<div class="qbs-st-grid6">' +
+      stCard('场均伤害', avg(c.damage), 'c-orange') +
+      stCard('场均评分', avg(c.score), 'c-gold') +
+      stCard('场均击杀', avg(c.kills), 'c-cyan') +
+      stCard('场均回合', avg(c.rounds), 'c-blue') +
+      stCard('场均救援', avg(c.rescues), 'c-green') +
+      stCard('场均闪避', avg(c.dodges), 'c-purple') +
+      '</div>' +
+      '<div class="qbs-st-note">基于你的 ' + n + ' 场真实对局 · MVP 率 ' + stPct(num(c.mvp, 0), n) + '% · 存活率 ' + stPct(num(c.survived, 0), n) + '%' +
+      (heroList.length ? ' · 常用英雄 ' + esc(heroName(heroList[0].key)) : '') + '</div>';
+  }
+  function stPlayerList(d) {
+    if (!d.player.length) return '<div class="qbs-st-empty">还没有真实对局记录，完成一局对战即可在这里查看战绩与回放。</div>';
+    return '<div class="qbs-st-list">' + d.player.map(function (r, i) {
+      return '<button class="qbs-st-row' + (r.won ? ' is-win' : ' is-lose') + '" data-act="stats-open-replay" data-src="player" data-idx="' + i + '">' +
+        '<span class="qbs-st-row-hero">' + esc(r.heroName || heroName(r.heroId)) + '</span>' +
+        '<span class="qbs-st-row-mode">' + esc(stModeName(r.mode)) + ' · ' + esc(stIdentityName(r.identity)) + '</span>' +
+        '<span class="qbs-st-row-res">' + (r.won ? '胜' : '负') + '</span>' +
+        '<span class="qbs-st-row-kda">伤害 ' + num(r.damage, 0) + ' · 击杀 ' + num(r.kills, 0) + '</span>' +
+        '<span class="qbs-st-row-score">评分 ' + num(r.score, 0) + (r.mvp ? ' · MVP' : '') + '</span>' +
+        '<span class="qbs-st-row-time">' + esc(stDate(r.ts)) + ' · ' + num(r.rounds, 1) + ' 回合</span>' +
+        '</button>';
+    }).join('') + '</div>';
+  }
+  function stPlayerHeroes(d) {
+    var list = stAgg(d.player, function (r) { return r.heroId || 'unknown'; });
+    if (!list.length) return '<div class="qbs-st-empty">暂无英雄数据，完成对战后自动统计。</div>';
+    return '<div class="qbs-st-hero-list">' + list.map(function (m) {
+      var wr = stPct(m.wins, m.games);
+      return '<div class="qbs-st-hero">' +
+        '<div class="qbs-st-hero-name">' + esc(heroName(m.key)) + '<em>' + m.games + ' 局</em></div>' +
+        '<div class="qbs-st-bar"><i style="width:' + wr + '%"></i></div>' +
+        '<div class="qbs-st-hero-meta"><span>胜率 <b>' + wr + '%</b></span><span>击杀 ' + stOne(m.kills) + '</span><span>评分 ' + stOne(m.score / m.games) + '</span><span>MVP ' + m.mvp + '</span></div>' +
+        '</div>';
+    }).join('') + '</div>';
+  }
+  function stBreakdown(list, title) {
+    if (!list.length) return '<div class="qbs-st-empty">暂无数据。</div>';
+    return '<div class="qbs-st-hero-list">' + list.map(function (m) {
+      var wr = stPct(m.wins, m.games);
+      return '<div class="qbs-st-hero">' +
+        '<div class="qbs-st-hero-name">' + esc(m.label || m.key) + '<em>' + m.games + ' 局</em></div>' +
+        '<div class="qbs-st-bar"><i style="width:' + wr + '%"></i></div>' +
+        '<div class="qbs-st-hero-meta"><span>胜率 <b>' + wr + '%</b></span><span>场均评分 ' + stOne(m.score / m.games) + '</span><span>场均击杀 ' + stOne(m.kills / m.games) + '</span></div>' +
+        '</div>';
+    }).join('') + '</div>';
+  }
+  function stAiPanel(d) {
+    var ai = d.ai || {};
+    var sum = ai.summary || {};
+    var recs = Array.isArray(ai.recent) ? ai.recent : [];
+    var heroList = Array.isArray(ai.heroes) ? ai.heroes : [];
+    var total = num(sum.total, 0);
+    if (!total) return '<div class="qbs-st-empty">AI 每日试玩数据尚未生成：首次定时任务运行后，这里会展示每日 1000 局（双人/五人/八人）的胜率、英雄与对局回放。</div>';
+    var byMode = sum.byMode || {};
+    var modeRow = ['duel', 'identity5', 'identity8'].map(function (m) {
+      var x = byMode[m] || {};
+      return '<div class="qbs-st-mode-cell"><b>' + esc(stModeName(m)) + '</b><span>' + num(x.games, 0) + ' 局</span><em>均回合 ' + stOne(x.avgRounds) + ' · 均评分 ' + stOne(x.avgScore) + ' · 均击杀 ' + stOne(x.avgKills) + '</em></div>';
+    }).join('');
+    var updated = ai.updatedAt ? stDate(ai.updatedAt) : '';
+    return '<div class="qbs-st-grid6">' +
+      stCard('日均试玩局数', total, 'c-gold') +
+      stCard('双人局', num((byMode.duel || {}).games, 0), 'c-orange') +
+      stCard('五人局', num((byMode.identity5 || {}).games, 0), 'c-cyan') +
+      stCard('八人局', num((byMode.identity8 || {}).games, 0), 'c-blue') +
+      stCard('平均回合', stOne(sum.avgRounds), 'c-green') +
+      stCard('平均评分', stOne(sum.avgScore), 'c-purple') +
+      '</div>' +
+      '<div class="qbs-st-note">AI 全量试玩（含 AI）× 每日 1000 局 · 累计 ' + num(ai.allTimeTotal, total) + ' 局 · 最近更新 ' + esc(updated || '—') + ' · 仅计入全量列，不影响个人对战记录</div>' +
+      '<div class="qbs-st-modes">' + modeRow + '</div>' +
+      '<div class="qbs-st-sec-title">英雄胜率 / 出场排行（AI）</div>' +
+      (heroList.length ? '<div class="qbs-st-hero-list">' + heroList.slice(0, 20).map(function (h) {
+        var wr = stPct(num(h.wins, 0), num(h.games, 0));
+        return '<div class="qbs-st-hero">' +
+          '<div class="qbs-st-hero-name">' + esc(h.heroName || heroName(h.heroId)) + '<em>' + num(h.games, 0) + ' 局</em></div>' +
+          '<div class="qbs-st-bar"><i style="width:' + wr + '%"></i></div>' +
+          '<div class="qbs-st-hero-meta"><span>胜率 <b>' + wr + '%</b></span><span>场均击杀 ' + stOne(h.avgKills) + '</span><span>场均评分 ' + stOne(h.avgScore) + '</span></div>' +
+          '</div>';
+      }).join('') + '</div>' : '<div class="qbs-st-empty">暂无英雄统计。</div>') +
+      '<div class="qbs-st-sec-title">AI 试玩对局回放（最近 ' + recs.length + ' 局）</div>' +
+      (recs.length ? '<div class="qbs-st-list">' + recs.map(function (r, i) {
+        return '<button class="qbs-st-row is-ai" data-act="stats-open-replay" data-src="ai" data-idx="' + i + '">' +
+          '<span class="qbs-st-row-hero">' + esc(r.heroName || heroName(r.heroId)) + '</span>' +
+          '<span class="qbs-st-row-mode">' + esc(stModeName(r.mode)) + ' · ' + esc(stIdentityName(r.identity)) + '</span>' +
+          '<span class="qbs-st-row-res ' + (r.won ? 'w' : 'l') + '">' + (r.won ? '胜' : '负') + '</span>' +
+          '<span class="qbs-st-row-kda">伤害 ' + num(r.damage, 0) + ' · 击杀 ' + num(r.kills, 0) + '</span>' +
+          '<span class="qbs-st-row-score">评分 ' + num(r.score, 0) + '</span>' +
+          '<span class="qbs-st-row-time">' + esc(stDate(r.ts)) + ' · ' + num(r.rounds, 1) + ' 回合</span>' +
+          '</button>';
+      }).join('') + '</div>' : '<div class="qbs-st-empty">暂无 AI 回放样本。</div>');
+  }
+  function stopReplayTimer() {
+    if (ui.stats && ui.stats.replayTimer) { clearTimeout(ui.stats.replayTimer); ui.stats.replayTimer = null; }
+  }
+  function replayRecord(src, idx) {
+    var d = statsData();
+    if (src === 'ai') {
+      var arr = Array.isArray((d.ai || {}).recent) ? d.ai.recent : [];
+      return arr[idx] || null;
+    }
+    return d.player[idx] || null;
+  }
+  function replayModalHtml(replayPage) {
+    var st = ui.stats;
+    if (!st.replay) return '';
+    var r = replayRecord(st.replay.src, st.replay.idx);
+    if (!r) return '';
+    var tl = Array.isArray(r.timeline) ? r.timeline : [];
+    var step = Math.max(0, Math.min(tl.length, st.replayStep || 0));
+    var cur = step > 0 ? tl[step - 1] : null;
+    var showText = cur ? cur.text : '准备开始回放：点击「下一步」逐手复现对局过程。';
+    var roster = Array.isArray(r.roster) ? r.roster : [];
+    var stepsHtml = tl.map(function (e, i) {
+      var cls = 'qbs-st-step';
+      if (i === step - 1) cls += ' is-cur';
+      else if (i < step - 1) cls += ' is-done';
+      return '<div class="' + cls + '" data-act="stats-replay-jump" data-step="' + (i + 1) + '">' +
+        '<span class="qbs-st-step-no">' + (i + 1) + '</span>' + esc(e && e.text ? e.text : '') + '</div>';
+    }).join('');
+    return '<div class="qbs-st-replay-mask' + (replayPage ? ' is-standalone' : '') + '" data-role="qbs-st-replay">' +
+      '<div class="qbs-st-replay">' +
+        '<div class="qbs-st-replay-head">' +
+          '<div><b>' + esc(r.heroName || heroName(r.heroId)) + ' · ' + (r.won ? '胜利' : '失败') + '</b>' +
+          '<span>' + esc(stModeName(r.mode)) + ' · ' + esc(stIdentityName(r.identity)) + ' · ' + num(r.rounds, 1) + ' 回合 · ' + esc(stDate(r.ts)) + (r.source === 'ai' || st.replay.src === 'ai' ? ' · AI 试玩' : '') + '</span></div>' +
+          '<button class="qbs-st-x" data-act="stats-replay-close">×</button>' +
+        '</div>' +
+        '<div class="qbs-st-replay-stats">' +
+          '<span>伤害 <b>' + num(r.damage, 0) + '</b></span><span>击杀 <b>' + num(r.kills, 0) + '</b></span>' +
+          '<span>救援 <b>' + num(r.rescues, 0) + '</b></span><span>闪避 <b>' + num(r.dodges, 0) + '</b></span>' +
+          '<span>评分 <b>' + num(r.score, 0) + '</b></span>' + (r.mvp ? '<span class="qbs-st-mvp">MVP</span>' : '') +
+        '</div>' +
+        (roster.length ? '<div class="qbs-st-roster">' + roster.map(function (p) {
+          return '<span class="' + (p.won ? 'w' : 'l') + '">' + esc(p.heroName || heroName(p.heroId)) + (p.dead ? '（阵亡）' : '') + '</span>';
+        }).join('') + '</div>' : '') +
+        '<div class="qbs-st-stage">' +
+          '<div class="qbs-st-stage-no">第 ' + step + ' / ' + tl.length + ' 步</div>' +
+          '<div class="qbs-st-stage-text">' + esc(showText) + '</div>' +
+          '<div class="qbs-st-progress"><i style="width:' + (tl.length ? Math.round(step / tl.length * 100) : 0) + '%"></i></div>' +
+        '</div>' +
+        '<div class="qbs-st-controls">' +
+          '<button class="qbs-st-btn" data-act="stats-replay-prev"' + (step <= 0 ? ' disabled' : '') + '>上一步</button>' +
+          '<button class="qbs-st-btn primary" data-act="stats-replay-toggle">' + (st.replayPlaying ? '暂停' : '播放') + '</button>' +
+          '<button class="qbs-st-btn" data-act="stats-replay-next"' + (step >= tl.length ? ' disabled' : '') + '>下一步</button>' +
+        '</div>' +
+        '<div class="qbs-st-timeline">' + (tl.length ? stepsHtml : '<div class="qbs-st-empty">本局未记录到详细时间线。</div>') + '</div>' +
+      '</div>' +
+    '</div>';
+  }
+  function renderStats() {
+    var d = statsData();
+    var st = ui.stats;
+    var s = d.s || {};
+    var stats = s.stats || {};
+    var total = num(stats.total_games, 0);
+    var wins = num(stats.total_wins, 0);
+    var wr = stPct(wins, total);
+    var main = '';
+    if (st.tab === 'ai') {
+      main = stAiPanel(d);
+    } else {
+      main = '<div class="qbs-st-summary">' +
+        '<div class="qbs-st-sum-card"><b>' + total + '</b><span>总局数</span></div>' +
+        '<div class="qbs-st-sum-card c-green"><b>' + wins + '</b><span>胜场</span></div>' +
+        '<div class="qbs-st-sum-card c-gold"><b>' + wr + '%</b><span>总胜率</span></div>' +
+        '<div class="qbs-st-sum-card"><b>' + num(stats.max_win_streak, 0) + '</b><span>最高连胜</span></div>' +
+        '</div>' +
+        '<div class="qbs-st-career">累计伤害 <b>' + num((s.career || {}).damage, 0) + '</b> · 累计击杀 <b>' + num((s.career || {}).kills, 0) + '</b> · MVP <b>' + num((s.career || {}).mvp, 0) + '</b> 次</div>';
+      var subTabs = [['list', '对局 (' + d.player.length + ')'], ['overview', '总览'], ['hero', '英雄'], ['camp', '阵营'], ['identity', '身份'], ['mode', '模式']];
+      main += '<div class="qbs-st-subtabs">' + subTabs.map(function (t) {
+        return '<button class="qbs-st-subtab' + (st.sub === t[0] ? ' is-on' : '') + '" data-act="stats-sub" data-sub="' + t[0] + '">' + esc(t[1]) + '</button>';
+      }).join('') + '</div>';
+      if (st.sub === 'list') main += '<div class="qbs-st-note">战绩基于你的个人胜负判定，随对局累积更新；点击任意一局可进入回放。</div>' + stPlayerList(d);
+      else if (st.sub === 'overview') main += '<div class="qbs-st-sec-title">场均数据统计</div>' + stPlayerOverview(d);
+      else if (st.sub === 'hero') main += '<div class="qbs-st-sec-title">英雄维度数据</div>' + stPlayerHeroes(d);
+      else if (st.sub === 'camp') main += '<div class="qbs-st-sec-title">阵营维度数据</div>' + stBreakdown(stAgg(d.player, function (r) {
+        var id = r.identity || 'duelist';
+        return (id === 'lord' || id === 'loyalist') ? '主公方' : (id === 'traitor' || id === 'renegade' ? '内奸' : (id === 'rebel' ? '反贼方' : '单挑'));
+      }).map(function (m) { m.label = m.key; return m; }), '阵营');
+      else if (st.sub === 'identity') main += '<div class="qbs-st-sec-title">身份维度数据</div>' + stBreakdown(stAgg(d.player, function (r) { return r.identity || 'duelist'; }).map(function (m) { m.label = stIdentityName(m.key); return m; }), '身份');
+      else main += '<div class="qbs-st-sec-title">模式维度数据</div>' + stBreakdown(stAgg(d.player, function (r) { return r.mode || 'duel'; }).map(function (m) { m.label = stModeName(m.key); return m; }), '模式');
+    }
+    var body;
+    if (st.replay) {
+      body = '<div class="qbs-st-page qbs-st-replay-page">' + replayModalHtml(true) + '</div>';
+    } else {
+      body = '<div class="qbs-st-page">' +
+        '<div class="qbs-st-tabs">' +
+          '<button class="qbs-st-tab' + (st.tab === 'player' ? ' is-on' : '') + '" data-act="stats-tab" data-tab="player">玩家胜率</button>' +
+          '<button class="qbs-st-tab' + (st.tab === 'ai' ? ' is-on' : '') + '" data-act="stats-tab" data-tab="ai">全量胜率（含AI）</button>' +
+        '</div>' +
+        main +
+        '</div>';
+    }
+    paint(screenShell('stats', '战绩回放', 'stats-back', body));
+  }
+  function replayTick() {
+    stopReplayTimer();
+    var st = ui.stats;
+    if (!st.replay || !st.replayPlaying) return;
+    var r = replayRecord(st.replay.src, st.replay.idx);
+    var len = r && Array.isArray(r.timeline) ? r.timeline.length : 0;
+    if (st.replayStep >= len) { st.replayPlaying = false; renderStats(); return; }
+    st.replayStep++;
+    renderStats();
+    if (st.replayPlaying) {
+      ui.stats.replayTimer = setTimeout(function () {
+        if (ui.current === 'stats' && ui.stats.replay && ui.stats.replayPlaying) replayTick();
+      }, 900);
+    }
+  }
+  function handleStats(act, node) {
+    var st = ui.stats;
+    if (act === 'stats-back') {
+      stopReplayTimer();
+      if (st.replay) { st.replay = null; st.replayPlaying = false; renderStats(); return true; }
+      goMenu(); return true;
+    }
+    if (act === 'stats-tab') {
+      st.tab = node.getAttribute('data-tab') || 'player';
+      st.replay = null; st.replayPlaying = false; stopReplayTimer();
+      renderStats(); sfx('button'); return true;
+    }
+    if (act === 'stats-sub') {
+      st.sub = node.getAttribute('data-sub') || 'overview';
+      renderStats(); sfx('button'); return true;
+    }
+    if (act === 'stats-open-replay') {
+      st.replay = { src: node.getAttribute('data-src') || 'player', idx: num(node.getAttribute('data-idx'), 0) };
+      st.replayStep = 0; st.replayPlaying = false; stopReplayTimer();
+      renderStats(); sfx('button'); return true;
+    }
+    if (act === 'stats-replay-close') {
+      st.replay = null; st.replayPlaying = false; stopReplayTimer();
+      renderStats(); sfx('button'); return true;
+    }
+    if (act === 'stats-replay-prev') {
+      st.replayStep = Math.max(0, st.replayStep - 1); st.replayPlaying = false; stopReplayTimer();
+      renderStats(); return true;
+    }
+    if (act === 'stats-replay-next') {
+      var r = replayRecord(st.replay && st.replay.src, st.replay && st.replay.idx);
+      var len = r && Array.isArray(r.timeline) ? r.timeline.length : 0;
+      st.replayStep = Math.min(len, st.replayStep + 1); st.replayPlaying = false; stopReplayTimer();
+      renderStats(); return true;
+    }
+    if (act === 'stats-replay-jump') {
+      st.replayStep = Math.max(0, num(node.getAttribute('data-step'), 0)); st.replayPlaying = false; stopReplayTimer();
+      renderStats(); return true;
+    }
+    if (act === 'stats-replay-toggle') {
+      if (st.replayPlaying) { st.replayPlaying = false; stopReplayTimer(); renderStats(); }
+      else {
+        var rec = replayRecord(st.replay && st.replay.src, st.replay && st.replay.idx);
+        var n = rec && Array.isArray(rec.timeline) ? rec.timeline.length : 0;
+        if (st.replayStep >= n) st.replayStep = 0;
+        st.replayPlaying = true; replayTick();
+      }
+      return true;
+    }
+    return false;
+  }
   ShopUI.renderScreen = function (name, params) {
     params = params || {};
     clearPackTimers();
     if (name !== 'pack') ui.pack.timers = [];
+    if (name !== 'stats') stopReplayTimer();
     ui.current = name;
     if (name === 'shop') {
       if (params.detailHeroId !== undefined) ui.shop.detailHeroId = params.detailHeroId;
@@ -1349,6 +1670,9 @@
       if (params.heroId) ui.cosmetics.selectedHeroId = params.heroId;
       setActiveHero(ui.cosmetics.selectedHeroId || 'default');
       renderCosmetics();
+    } else if (name === 'stats') {
+      if (params.tab) { ui.stats.tab = params.tab; ui.stats.replay = null; ui.stats.replayPlaying = false; }
+      renderStats();
     }
     syncCheckinEntry();
     return ui.current;
@@ -1566,6 +1890,15 @@
       renderCosmetics();
       return true;
     }
+    if (act === 'cos-checkin-theme') {
+      var tid = attr(node, 'data-theme-id');
+      var th = L && typeof L.buyCheckinTheme === 'function' ? L.buyCheckinTheme(tid) : { ok: false, error: '账本未就绪' };
+      if (!th || !th.ok) return failResult(th, '主题解锁失败');
+      sfx('equip');
+      notify(th.charged > 0 ? ('已解锁并启用签到主题（积分 -' + th.charged + '）') : '已切换签到主题');
+      renderCosmetics();
+      return true;
+    }
     if (act === 'cos-checkin') {
       var r = L && typeof L.claimCheckin === 'function' ? L.claimCheckin() : { ok: false, error: '账本未就绪' };
       if (!r || !r.ok) return failResult(r, '签到失败');
@@ -1712,6 +2045,7 @@
     if (act.indexOf('pack-') === 0) return handlePack(act, node, ev);
     if (act.indexOf('cos-') === 0) return handleCos(act, node, ev);
     if (act.indexOf('settle-') === 0) return handleSettle(act, node, ev);
+    if (act.indexOf('stats-') === 0) return handleStats(act, node, ev);
     return false;
   };
   ShopUI.esc = esc;

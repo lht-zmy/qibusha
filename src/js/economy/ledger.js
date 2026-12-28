@@ -123,6 +123,9 @@
       packState: { firstClaimed: false, secondClaimed: false },
       starterPack: defaultStarterPack(),
       checkin: defaultCheckin(),
+      checkinTheme: 'classic', checkinThemesOwned: ['classic'],
+      matchHistory: [],
+      career: { games: 0, wins: 0, damage: 0, kills: 0, rescues: 0, dodges: 0, rounds: 0, score: 0, mvp: 0, survived: 0 },
       daily: defaultDaily(dateKey(now())),
       stats: {
         total_games: 0, total_wins: 0, wins_by_identity: {},
@@ -198,6 +201,15 @@
       d.checkin.monthlyClaimed = arr(rc.monthlyClaimed);
       d.checkin.avatarFrames = arr(rc.avatarFrames);
       d.checkin.pendingChoice = isObj(rc.pendingChoice) ? clone(rc.pendingChoice) : null;
+    }
+    d.checkinTheme = typeof raw.checkinTheme === 'string' && raw.checkinTheme ? raw.checkinTheme : 'classic';
+    d.checkinThemesOwned = arr(raw.checkinThemesOwned);
+    if (d.checkinThemesOwned.indexOf('classic') < 0) d.checkinThemesOwned.unshift('classic');
+    if (d.checkinThemesOwned.indexOf(d.checkinTheme) < 0) d.checkinTheme = 'classic';
+    d.matchHistory = Array.isArray(raw.matchHistory) ? raw.matchHistory.slice(0, 60) : [];
+    d.career = { games: 0, wins: 0, damage: 0, kills: 0, rescues: 0, dodges: 0, rounds: 0, score: 0, mvp: 0, survived: 0 };
+    if (isObj(raw.career)) {
+      Object.keys(d.career).forEach(function (k) { d.career[k] = num(raw.career[k], 0); });
     }
     if (isObj(raw.daily)) {
       d.daily.date = typeof raw.daily.date === 'string' ? raw.daily.date : d.daily.date;
@@ -1847,6 +1859,101 @@
       }
     });
   }
+
+  /* ---------------------- checkin themes (points) ----------------------- */
+
+  var CHECKIN_THEMES = [
+    { id: 'classic', name: '鎏金典藏', price: 0, desc: '默认金框 · 沉稳大气' },
+    { id: 'jade', name: '青玉雅集', price: 120, desc: '青玉描边 · 玉色流光' },
+    { id: 'crimson', name: '赤焰华章', price: 180, desc: '赤金纹样 · 火焰呼吸' },
+    { id: 'starlight', name: '星穹夜宴', price: 260, desc: '星轨背景 · 流光按钮' }
+  ];
+  function themeById(id) {
+    for (var i = 0; i < CHECKIN_THEMES.length; i++) if (CHECKIN_THEMES[i].id === id) return CHECKIN_THEMES[i];
+    return CHECKIN_THEMES[0];
+  }
+  function getCheckinThemes() {
+    var s = draft();
+    return {
+      current: s.checkinTheme || 'classic',
+      owned: (s.checkinThemesOwned || ['classic']).slice(),
+      points: num(s.points, 0),
+      themes: CHECKIN_THEMES.map(function (t) {
+        return { id: t.id, name: t.name, price: t.price, desc: t.desc,
+                 owned: (s.checkinThemesOwned || []).indexOf(t.id) >= 0, current: s.checkinTheme === t.id };
+      })
+    };
+  }
+  function buyCheckinTheme(themeId) {
+    var t = themeById(themeId);
+    if (!t || t.id !== themeId) return { ok: false, error: '签到主题不存在' };
+    var s = draft();
+    if ((s.checkinThemesOwned || []).indexOf(themeId) >= 0) {
+      s.checkinTheme = themeId;
+      if (!commit(s)) return { ok: false, error: '保存失败' };
+      return { ok: true, themeId: themeId, points: s.points, charged: 0, owned: true };
+    }
+    if (s.points < t.price) return { ok: false, error: '积分不足', shortage: t.price - s.points, points: s.points };
+    var before = num(s.points, 0);
+    s.points -= t.price;
+    s.checkinThemesOwned = s.checkinThemesOwned || ['classic'];
+    pushUnique(s.checkinThemesOwned, themeId);
+    s.checkinTheme = themeId;
+    recordLedger(s, 'buy_checkin_theme', 'shop', {
+      themeId: themeId, pointsBefore: before, pointsAfter: s.points,
+      note: '积分兑换七日签到主题'
+    });
+    logTelemetry(s, 'buy_checkin_theme', { themeId: themeId, price: t.price, points: s.points });
+    if (!commit(s)) return { ok: false, error: '保存失败' };
+    return { ok: true, themeId: themeId, points: s.points, charged: t.price, owned: true };
+  }
+  function useCheckinTheme(themeId) {
+    var s = draft();
+    if ((s.checkinThemesOwned || []).indexOf(themeId) < 0) return { ok: false, error: '尚未解锁该主题' };
+    s.checkinTheme = themeId;
+    if (!commit(s)) return { ok: false, error: '保存失败' };
+    return { ok: true, themeId: themeId };
+  }
+
+  /* --------------------------- match history ---------------------------- */
+
+  function getMatchHistory() {
+    var s = draft();
+    return { list: (s.matchHistory || []).slice(), total: (s.matchHistory || []).length };
+  }
+  function recordMatchHistory(rec) {
+    if (!rec) return { ok: false, error: '空记录' };
+    var s = draft();
+    s.matchHistory = Array.isArray(s.matchHistory) ? s.matchHistory : [];
+    s.matchHistory.unshift(rec);
+    if (s.matchHistory.length > 60) s.matchHistory.length = 60;
+    if (!isObj(s.career)) s.career = { games: 0, wins: 0, damage: 0, kills: 0, rescues: 0, dodges: 0, rounds: 0, score: 0, mvp: 0, survived: 0 };
+    var c = s.career;
+    c.games = num(c.games, 0) + 1;
+    if (rec.won) c.wins = num(c.wins, 0) + 1;
+    c.damage = num(c.damage, 0) + num(rec.damage, 0);
+    c.kills = num(c.kills, 0) + num(rec.kills, 0);
+    c.rescues = num(c.rescues, 0) + num(rec.rescues, 0);
+    c.dodges = num(c.dodges, 0) + num(rec.dodges, 0);
+    c.rounds = num(c.rounds, 0) + num(rec.rounds, 0);
+    c.score = num(c.score, 0) + num(rec.score, 0);
+    c.mvp = num(c.mvp, 0) + (rec.mvp ? 1 : 0);
+    c.survived = num(c.survived, 0) + (rec.dead ? 0 : 1);
+    if (!commit(s)) return { ok: false, error: '保存失败' };
+    return { ok: true, count: s.matchHistory.length };
+  }
+  function clearMatchHistory() {
+    var s = draft();
+    s.matchHistory = [];
+    if (!commit(s)) return { ok: false, error: '保存失败' };
+    return { ok: true };
+  }
+  Ledger.getCheckinThemes = getCheckinThemes;
+  Ledger.buyCheckinTheme = buyCheckinTheme;
+  Ledger.useCheckinTheme = useCheckinTheme;
+  Ledger.getMatchHistory = getMatchHistory;
+  Ledger.recordMatchHistory = recordMatchHistory;
+  Ledger.clearMatchHistory = clearMatchHistory;
 
   /* -------------------------------- export ------------------------------- */
 

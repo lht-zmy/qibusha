@@ -202,19 +202,37 @@
     var byHero = all.filter(function (x) { return x.hero_id === heroId; });
     return byHero[Number(skillIndex) || 0] || null;
   }
+  // 多目标 / 群体 / 阵营类技能：用 5 人局（自己 + 4 个无技能白板），其余技能用 1v1 白板。
+  function lessonMode(lesson) {
+    if (!lesson) return 'duel';
+    if (lesson.setup && lesson.setup.mode && lesson.setup.mode !== 'duel') return lesson.setup.mode;
+    var txt = String(lesson.skill_text || '');
+    if (/其他角色|所有角色|每名角色|每名其他角色|任意名|至多[两二三四五]名|一至[两二三四五]名|全体|主公技|势力相同|其他势力|场上/.test(txt)) return 'identity5';
+    return 'duel';
+  }
+  function lessonSeats(lesson) {
+    return lessonMode(lesson) === 'duel' ? 2 : 5;
+  }
+  function lessonBlankIds(lesson) {
+    var seats = lessonSeats(lesson), arr = [];
+    for (var i = 0; i < seats; i++) arr.push(i === 0 ? lesson.hero_id : 'qbs_blank');
+    return arr;
+  }
   function sandboxHtml(heroId, skillIndex) {
     var h = (QBS.HEROES || []).filter(function (x) { return x.id === heroId; })[0] || (QBS.HEROES || [])[0];
     var lesson = lessonFor(h && h.id, skillIndex);
     sandbox.active = true; sandbox.heroId = h && h.id; sandbox.skillIndex = Number(skillIndex) || 0;
     sandbox.step = 'watch'; sandbox.lessonId = lesson ? lesson.scenario_id : ((h && h.id) + ':' + sandbox.skillIndex);
+    var seats = lessonBlankIds(lesson);
+    var blanks = seats.length - 1;
     return '<div class="school-sandbox"><div class="school-sandbox-progress">看 1/3 → 试 2/3 → 验 3/3 · ' +
         esc(lesson ? lesson.scenario_id : '课程') + '</div>' +
       '<h2>这一课约 40 秒 · ' + esc(lesson ? lesson.title : '技能演示') + '</h2>' +
-      (lesson ? '<div class="codex-skill-tags"><span>' + esc(lesson.skill_type) + '</span><span>' +
-        esc(lesson.phase) + '</span><span>代价：' + esc(lesson.cost) + '</span></div>' : '') +
+      '<div class="codex-skill-tags"><span>试玩模式：' + esc(blanks === 1 ? '对战白板英雄（无技能）' : '对战 ' + blanks + ' 名白板英雄（多人局）') + '</span>' +
+        (lesson ? '<span>' + esc(lesson.skill_type) + '</span><span>' + esc(lesson.phase) + '</span><span>代价：' + esc(lesson.cost) + '</span>' : '') + '</div>' +
       '<p>' + esc((lesson && lesson.skill_text) || '') + '</p>' +
       '<p class="school-sandbox-note">' + esc((lesson && lesson.teach_summary) || '') +
-        '　沙盒直接调用游戏真实引擎初始化与结算，与实战规则完全一致。</p>' +
+        '　试玩直接调用游戏真实引擎初始化与结算，与实战规则完全一致；试玩不计入战绩与收益。</p>' +
       '<div class="school-sandbox-actions">' +
         '<button class="copper-btn" data-act="school-sandbox-start">开始（看 → 试 → 验）</button>' +
         '<button class="paper-btn" data-act="school-back">稍后</button></div></div>';
@@ -310,7 +328,8 @@
       if (o.onExit) o.onExit();
     }
     if (o.startMatch) {
-      o.startMatch({ mode: lesson.setup.mode || 'duel', seed: lesson.setup.seed || 101, humanHeroId: heroId });
+      o.startMatch({ mode: lessonMode(lesson), seed: lesson.setup.seed || 101, humanHeroId: heroId,
+                     heroIds: lessonBlankIds(lesson), trial: true });
     }
     var g = QBS.Main && QBS.Main.game && QBS.Main.game();
     if (g && g.raw) {
@@ -321,16 +340,24 @@
           return d ? Object.assign({}, d, { markers: {} }) : null;
         }).filter(Boolean);
       }
-      var me = g.raw.players[0], opp = g.raw.players[1];
+      var me = g.raw.players[0];
       if (me) {
         me.hp = lesson.setup.hp || me.maxHp;
         me.hand = buildHand(lesson.setup.hand);
       }
-      if (opp) {
-        opp.hp = opp.maxHp;
-        opp.hand = buildHand(lesson.setup.opponent_hand);
+      // 其他座位全部为无技能白板；每个白板给基础手牌，供群体/多目标技能有合法目标。
+      for (var si = 1; si < g.raw.players.length; si++) {
+        var dummy = g.raw.players[si];
+        dummy.hp = dummy.maxHp || 4;
+        dummy.hand = buildHand(lesson.setup.opponent_hand && lesson.setup.opponent_hand.length ? lesson.setup.opponent_hand : ['strike', 'dodge']);
       }
-      g.raw.phase = 'play'; g.raw.pending = { type: 'play', pid: 0 };
+      // 试玩统一由玩家先手出牌阶段开始，身份局也强制当前座位=0，避免主公座随机导致玩家不能操作。
+      g.raw.current = 0;
+      g.raw.phase = 'play';
+      g.raw.pending = { type: 'play', pid: 0 };
+      if (g.raw.flags) { g.raw.flags.turnSerial = 0; g.raw.flags.turnCount = g.raw.flags.turnCount || {}; g.raw.flags.turnCount[0] = 1; }
+      QBS.UIState = QBS.UIState || {};
+      QBS.UIState.activeHeroId = heroId;
       if (QBS.Render && QBS.Render.render) QBS.Render.render(g.getState(0));
     }
     function enterTry() {

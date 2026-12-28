@@ -1085,3 +1085,206 @@
   background: linear-gradient(180deg, rgba(38,78,66,.95), rgba(18,42,36,.95));
   border: 1px solid rgba(140,214,180,.55);
   box-shadow: 0 4px 12px rgba(0,0,0,.4), inset 0 1px 0 rgba(220,255,238,.22), 0 0 14px rgba(110,200,160,.22); }
+
+/* ============================================================
+   V6 · 七日签到主题：积分解锁 + 画面升级
+   ============================================================ */
+.qbs-ck-page { position: relative; overflow: hidden; }
+.qbs-ck-page::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background: radial-gradient(ellipse at 18% -10%, rgba(232,200,106,.16), transparent 55%),
+              radial-gradient(ellipse at 85% 110%, rgba(138,106,59,.18), transparent 58%);
+}
+.qbs-ck-page > * { position: relative; z-index: 1; }
+.qbs-ck-title {
+  font-family: "QBS Serif", "QBS Sans"; font-weight: 900; letter-spacing: .06em;
+  color: #F4D48A; -webkit-text-fill-color: #F4D48A;
+  text-shadow: 0 2px 0 rgba(60,32,8,.9), 0 0 18px rgba(240,180,80,.35);
+}
+.qbs-ck-day { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.qbs-ck-day:hover { transform: translateY(-3px); }
+.qbs-ck-day.is-today {
+  border-color: var(--ck-accent, #F0C674);
+  box-shadow: 0 0 0 1px var(--ck-accent, #F0C674), 0 0 22px rgba(240,198,116,.42), inset 0 0 18px rgba(240,198,116,.12);
+  animation: qbsCkTodayPulse 2.4s ease-in-out infinite;
+}
+.qbs-ck-day.is-grand {
+  background: linear-gradient(165deg, rgba(92,26,22,.96), rgba(42,12,10,.98));
+  border-color: #F0C674;
+  box-shadow: 0 0 24px rgba(240,150,84,.4), inset 0 0 20px rgba(240,198,116,.16);
+}
+.qbs-ck-sign-btn {
+  background: linear-gradient(180deg, #FFE9A8 0%, #F0C674 38%, #C98A2E 100%);
+  border: 1px solid #FFF2C4; color: #2B1608; font-family: "QBS Serif", "QBS Sans"; font-weight: 900;
+  box-shadow: 0 8px 22px rgba(255,190,80,.35), inset 0 1px 0 rgba(255,255,255,.65);
+  overflow: hidden; position: relative;
+}
+.qbs-ck-sign-btn::after {
+  content: ''; position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.65), transparent);
+  animation: qbsCkBtnShine 2.2s ease-in-out infinite;
+}
+@keyframes qbsCkBtnShine { 0% { left: -60%; } 55%, 100% { left: 130%; } }
+@keyframes qbsCkTodayPulse { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.12); } }
+/* 主题栏 */
+.qbs-ck-theme-bar { margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+  background: linear-gradient(180deg, rgba(30,22,14,.82), rgba(14,10,7,.88));
+  border: 1px solid rgba(201,162,92,.42); }
+.qbs-ck-theme-title { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.qbs-ck-theme-title span { font-family: "QBS Serif", "QBS Sans"; font-weight: 700; font-size: 15px; color: var(--ck-accent, #F0C674); }
+.qbs-ck-theme-title em { font-style: normal; font-size: 12px; color: #BFAE92; }
+.qbs-ck-theme-list { display: flex; gap: 8px; }
+.qbs-ck-theme { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  border-radius: 10px; cursor: pointer; text-align: left;
+  background: linear-gradient(180deg, rgba(48,34,22,.9), rgba(22,15,10,.94));
+  border: 1px solid rgba(201,162,92,.35); color: #EFE3CB; font-family: "QBS Sans"; }
+.qbs-ck-theme:hover { border-color: var(--ck-accent, #F0C674); }
+.qbs-ck-theme.is-current { border-color: #F0C674; box-shadow: 0 0 14px rgba(240,198,116,.35), inset 0 0 12px rgba(240,198,116,.1); }
+.qbs-ck-theme-dot { width: 22px; height: 22px; border-radius: 7px; flex: none; border: 1px solid rgba(255,255,255,.35); }
+.qbs-ck-theme-dot--classic { background: linear-gradient(145deg, #F0C674, #8A5A1E); }
+.qbs-ck-theme-dot--jade { background: linear-gradient(145deg, #9FE8D2, #1F6B5C); }
+.qbs-ck-theme-dot--crimson { background: linear-gradient(145deg, #FFB07A, #8E2B1E); }
+.qbs-ck-theme-dot--starlight { background: linear-gradient(145deg, #C7B6FF, #2B2A72); }
+.qbs-ck-theme-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.qbs-ck-theme-info b { font-family: "QBS Serif", "QBS Sans"; font-weight: 700; font-size: 13px; color: #FFF2D4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qbs-ck-theme-info em { font-style: normal; font-size: 11px; color: #B8A88C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qbs-ck-theme-price { flex: none; display: inline-flex; align-items: center; gap: 3px; font-family: "QBS Num", "QBS Sans"; font-weight: 700; font-size: 12px; color: var(--ck-accent, #F0C674); }
+.qbs-ck-theme.is-owned .qbs-ck-theme-price { color: #9FE8D2; }
+.qbs-ck-theme.is-current .qbs-ck-theme-price { color: #FFF2C4; }
+/* 青玉雅集 */
+.qbs-ck-theme-jade { --ck-accent: #8FE6CE; background: linear-gradient(160deg, #0E2420 0%, #0A1715 55%, #07100E 100%); border-color: #4FA893; }
+.qbs-ck-theme-jade .qbs-ck-day { background: linear-gradient(170deg, rgba(20,56,48,.92), rgba(8,24,21,.96)); border-color: rgba(143,230,206,.45); }
+.qbs-ck-theme-jade .qbs-ck-sign-btn { background: linear-gradient(180deg, #D8FFF2 0%, #7DE0C6 40%, #2E9A82 100%); border-color: #E8FFF8; color: #06231C; box-shadow: 0 8px 22px rgba(80,220,190,.32), inset 0 1px 0 rgba(255,255,255,.65); }
+.qbs-ck-theme-jade .qbs-ck-title { color: #C9FFF2; -webkit-text-fill-color: #C9FFF2; text-shadow: 0 2px 0 #0A2A24, 0 0 18px rgba(143,230,206,.5); }
+.qbs-ck-page.qbs-ck-theme-jade::before { background: radial-gradient(ellipse at 18% -10%, rgba(143,230,206,.22), transparent 55%), radial-gradient(ellipse at 85% 110%, rgba(47,143,123,.24), transparent 58%); }
+/* 赤焰华章 */
+.qbs-ck-theme-crimson { --ck-accent: #FFB07A; background: linear-gradient(160deg, #2B0F0B 0%, #1A0907 55%, #0D0504 100%); border-color: #B5522E; }
+.qbs-ck-theme-crimson .qbs-ck-day { background: linear-gradient(170deg, rgba(72,26,18,.94), rgba(26,9,7,.96)); border-color: rgba(255,176,122,.42); }
+.qbs-ck-theme-crimson .qbs-ck-day.is-grand { background: linear-gradient(165deg, rgba(120,32,20,.98), rgba(46,10,7,.98)); }
+.qbs-ck-theme-crimson .qbs-ck-sign-btn { background: linear-gradient(180deg, #FFE2B8 0%, #FFA45C 38%, #C7481E 100%); border-color: #FFF0D2; color: #2B0A04; box-shadow: 0 8px 24px rgba(255,120,50,.4), inset 0 1px 0 rgba(255,255,255,.6); }
+.qbs-ck-theme-crimson .qbs-ck-title { color: #FFD9B8; -webkit-text-fill-color: #FFD9B8; text-shadow: 0 2px 0 #3A0D05, 0 0 18px rgba(255,150,90,.5); }
+.qbs-ck-page.qbs-ck-theme-crimson::before { background: radial-gradient(ellipse at 18% -10%, rgba(255,140,80,.24), transparent 55%), radial-gradient(ellipse at 85% 110%, rgba(200,60,24,.26), transparent 58%); }
+/* 星穹夜宴 */
+.qbs-ck-theme-starlight { --ck-accent: #C7B6FF; background: linear-gradient(160deg, #17173F 0%, #0E0E28 55%, #070714 100%); border-color: #6D66C8; }
+.qbs-ck-theme-starlight .qbs-ck-day { background: linear-gradient(170deg, rgba(38,36,94,.94), rgba(14,14,42,.96)); border-color: rgba(199,182,255,.45); }
+.qbs-ck-theme-starlight .qbs-ck-head::after {
+  content: ''; position: absolute; right: 130px; top: 12px; width: 180px; height: 70px; pointer-events: none;
+  background-image: radial-gradient(1.5px 1.5px at 12% 22%, #FFF 60%, transparent), radial-gradient(1.5px 1.5px at 36% 64%, #FFF 60%, transparent), radial-gradient(2px 2px at 58% 18%, #FFE9A8 60%, transparent), radial-gradient(1.5px 1.5px at 78% 52%, #FFF 60%, transparent), radial-gradient(2px 2px at 92% 30%, #C7B6FF 60%, transparent);
+  opacity: .85; animation: qbsCkStars 3.6s ease-in-out infinite;
+}
+@keyframes qbsCkStars { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
+.qbs-ck-theme-starlight .qbs-ck-sign-btn { background: linear-gradient(180deg, #EFEAFF 0%, #B7A6FF 40%, #6258C9 100%); border-color: #F3EEFF; color: #120C36; box-shadow: 0 8px 24px rgba(150,130,255,.42), inset 0 1px 0 rgba(255,255,255,.65); }
+.qbs-ck-theme-starlight .qbs-ck-title { color: #EDE7FF; -webkit-text-fill-color: #EDE7FF; text-shadow: 0 2px 0 #1A1550, 0 0 18px rgba(170,150,255,.55); }
+.qbs-ck-page.qbs-ck-theme-starlight::before { background: radial-gradient(ellipse at 18% -10%, rgba(160,140,255,.25), transparent 55%), radial-gradient(ellipse at 85% 110%, rgba(90,80,210,.28), transparent 58%); }
+
+/* ============================================================
+   V6 · 战绩回放中心
+   ============================================================ */
+.qbs-ec-stats .qbs-ec-layer { position: relative; height: 100%; overflow-y: auto; padding-top: 84px; box-sizing: border-box; }
+.qbs-st-page { padding: 4px 14px 18px; display: flex; flex-direction: column; gap: 10px; }
+.qbs-st-tabs { display: flex; gap: 10px; }
+.qbs-st-tab { flex: 1; height: 46px; border-radius: 12px; border: 1px solid rgba(120,135,190,.4);
+  background: linear-gradient(180deg, rgba(24,28,52,.96), rgba(12,14,30,.98)); color: #AFC0E8;
+  font-family: "QBS Serif", "QBS Sans"; font-weight: 700; font-size: 17px; letter-spacing: .04em; }
+.qbs-st-tab.is-on { background: linear-gradient(180deg, #8F9BFF 0%, #5C6BF0 100%); color: #fff; border-color: #B9C2FF;
+  box-shadow: 0 6px 18px rgba(92,107,240,.42), inset 0 1px 0 rgba(255,255,255,.35); }
+.qbs-st-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  padding: 12px; border-radius: 14px; background: linear-gradient(180deg, rgba(20,24,46,.94), rgba(10,12,26,.96));
+  border: 1px solid rgba(110,125,180,.32); }
+.qbs-st-sum-card { border-radius: 10px; background: rgba(34,40,72,.62); padding: 8px 4px; text-align: center; }
+.qbs-st-sum-card b { display: block; font-family: "QBS Num", "QBS Sans"; font-weight: 900; font-size: 25px; color: #EAF0FF; }
+.qbs-st-sum-card span { display: block; margin-top: 2px; font-size: 12px; color: #95A3C8; }
+.qbs-st-sum-card.c-green b { color: #4BE3A0; }
+.qbs-st-sum-card.c-gold b { color: #F6C453; }
+.qbs-st-career { text-align: center; padding: 8px 10px; border-radius: 10px; font-size: 13px; color: #B9C4E4;
+  background: rgba(24,28,52,.72); border: 1px solid rgba(110,125,180,.24); }
+.qbs-st-career b { color: #F6C453; font-family: "QBS Num", "QBS Sans"; font-weight: 900; }
+.qbs-st-subtabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.qbs-st-subtab { padding: 7px 13px; border-radius: 10px; border: 1px solid rgba(110,125,180,.35);
+  background: rgba(20,24,46,.86); color: #AAB8DC; font-family: "QBS Sans"; font-size: 13px; }
+.qbs-st-subtab.is-on { background: linear-gradient(180deg, #5E6BEA, #4350C8); color: #fff; border-color: #97A2FF;
+  box-shadow: 0 4px 12px rgba(67,80,200,.4); }
+.qbs-st-note { text-align: center; font-size: 12px; color: #8E9BC0; padding: 2px 6px; }
+.qbs-st-sec-title { font-family: "QBS Serif", "QBS Sans"; font-weight: 700; font-size: 17px; color: #F6C453; margin-top: 4px; }
+.qbs-st-grid6 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.qbs-st-metric { position: relative; border-radius: 14px; padding: 12px 8px; text-align: center; overflow: hidden;
+  background: linear-gradient(180deg, rgba(24,28,52,.96), rgba(11,13,28,.98)); border: 1px solid rgba(110,125,180,.3); }
+.qbs-st-metric::before { content: ''; position: absolute; left: 12%; right: 12%; top: 0; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #8F9BFF, transparent); }
+.qbs-st-metric b { display: block; font-family: "QBS Num", "QBS Sans"; font-weight: 900; font-size: 24px; color: #EAF0FF; }
+.qbs-st-metric span { display: block; margin-top: 2px; font-size: 12px; color: #93A1C6; }
+.qbs-st-metric.c-orange b { color: #FF9E6B; }
+.qbs-st-metric.c-gold b { color: #F6C453; }
+.qbs-st-metric.c-cyan b { color: #4FD8F0; }
+.qbs-st-metric.c-blue b { color: #7CB4FF; }
+.qbs-st-metric.c-green b { color: #57E39B; }
+.qbs-st-metric.c-purple b { color: #C79BFF; }
+.qbs-st-empty { padding: 26px 16px; text-align: center; color: #8E9BC0; font-size: 14px; line-height: 1.7;
+  background: rgba(18,22,42,.72); border: 1px dashed rgba(110,125,180,.36); border-radius: 12px; }
+.qbs-st-list { display: flex; flex-direction: column; gap: 7px; }
+.qbs-st-row { display: grid; grid-template-columns: 1.2fr 1.5fr .55fr 1.35fr 1.1fr; gap: 6px; align-items: center;
+  padding: 10px 12px; border-radius: 10px; text-align: left; cursor: pointer;
+  background: linear-gradient(180deg, rgba(26,30,56,.94), rgba(12,14,30,.96));
+  border: 1px solid rgba(110,125,180,.26); color: #D6DFF6; font-family: "QBS Sans"; font-size: 13px; }
+.qbs-st-row:hover { border-color: #8F9BFF; box-shadow: 0 0 14px rgba(120,135,255,.22); }
+.qbs-st-row-hero { font-family: "QBS Serif", "QBS Sans"; font-weight: 700; color: #FFF1CF; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qbs-st-row-mode { color: #93A1C6; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qbs-st-row-res { justify-self: start; padding: 2px 8px; border-radius: 8px; font-weight: 700; font-size: 12px; }
+.qbs-st-row.is-win .qbs-st-row-res, .qbs-st-row-res.w { background: rgba(60,200,140,.18); color: #57E39B; border: 1px solid rgba(87,227,155,.5); }
+.qbs-st-row.is-lose .qbs-st-row-res, .qbs-st-row-res.l { background: rgba(230,90,90,.16); color: #FF8A8A; border: 1px solid rgba(255,138,138,.45); }
+.qbs-st-row-kda { color: #AFC0E8; font-size: 12px; white-space: nowrap; }
+.qbs-st-row-score { color: #F6C453; font-size: 12px; white-space: nowrap; }
+.qbs-st-row-time { grid-column: 1 / -1; color: #7483A8; font-size: 11px; }
+.qbs-st-hero-list { display: flex; flex-direction: column; gap: 8px; }
+.qbs-st-hero { padding: 10px 12px; border-radius: 12px; background: rgba(20,24,46,.88); border: 1px solid rgba(110,125,180,.28); }
+.qbs-st-hero-name { display: flex; justify-content: space-between; font-family: "QBS Serif", "QBS Sans"; font-weight: 700; color: #FFF1CF; font-size: 14px; }
+.qbs-st-hero-name em { font-style: normal; font-family: "QBS Num", "QBS Sans"; font-weight: 700; color: #8F9BFF; font-size: 12px; }
+.qbs-st-bar { height: 7px; border-radius: 5px; margin: 6px 0; background: rgba(90,105,160,.28); overflow: hidden; }
+.qbs-st-bar i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #5C6BF0, #9FE8D2); }
+.qbs-st-hero-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #9AA9CE; }
+.qbs-st-hero-meta b { color: #57E39B; font-family: "QBS Num", "QBS Sans"; font-weight: 900; }
+.qbs-st-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.qbs-st-mode-cell { padding: 9px 10px; border-radius: 10px; background: rgba(22,26,50,.9); border: 1px solid rgba(110,125,180,.28); display: flex; flex-direction: column; gap: 2px; }
+.qbs-st-mode-cell b { font-family: "QBS Serif", "QBS Sans"; font-weight: 700; color: #FFF1CF; font-size: 14px; }
+.qbs-st-mode-cell span { color: #8F9BFF; font-family: "QBS Num", "QBS Sans"; font-weight: 700; font-size: 13px; }
+.qbs-st-mode-cell em { font-style: normal; color: #8C9ABF; font-size: 11px; line-height: 1.4; }
+/* 回放弹层 */
+.qbs-st-replay-mask { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+  background: rgba(4,6,14,.78); padding: 16px; }
+.qbs-st-replay-mask.is-standalone { position: relative; inset: auto; z-index: auto; display: block;
+  background: transparent; padding: 0; }
+.qbs-st-replay-mask.is-standalone .qbs-st-replay { width: 100%; max-height: none; }
+.qbs-st-replay { width: min(760px, 94%); max-height: 92%; display: flex; flex-direction: column; gap: 8px;
+  padding: 14px 16px; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(24,28,54,.99), rgba(10,12,26,.99));
+  border: 1px solid rgba(143,155,255,.55); box-shadow: 0 18px 50px rgba(0,0,0,.65), 0 0 30px rgba(92,107,240,.22); }
+.qbs-st-replay-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.qbs-st-replay-head b { display: block; font-family: "QBS Serif", "QBS Sans"; font-weight: 900; font-size: 19px; color: #FFF1CF; }
+.qbs-st-replay-head span { display: block; margin-top: 3px; font-size: 12px; color: #93A1C6; }
+.qbs-st-x { width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(110,125,180,.4);
+  background: rgba(30,36,66,.9); color: #D6DFF6; font-size: 20px; line-height: 1; }
+.qbs-st-replay-stats { display: flex; gap: 14px; flex-wrap: wrap; padding: 7px 10px; border-radius: 10px;
+  background: rgba(18,22,44,.86); font-size: 12px; color: #9AA9CE; }
+.qbs-st-replay-stats b { color: #F6C453; font-family: "QBS Num", "QBS Sans"; font-weight: 900; font-size: 14px; }
+.qbs-st-replay-stats .qbs-st-mvp { padding: 1px 8px; border-radius: 8px; background: rgba(246,196,83,.18); color: #F6C453; border: 1px solid rgba(246,196,83,.5); font-weight: 700; }
+.qbs-st-roster { display: flex; gap: 6px; flex-wrap: wrap; }
+.qbs-st-roster span { padding: 3px 8px; border-radius: 8px; font-size: 12px; background: rgba(40,46,82,.7); color: #C6D2F0; }
+.qbs-st-roster span.w { border: 1px solid rgba(87,227,155,.5); color: #9FE8D2; }
+.qbs-st-roster span.l { border: 1px solid rgba(255,138,138,.35); color: #C99; }
+.qbs-st-stage { padding: 12px 14px; border-radius: 12px; background: linear-gradient(180deg, rgba(40,48,92,.86), rgba(18,22,46,.9));
+  border: 1px solid rgba(143,155,255,.4); }
+.qbs-st-stage-no { font-size: 11px; color: #8F9BFF; letter-spacing: .06em; }
+.qbs-st-stage-text { margin-top: 4px; font-family: "QBS Serif", "QBS Sans"; font-weight: 700; font-size: 17px; color: #FFF6E2; line-height: 1.45; }
+.qbs-st-progress { margin-top: 8px; height: 5px; border-radius: 4px; background: rgba(90,105,160,.3); overflow: hidden; }
+.qbs-st-progress i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #5C6BF0, #F6C453); transition: width .25s ease; }
+.qbs-st-controls { display: flex; gap: 8px; }
+.qbs-st-btn { flex: 1; height: 40px; border-radius: 10px; border: 1px solid rgba(110,125,180,.4);
+  background: rgba(30,36,66,.9); color: #D6DFF6; font-family: "QBS Sans"; font-weight: 700; font-size: 14px; }
+.qbs-st-btn.primary { background: linear-gradient(180deg, #8F9BFF, #5C6BF0); border-color: #B9C2FF; color: #fff; }
+.qbs-st-btn[disabled] { opacity: .4; }
+.qbs-st-timeline { flex: 1; min-height: 90px; max-height: 190px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
+  padding: 8px; border-radius: 10px; background: rgba(10,12,26,.72); border: 1px solid rgba(110,125,180,.24); }
+.qbs-st-step { display: flex; gap: 8px; align-items: baseline; padding: 4px 8px; border-radius: 7px; font-size: 12px; color: #7F8DB2; cursor: pointer; }
+.qbs-st-step-no { flex: none; width: 22px; color: #5E6B92; font-family: "QBS Num", "QBS Sans"; font-weight: 700; }
+.qbs-st-step.is-done { color: #A9B6D8; }
+.qbs-st-step.is-cur { background: rgba(92,107,240,.22); color: #FFF6E2; border: 1px solid rgba(143,155,255,.55); }

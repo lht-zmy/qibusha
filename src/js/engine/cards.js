@@ -140,8 +140,20 @@
         return g.players.filter(function (p) { return !p.dead; }).map(function (p) { return p.id; });
       case 'self_or_next':
         return [pid];
-      default:
-        return others.slice();
+      default: {
+        var base = others.slice();
+        if (d.effect_id === 'EFF_DISCARD_CARD') {
+          // Variable Purge legal targets: hand > 0 or at least one equipment.
+          return base.filter(function (id) {
+            var tp = g.players[id];
+            if (!tp) return false;
+            var hasEq = false;
+            if (tp.equip) { for (var ek in tp.equip) { if (tp.equip[ek]) { hasEq = true; break; } } }
+            return (tp.hand && tp.hand.length > 0) || hasEq;
+          });
+        }
+        return base;
+      }
     }
   }
   Cards.targetsFor = targetsFor;
@@ -499,11 +511,55 @@
         api.draw(actor, 2);
         break;
       case 'EFF_DISCARD_CARD': {
+        // Variable Purge: choose either one equipment to discard (self pick) or gain one RANDOM hand card.
+        // Never reveal / list the target's whole hand.
         if (!alive(g, t)) break;
-        var opts = zoneOptions(g, t);
-        if (!opts.length) break;
-        api.promptChoice(actor, opts, { key: 'prompt.purge', params: {} }, function (choice) {
-          takeCard(g, api, t, choice || pickOne(opts, api), null);
+        var tp = g.players[t];
+        var equipOpts = [];
+        for (var pslot in tp.equip) {
+          if (tp.equip[pslot]) {
+            var eq = tp.equip[pslot];
+            var eqKey = def(eq).name_key || eq.name_key || def(eq).key;
+            equipOpts.push({ choice: 'equip', zone: 'equip:' + pslot, uid: eq.card_id, key: def(eq).key,
+                            textKey: 'prompt.purge_equip', params: { card: eqKey } });
+          }
+        }
+        var hasHand = tp.hand.length > 0;
+        if (!hasHand && !equipOpts.length) break;
+        var purgeOpts = [];
+        if (equipOpts.length) {
+          purgeOpts.push({ choice: 'equip', group: true, textKey: 'prompt.purge_equip',
+                           params: { card: equipOpts.length === 1 ? equipOpts[0].params.card : '装备牌' } });
+        }
+        if (hasHand) purgeOpts.push({ choice: 'hand', textKey: 'prompt.purge_hand', params: {} });
+        api.promptChoice(actor, purgeOpts, { key: 'prompt.purge', params: {} }, function (choice) {
+          if (!alive(g, t) || !alive(g, actor)) return;
+          var cur = g.players[t];
+          if (choice && choice.choice === 'equip') {
+            if (!equipOpts.length) return;
+            if (equipOpts.length === 1) {
+              takeCard(g, api, t, equipOpts[0], null);
+              return;
+            }
+            // Multiple equipment: let actor pick the exact slot (equipment only, no hand cards).
+            var picks = equipOpts.map(function (e) {
+              return { choice: 'equip', zone: e.zone, uid: e.uid, key: e.key,
+                       textKey: 'prompt.purge_equip', params: e.params };
+            });
+            api.promptChoice(actor, picks, { key: 'prompt.purge', params: {} }, function (pick) {
+              if (!pick || !alive(g, t)) return;
+              takeCard(g, api, t, pick, null);
+            });
+            return;
+          }
+          // Random hand card: hidden info must stay hidden.
+          if (!cur.hand.length) return;
+          var idx = Math.floor(api.rng() * cur.hand.length);
+          var got = cur.hand.splice(idx, 1)[0];
+          if (!got) return;
+          g.players[actor].hand.push(got);
+          api.ruleLog('ZONE_MOVE', { src: t, dst: actor, by: 'card:' + got.card_id, extra: 'hand' });
+          api.emit('gainCard', { pid: actor, target: t, card: api.cardView(got) });
         });
         break;
       }

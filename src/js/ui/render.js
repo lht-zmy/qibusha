@@ -174,10 +174,12 @@
     var geo = 'left:' + (rect.x * 100).toFixed(1) + '%;top:' + (rect.y * 100).toFixed(1) +
       '%;width:' + (rect.w * 100).toFixed(1) + '%;height:' + (rect.h * 100).toFixed(1) + '%;';
     var ml = face.motion_level || 'L0';
-    // 卡面皮肤只改"边框 + 流光特效"：绝不用一张统一插画盖住每张牌各自的牌面（否则游戏时分不清是什么牌）
-    return '<div class="qbs-cf-layer cf-' + esc(ml) + '" style="' + vars + '" data-cf="' + esc(face.cosmetic_id) + '">' +
+    var catLabel = { strike: '基本', dodge: '基本', potion: '基本', trick_normal: '锦囊', trick_delay: '延时', weapon: '武器', armor: '防具', mount: '坐骑' }[cat] || '基本';
+    // 卡面皮肤只改"边框 + 流光特效 + 品类标识"：绝不用一张统一插画盖住每张牌各自的牌面
+    return '<div class="qbs-cf-layer cf-' + esc(ml) + ' cf-cat-' + esc(cat) + '" style="' + vars + '" data-cf="' + esc(face.cosmetic_id) + '" data-cf-cat="' + esc(cat) + '">' +
       (ml !== 'L0' && ml !== 'L1' ? '<div class="qbs-cf-fx"></div>' : '') +
-      '<div class="qbs-cf-frame"></div></div>';
+      '<div class="qbs-cf-frame"></div>' +
+      '<i class="qbs-cf-cat">' + esc(catLabel) + '</i></div>';
   }
   function baseArtUrl(key) { return 'assets/cards/art/cardbase-' + key + '.jpg'; }
   function baseArtHtml(key, cls) {
@@ -388,8 +390,8 @@
         '<div class="seat-row">' + (p.identity
           ? '<span class="identity ident-' + esc(p.identity) + '">' + esc(p.identityName) + '</span>'
           : '<span class="identity ident-unknown">？</span>') +
-          '<span class="hand-count' + (p.id === state.self && activeBackVars() ? ' has-cardback' : '') +
-            '"' + (p.id === state.self ? ' style="' + activeBackVars() + '"' : '') + '>' + handCountText(p) + '</span></div>' +
+          '<span class="hand-count' + (p.id !== state.self && activeBackVars() ? ' has-cardback' : '') +
+            '"' + (p.id !== state.self ? ' style="' + activeBackVars() + '"' : '') + '>' + handCountText(p) + '</span></div>' +
         '<div class="seat-row hp">' + hpHtml(p) + '</div>' +
         '<div class="equip-row">' + equipHtml(p) + '</div>' +
         '<div class="mark-row">' + markHtml(p) + '</div>' +
@@ -814,8 +816,11 @@
               '<i class="pile-card pile-diamond c1' + deckMotionClass() + '"></i>' +
               '<i class="pile-card pile-diamond c2"></i><i class="pile-card pile-diamond c3"></i></div>' +
             '<b class="pile-badge">' + state.deckCount + '</b><span class="pile-label">牌堆</span></div>' +
-          '<div class="pile-stack discard" data-role="discard"><div class="pile-cards">' +
-            '<i class="pile-card top-discard"><span>' + esc((state.discardTop && state.discardTop.displayName) || '') + '</span></i></div>' +
+          '<div class="pile-stack discard' + (activeBackVars() ? ' has-cardback' : '') + '"' +
+            (activeBackVars() ? ' style="' + activeBackVars() + '"' : '') +
+            ' data-role="discard"><div class="pile-cards">' +
+            '<i class="pile-card top-discard pile-cardback"><span></span></i>' +
+            '</div>' +
             '<b class="pile-badge">' + state.discardCount + '</b><span class="pile-label">弃牌堆</span></div>' +
         '</div>' +
         '<section class="play-zone" data-role="play-zone">' +
@@ -1543,7 +1548,7 @@
               (done ? ' <span class="codex-skill-done">✓</span>' : '') + '</div>' +
             skillTagsHtml(sk.sid) +
             '<div class="codex-skill-text">' + esc(sk.text) + '</div>' +
-            '<button class="codex-sandbox-btn" data-act="codex-sandbox" data-hero-id="' + esc(h.id) + '" data-skill-index="' + i + '">看它怎么用 ▶</button>' +
+            '<button class="codex-sandbox-btn" data-act="codex-sandbox" data-hero-id="' + esc(h.id) + '" data-skill-index="' + i + '">技能试玩 ▶</button>' +
             '</div>';
         }).join('') + '</div>' +
         '<div class="codex-divider d2"></div>' +

@@ -202,7 +202,8 @@
     unbindEvents = [];
     var map = {
       draw: 'draw', playCard: 'playCard', useCard: 'playCard', kill: 'death', dodge: 'dodge', damage: 'damage',
-      peach: 'peach', trick: 'trick', equip: 'equip', judge: 'judge', turnStart: 'turnStart', skill: 'skill'
+      peach: 'peach', trick: 'trick', equip: 'equip', judge: 'judge', turnStart: 'turnStart', skill: 'skill',
+      gainCard: 'trick'
     };
     Object.keys(map).forEach(function (ev) {
       var off = g.on(ev, function (payload) {
@@ -222,12 +223,32 @@
           QBS.Render.markLearned(payload.card.uid || payload.card.card_id);
           var tgts = Array.isArray(payload.targets) ? payload.targets.filter(function (t) { return t !== payload.pid; }) : [];
           var tgtText = tgts.length ? ' → ' + tgts.map(playerName).join('、') : '';
-          broadcast(playerName(payload.pid) + ' 使用【' + cardDisplayName(payload.card) + '】' + tgtText, 2400);
+          var useLine = playerName(payload.pid) + ' 使用【' + cardDisplayName(payload.card) + '】' + tgtText;
+          broadcast(useLine, 2400);
           trackPlayedCard(payload.card);
+          pushTimeline('useCard', useLine, { actor: payload.pid, targets: tgts, card: cardDisplayName(payload.card) });
         } else if (ev === 'damage' && payload) {
           trackDamage(payload);
+          pushTimeline('damage', playerName(payload.pid) + ' 受到 ' + (payload.amount || 0) + ' 点伤害' + (payload.source != null ? '（来源：' + playerName(payload.source) + '）' : ''), { actor: payload.source, target: payload.pid });
         } else if (ev === 'dodge' && payload) {
-          broadcast(playerName(payload.pid) + ' 打出【' + (payload.card ? cardDisplayName(payload.card) : '闪避') + '】');
+          var dgLine = playerName(payload.pid) + ' 打出【' + (payload.card ? cardDisplayName(payload.card) : '闪避') + '】';
+          broadcast(dgLine);
+          if (payload.pid === selfSlot && currentMatch) currentMatch.dodges++;
+          pushTimeline('dodge', dgLine, { actor: payload.pid, target: payload.source });
+        } else if (ev === 'gainCard' && payload) {
+          var gLine = playerName(payload.pid) + ' 从 ' + playerName(payload.target) + ' 随机获得【' + (payload.card ? cardDisplayName(payload.card) : '一张牌') + '】';
+          broadcast(gLine, 2200);
+          pushTimeline('gainCard', gLine, { actor: payload.pid, target: payload.target });
+        } else if (ev === 'peach' && payload) {
+          if (payload.pid === selfSlot && currentMatch) currentMatch.rescues++;
+          pushTimeline('peach', playerName(payload.pid) + ' 回复 ' + (payload.amount || 0) + ' 点体力', { actor: payload.pid });
+        } else if (ev === 'kill' && payload) {
+          if (payload.source === selfSlot && currentMatch) currentMatch.kills++;
+          pushTimeline('kill', playerName(payload.pid) + ' 阵亡' + (payload.source != null ? '（击杀：' + playerName(payload.source) + '）' : ''), { actor: payload.source, target: payload.pid });
+        } else if (ev === 'turnStart' && payload && !payload.skipped) {
+          pushTimeline('turnStart', '—— 第 ' + (payload.round || 1) + ' 轮 · ' + playerName(payload.pid) + ' 的回合 ——', { actor: payload.pid });
+        } else if (ev === 'skill' && payload && payload.name && payload.trigger === 'manual') {
+          pushTimeline('skill', playerName(payload.pid) + ' 发动技能【' + payload.name + '】', { actor: payload.pid });
         }
       });
       unbindEvents.push(off);
@@ -269,6 +290,17 @@
       sfx('lose', p); fx('lose', p);
     }));
   }
+  function pushTimeline(type, text, extra) {
+    if (!currentMatch || currentMatch.trial) return;
+    if (!Array.isArray(currentMatch.timeline)) currentMatch.timeline = [];
+    if (currentMatch.timeline.length >= 220) return;
+    var item = { type: type, text: String(text || '') };
+    if (extra && extra.actor != null) item.actor = extra.actor;
+    if (extra && extra.target != null) item.target = extra.target;
+    if (extra && extra.targets) item.targets = extra.targets.slice(0, 6);
+    if (extra && extra.card) item.card = extra.card;
+    currentMatch.timeline.push(item);
+  }
   function trackPlayedCard(card) {
     if (!currentMatch) return;
     currentMatch.cardsPlayedInGame++;
@@ -278,8 +310,12 @@
   function trackDamage(p) {
     if (!currentMatch) return;
     var amt = Math.max(0, Number(p.amount) || 0);
-    if (p.pid === selfSlot) currentMatch.maxDamageInTurn = Math.max(currentMatch.maxDamageInTurn, amt);
-    if (p.to === selfSlot || p.target === selfSlot || p.victim === selfSlot) currentMatch.tookDamage = true;
+    var victim = p.to != null ? p.to : (p.target != null ? p.target : p.pid);
+    if (p.source === selfSlot) currentMatch.damageDealt += amt;
+    if (victim === selfSlot) {
+      currentMatch.maxDamageInTurn = Math.max(currentMatch.maxDamageInTurn, amt);
+      currentMatch.tookDamage = true;
+    }
   }
   function showResultModal(won, report, result) {
     if (QBS.Input && QBS.Input.clearZoom) QBS.Input.clearZoom(); // 结算前关闭卡牌放大层
@@ -376,6 +412,8 @@
   }
   function settleOnce() {
     if (!game || settledMatch || !currentMatch || !game.raw.gameOver) return;
+    // 学堂技能试玩：只走真实引擎结算，不计入个人战绩/收益，也不弹正式结算窗。
+    if (currentMatch.trial) { settledMatch = true; return; }
     var L = ledger();
     if (!L) return;
     settledMatch = true;
@@ -411,6 +449,36 @@
     var result;
     try { result = L.settleMatch(report); }
     catch (e) { console.warn('[QBS][ledger]', e); return; }
+    // 战绩回放中心：记录真实个人对局（英雄/胜负/击杀/评分/时间线）
+    try {
+      var rawG = game.raw || {};
+      var roundN = Math.max(1, Number(rawG.round) || 1);
+      var dmg = Math.max(0, Number(currentMatch.damageDealt) || 0);
+      var kills = Math.max(0, Number(currentMatch.kills) || 0);
+      var rescues = Math.max(0, Number(currentMatch.rescues) || 0);
+      var dodges = Math.max(0, Number(currentMatch.dodges) || 0);
+      var score = Math.max(0, Math.min(100, Math.round(
+        20 + dmg * 2 + kills * 10 + rescues * 5 + dodges * 2 + (won ? 35 : 0) + (report.dead ? 0 : 8) + Math.min(15, (roundN - 1) * 1.5)
+      )));
+      var selfP = (rawG.players || [])[selfSlot] || {};
+      var roster = (rawG.players || []).map(function (rp) {
+        return { heroId: rp.heroId || '', heroName: rp.displayName || rp.heroName || '', role: rp.role || '', won: rp.result === 'WIN', dead: !!rp.dead };
+      });
+      var tl = Array.isArray(currentMatch.timeline) ? currentMatch.timeline.slice(-180) : [];
+      if (L.recordMatchHistory) L.recordMatchHistory({
+        id: 'm' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        ts: Date.now(), mode: report.mode || 'duel',
+        heroId: report.heroId || selfP.heroId || '', heroName: selfP.heroName || selfP.displayName || report.heroId || '',
+        won: !!won, dead: !!report.dead, identity: identity, rounds: roundN,
+        damage: dmg, kills: kills, rescues: rescues, dodges: dodges,
+        score: score, mvp: !!(won && score >= 70),
+        actions: currentMatch.actions || 0, durationMs: report.durationMs || 0,
+        seed: rawG.seed != null ? rawG.seed : null, roster: roster, timeline: tl,
+        source: 'player'
+      });
+      report.rounds = roundN; report.damage = dmg; report.kills = kills;
+      report.rescues = rescues; report.dodges = dodges; report.score = score; report.mvp = !!(won && score >= 70);
+    } catch (e) { console.warn('[QBS][history]', e); }
     refreshMenuStats();
     if (result.coins) sfx('coin');
     if (result.achievements && result.achievements.length) sfx('achievement');
@@ -507,7 +575,8 @@
       opponent: opts.opponent || 'ai', difficulty: opts.level || level,
       mode: opts.mode || 'identity5', heroId: opts.heroId || opts.humanHeroId || '',
       trial: !!opts.trial, startedAt: Date.now(), actions: 0, surrendered: false,
-      maxDamageInTurn: 0, cardsPlayedInGame: 0, tookDamage: false, cardUsedCounts: {}
+      maxDamageInTurn: 0, cardsPlayedInGame: 0, tookDamage: false, cardUsedCounts: {},
+      damageDealt: 0, kills: 0, rescues: 0, dodges: 0, timeline: []
     };
     game = QBS.Core.newGame({
       mode: opts.mode || 'identity5',
@@ -718,6 +787,7 @@
       if (id === 'hero_codex') showSchool();
       else if (id === 'hero_shop') showEconomy('shop');
       else if (id === 'card_cosmetics') showEconomy('cosmetics', { tab: 'cardface' });
+      else if (id === 'replay') showEconomy('stats');
       else toastModal('敬请期待');
       return true;
     }
@@ -787,7 +857,7 @@
       showEconomy('pack', { kind: kind });
       return true;
     }
-    if (act && /^(shop-|free-|cos-|pack-|settle-)/.test(act) &&
+    if (act && /^(shop-|free-|cos-|pack-|settle-|stats-)/.test(act) &&
         QBS.ShopUI && QBS.ShopUI.screenAction &&
         QBS.ShopUI.screenAction(act, node, ev) === true) return true;
     if (act === 'guide-brief-skip') {
@@ -1047,6 +1117,7 @@
     else if (q === 'shop') showEconomy('shop');
     else if (q === 'cosmetics') showEconomy('cosmetics');
     else if (q === 'pack') showEconomy('pack');
+    else if (q === 'stats') showEconomy('stats');
     else if (q === 'guide') showStages();
     else if (q === 'brief') showSkillBrief((QBS.HEROES && QBS.HEROES[0] && QBS.HEROES[0].id) || '');
     else if (q === 'battle') {

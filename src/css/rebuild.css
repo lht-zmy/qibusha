@@ -1407,3 +1407,29 @@ button, input, select { font-family: "QBS Sans", sans-serif; }
 .hero-card--play .game-suit, .hero-card--play .game-rank { display: none; }
 /* 详情放大卡给左上角角标让出位置：牌名不再被压住 */
 .hero-card--detail .game-name { padding-left: 64px; }
+
+/* ============================================================
+   V6 · 实战卡背/卡面：牌库与坟场显示卡背，卡面只换装饰且保留品类标识
+   ============================================================ */
+.pile-stack.discard.has-cardback .pile-card.pile-cardback {
+  background: var(--cb-art, none) center / cover no-repeat,
+    linear-gradient(145deg, var(--cb-frame, #C9A45C), var(--cb-primary, #8A6A3B) 48%, var(--cb-secondary, #2B1D12));
+  box-shadow: inset 0 0 0 1px var(--cb-accent, #F0C674), 0 4px 10px rgba(0,0,0,.45);
+  filter: none;
+}
+.pile-stack.discard.has-cardback .pile-card.pile-cardback span { display: none; }
+/* 卡面皮肤品类角标：基本/锦囊/延时/武器/防具/坐骑一眼可辨 */
+.qbs-cf-cat {
+  position: absolute; right: 5%; top: 12.5%; z-index: 7; pointer-events: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 30px; height: 20px; padding: 0 6px; border-radius: 5px;
+  font: 700 11px/1 "QBS Serif", "QBS Sans", sans-serif; font-style: normal; letter-spacing: .04em;
+  color: #FFF6E2; background: linear-gradient(180deg, rgba(36,26,16,.94), rgba(18,12,8,.94));
+  border: 1px solid var(--cf-accent, #F0C674);
+  box-shadow: 0 2px 6px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,240,200,.16);
+}
+.cf-cat-trick_normal .qbs-cf-cat { border-color: #8FC7E8; color: #DDF2FF; }
+.cf-cat-trick_delay .qbs-cf-cat { border-color: #D7A0FF; color: #F2E2FF; }
+.cf-cat-weapon .qbs-cf-cat { border-color: #FF9C6B; color: #FFE3D2; }
+.cf-cat-armor .qbs-cf-cat { border-color: #B8C4D6; color: #EEF3FB; }
+.cf-cat-mount .qbs-cf-cat { border-color: #8FE0A8; color: #E2FFEA; }

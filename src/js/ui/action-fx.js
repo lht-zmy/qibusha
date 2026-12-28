@@ -17,12 +17,12 @@
   var DUR = {
     TURN_START: 900, CARD_PLAYED: 1050, CARD_RESPONDED: 850, NO_RESPONSE: 650,
     SKILL_ACTIVATED: 950, DAMAGE: 700, HEAL: 650, JUDGE_REVEAL: 1300,
-    DYING: 1200, DEATH: 1100, EQUIP: 800, PHASE_CHANGE: 200, DRAW: 120
+    DYING: 1200, DEATH: 1100, EQUIP: 800, PHASE_CHANGE: 200, DRAW: 120, CARD_GAINED: 950
   };
   var TYPE_BY_EV = {
     turnStart: 'TURN_START', playCard: 'CARD_PLAYED', useCard: 'CARD_PLAYED', dodge: 'CARD_RESPONDED',
     damage: 'DAMAGE', peach: 'HEAL', skill: 'SKILL_ACTIVATED', equip: 'EQUIP',
-    judge: null, kill: 'DEATH', draw: 'DRAW'
+    judge: null, kill: 'DEATH', draw: 'DRAW', gainCard: 'CARD_GAINED'
   };
   var events = [], seq = 0, lastPlayedSeq = 0;
   var queue = [], playing = false, speed = 1.0, chainStart = 0, chainMs = 0;
@@ -133,6 +133,7 @@
           return (actor || '角色') + ' 触发【无法论证】：七悖论齐备，本回合结束时死亡';
         }
         return (actor || '角色') + ' 发动技能' + (event.skillName ? '【' + event.skillName + '】' : '');
+      case 'CARD_GAINED': return (actor || '角色') + ' 从 ' + (tgt || '目标') + ' 随机获得【' + (card || '牌') + '】';
       case 'DRAW': return (actor || '角色') + ' 摸牌';
       case 'EQUIP': return (actor || tgt || '角色') + ' 装备【' + (card || '装备') + '】';
       case 'JUDGE_REVEAL': return '判定牌为【' + (card || '牌') + '】';
@@ -203,7 +204,7 @@
   function paint(e, ms) {
     if (e.type === 'TURN_START') banner(e._text, ms);
     if (e.type === 'JUDGE_REVEAL') showCard(e, ms, 'is-judge');
-    if (e.type === 'CARD_PLAYED' || e.type === 'CARD_RESPONDED') showCard(e, ms);
+    if (e.type === 'CARD_PLAYED' || e.type === 'CARD_RESPONDED' || e.type === 'CARD_GAINED') showCard(e, ms);
     if (e.type === 'SKILL_ACTIVATED') showSkill(e, ms);
     if (e.type === 'DAMAGE') flashSeat(e.target_ids && e.target_ids[0]);
     if (e.type === 'CARD_PLAYED' || e.type === 'DAMAGE' || e.type === 'SKILL_ACTIVATED') attackLine(e, ms);
@@ -243,7 +244,7 @@
       corner = '<span class="qbs-play-corner">' + esc(suitGlyph(e.suit)) + '<b>' + esc(rl || '') + '</b></span>';
     }
     card.innerHTML = corner + '<b>' + esc(e.cardName || '牌') + '</b><i class="qbs-play-caption">' +
-      (e.type === 'CARD_RESPONDED' ? '打出' : (extraCls === 'is-judge' ? '判定' : '使用')) + '</i>';
+      (e.type === 'CARD_RESPONDED' ? '打出' : (extraCls === 'is-judge' ? '判定' : (e.type === 'CARD_GAINED' ? '获得' : '使用'))) + '</i>';
     zone.appendChild(card);
     while (zone.children.length > 3) zone.removeChild(zone.firstChild);
     root.setTimeout(function () {

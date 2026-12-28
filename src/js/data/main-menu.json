@@ -86,10 +86,10 @@
    {
     "id": "replay",
     "label": "战绩回放",
-    "sublabel": "对局日志复现",
+    "sublabel": "胜率 · 英雄数据 · 对局回放（含AI）",
     "action": "open_replay",
-    "enabled": false,
-    "phase": "next_version"
+    "enabled": true,
+    "phase": "current_version"
    }
   ]
  },

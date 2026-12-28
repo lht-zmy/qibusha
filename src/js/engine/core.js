@@ -136,6 +136,10 @@
   });
   Data.heroById = Object.create(null);
   Data.heroes.forEach(function (h) { Data.heroById[h.id] = h; });
+  // Training dummy hero (no skills) used only by the codex skill sandbox.
+  Data.heroById.qbs_blank = { id: 'qbs_blank', name: '白板', title: '无技能', hp: 4, skills: [], is_free: false, faction: '木人' };
+  Data.lang.heroes = Data.lang.heroes || {};
+  Data.lang.heroes.qbs_blank = { name: '白板', title: '无技能', quote: '' };
   Data.heroList = Data.heroes; // 1-based hero_index catalogue (skills-spec.json)
   Data.skillById = Object.create(null);
   Data.lordSkillIds = Object.create(null);
@@ -653,8 +657,12 @@
         if (allowed(cand0)) h = cand0;
       }
       if (!h && given[i]) {
-        var cand1 = Data.heroById[given[i]];
-        if (allowed(cand1)) h = cand1;
+        if (given[i] === 'qbs_blank') {
+          h = Data.heroById.qbs_blank;
+        } else {
+          var cand1 = Data.heroById[given[i]];
+          if (allowed(cand1)) h = cand1;
+        }
       }
       if (!h) {
         var pool = Data.heroes.filter(function (x) {
