@@ -334,28 +334,85 @@
     var g = QBS.Main && QBS.Main.game && QBS.Main.game();
     if (g && g.raw) {
       var cardDb = (QBS.Core && QBS.Core.Data && QBS.Core.Data.cardByKey) || {};
+      var spec = (QBS.Core && QBS.Core.Data && QBS.Core.Data.skillById &&
+        QBS.Core.Data.skillById[skillId]) || {};
       function buildHand(keys) {
         return (keys || []).map(function (k) {
           var d = cardDb[k];
           return d ? Object.assign({}, d, { markers: {} }) : null;
         }).filter(Boolean);
       }
+      function buildEquip(equip) {
+        var out = {};
+        if (!equip) return out;
+        ['weapon', 'armor', 'horsePlus', 'horseMinus'].forEach(function (slot) {
+          var k = equip[slot];
+          if (k && cardDb[k]) out[slot] = Object.assign({}, cardDb[k], { markers: {} });
+        });
+        return out;
+      }
+      function lessonPhase() {
+        var setupPhase = String((lesson.setup && lesson.setup.phase) || '');
+        if (['prepare', 'draw', 'judge', 'play', 'discard', 'end'].indexOf(setupPhase) >= 0) return setupPhase;
+        var m = String(spec.condition || '').match(/phase==(\w+)/);
+        if (m) return m[1];
+        return 'play';
+      }
       var me = g.raw.players[0];
       if (me) {
         me.hp = lesson.setup.hp || me.maxHp;
         me.hand = buildHand(lesson.setup.hand);
+        me.markers = Object.assign({}, me.markers || {}, lesson.setup.markers || {});
+        me.equip = Object.assign({}, me.equip, buildEquip(lesson.setup.equip));
+        if (lesson.setup.used_skills && lesson.setup.used_skills.length) {
+          g.raw.flags.everUsedSkills = g.raw.flags.everUsedSkills || {};
+          g.raw.flags.everUsedSkills[0] = g.raw.flags.everUsedSkills[0] || {};
+          g.raw.flags.usedSkills = g.raw.flags.usedSkills || {};
+          g.raw.flags.usedSkills[0] = g.raw.flags.usedSkills[0] || {};
+          lesson.setup.used_skills.forEach(function (sid) {
+            g.raw.flags.everUsedSkills[0][sid] = true;
+            g.raw.flags.usedSkills[0][sid] = true;
+          });
+        }
+        if (lesson.setup.option_sets) {
+          g.raw.flags.optionSets = g.raw.flags.optionSets || {};
+          Object.keys(lesson.setup.option_sets).forEach(function (sid) {
+            g.raw.flags.optionSets[sid] = Object.assign({}, g.raw.flags.optionSets[sid], lesson.setup.option_sets[sid]);
+          });
+        }
       }
       // 其他座位全部为无技能白板；每个白板给基础手牌，供群体/多目标技能有合法目标。
       for (var si = 1; si < g.raw.players.length; si++) {
         var dummy = g.raw.players[si];
         dummy.hp = dummy.maxHp || 4;
         dummy.hand = buildHand(lesson.setup.opponent_hand && lesson.setup.opponent_hand.length ? lesson.setup.opponent_hand : ['strike', 'dodge']);
+        dummy.markers = Object.assign({}, dummy.markers || {}, (lesson.setup && lesson.setup.opponent_markers) || {});
       }
-      // 试玩统一由玩家先手出牌阶段开始，身份局也强制当前座位=0，避免主公座随机导致玩家不能操作。
+      // 阶段入口技能按规范停在准备/摸牌/回合开始阶段，并直接派发对应事件；其余主动技由玩家先手出牌阶段开始。
+      var phase = lessonPhase();
       g.raw.current = 0;
-      g.raw.phase = 'play';
-      g.raw.pending = { type: 'play', pid: 0 };
+      g.raw.phase = phase;
+      g.raw.pending = null;
       if (g.raw.flags) { g.raw.flags.turnSerial = 0; g.raw.flags.turnCount = g.raw.flags.turnCount || {}; g.raw.flags.turnCount[0] = 1; }
+      if (phase === 'prepare' || phase === 'draw' || phase === 'judge' || spec.trigger === 'TURN_START') {
+        var timing = spec.trigger === 'TURN_START' ? 'TURN_START' : 'PHASE_START';
+        if (g.api && g.api.skills && g.api.skills().dispatch) {
+          g.api.skills().dispatch(g.raw, g.api, timing, { pid: 0, phase: phase });
+        }
+        // 阶段入口技能的询问帧已压入响应栈；按栈顶帧重建 pending，避免询问栏被空 pending 覆盖。
+        if (g.raw.resp && g.raw.resp.length) {
+          var top = g.raw.resp[g.raw.resp.length - 1];
+          if (top.allow === 'choose') {
+            g.raw.pending = { type: 'choose', pid: top.pid, prompt: top.prompt, options: top.options };
+          } else if (top.allow === 'discard') {
+            g.raw.pending = { type: 'discard', pid: top.pid, need: top.need, prompt: top.prompt };
+          } else {
+            g.raw.pending = { type: 'respond', pid: top.pid, allow: top.allow, prompt: top.prompt };
+          }
+        }
+      } else {
+        g.raw.pending = { type: 'play', pid: 0 };
+      }
       QBS.UIState = QBS.UIState || {};
       QBS.UIState.activeHeroId = heroId;
       if (QBS.Render && QBS.Render.render) QBS.Render.render(g.getState(0));

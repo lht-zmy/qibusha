@@ -571,8 +571,18 @@ function stripOuterParens(s) {
     if (!(ctx.manual && ctx.skill_id === spec.skill_id) && !api.canUseLimited(owner, spec.skill_id, domain)) return;
 
     var ctxTargets = Array.isArray(ctx.targets) ? ctx.targets.slice() : null;
+    // Stage-entry skills whose effects act on another role (TGT / ALL_OTHER) fall back
+    // to the first alive other, not the owner, so the body does not default to self.
+    var effText = JSON.stringify(spec.effects || []);
+    var needsOtherTarget = /\bTGT\b/.test(effText) || /ALL_OTHER/.test(effText);
+    var fallbackTarget = owner;
+    if (needsOtherTarget) {
+      for (var fi = 0; fi < g.players.length; fi++) {
+        if (fi !== owner && g.players[fi] && !g.players[fi].dead) { fallbackTarget = fi; break; }
+      }
+    }
     var defaultTarget = ctx.target != null ? ctx.target :
-      (ctxTargets && ctxTargets.length ? ctxTargets[0] : owner);
+      (ctxTargets && ctxTargets.length ? ctxTargets[0] : fallbackTarget);
     // 体力变化事件的「发动者」是体力发生变化的角色本身，而不是来源
     var hpEvent = entry.timing === 'BEFORE_HP_CHANGE' || entry.timing === 'ON_HP_CHANGE';
     var actorId = ctx.actor != null ? ctx.actor :

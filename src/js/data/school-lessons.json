@@ -29,7 +29,7 @@
      "dodge"
     ],
     "current_turn": 0,
-    "phase": "play"
+    "phase": "prepare"
    },
    "script": [],
    "success_condition": "skill_activated && effect_resolved",
@@ -167,7 +167,7 @@
      "dodge"
     ],
     "current_turn": 0,
-    "phase": "play"
+    "phase": "prepare"
    },
    "script": [],
    "success_condition": "skill_activated && effect_resolved",
@@ -295,6 +295,9 @@
     "seed": 107,
     "hero": "s1_detective",
     "hp": 3,
+    "markers": {
+     "CLUE": 2
+    },
     "hand": [
      "strike",
      "dodge",
@@ -387,6 +390,9 @@
     "seed": 109,
     "hero": "s1_goldminer",
     "hp": 4,
+    "equip": {
+     "weapon": "revolver"
+    },
     "hand": [
      "strike",
      "dodge",
@@ -985,6 +991,9 @@
     "seed": 122,
     "hero": "s2_chieftain",
     "hp": 4,
+    "markers": {
+     "SOLDIER": 3
+    },
     "hand": [
      "strike",
      "dodge",
@@ -995,7 +1004,7 @@
      "dodge"
     ],
     "current_turn": 0,
-    "phase": "play"
+    "phase": "prepare"
    },
    "script": [],
    "success_condition": "skill_activated && effect_resolved",
@@ -1123,6 +1132,13 @@
     "seed": 125,
     "hero": "s2_savage",
     "hp": 3,
+    "option_sets": {
+     "skill_kaikai_xunshou": {
+      "eagle": true,
+      "snake": true,
+      "elephant": true
+     }
+    },
     "hand": [
      "strike",
      "dodge",
@@ -1133,7 +1149,7 @@
      "dodge"
     ],
     "current_turn": 0,
-    "phase": "play"
+    "phase": "prepare"
    },
    "script": [],
    "success_condition": "skill_activated && effect_resolved",
@@ -1271,7 +1287,7 @@
      "dodge"
     ],
     "current_turn": 0,
-    "phase": "play"
+    "phase": "prepare"
    },
    "script": [],
    "success_condition": "skill_activated && effect_resolved",
@@ -1537,6 +1553,9 @@
     "seed": 134,
     "hero": "s3_archmage",
     "hp": 4,
+    "markers": {
+     "CHANT": 4
+    },
     "hand": [
      "strike",
      "dodge",
@@ -1766,7 +1785,11 @@
     "mode": "duel",
     "seed": 139,
     "hero": "s3_diviner",
-    "hp": 4,
+    "hp": 3,
+    "used_skills": [
+     "skill_kaerna_renbu",
+     "skill_kaerna_dibu"
+    ],
     "hand": [
      "strike",
      "dodge",
@@ -1997,6 +2020,9 @@
     "seed": 144,
     "hero": "s3_paladin",
     "hp": 4,
+    "equip": {
+     "armor": "iron_armor"
+    },
     "hand": [
      "strike",
      "dodge",
@@ -2135,6 +2161,9 @@
     "seed": 147,
     "hero": "s3_priest",
     "hp": 4,
+    "markers": {
+     "HOLY_GLORY": 5
+    },
     "hand": [
      "strike",
      "dodge",
@@ -2145,7 +2174,7 @@
      "dodge"
     ],
     "current_turn": 0,
-    "phase": "play"
+    "phase": "prepare"
    },
    "script": [],
    "success_condition": "skill_activated && effect_resolved",
@@ -2421,7 +2450,7 @@
      "dodge"
     ],
     "current_turn": 0,
-    "phase": "play"
+    "phase": "draw"
    },
    "script": [],
    "success_condition": "skill_activated && effect_resolved",
@@ -3009,6 +3038,9 @@
     "seed": 166,
     "hero": "s5_hacker",
     "hp": 4,
+    "markers": {
+     "CODE": 2
+    },
     "hand": [
      "strike",
      "dodge",
