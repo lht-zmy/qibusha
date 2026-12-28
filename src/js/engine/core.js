@@ -947,6 +947,17 @@
     function damage(target, amount, source, card, opts) {
       opts = opts || {};
       if (g.gameOver || !g.players[target] || g.players[target].dead) return 0;
+      // 全局重入保护：防止 AFTER_DAMAGE 钩子互相追加伤害形成无限递归
+      g._damageDepth = (g._damageDepth || 0) + 1;
+      if (g._damageDepth > 3) {
+        g._damageDepth--;
+        ruleLog('DAMAGE_REENTRY_BLOCKED', { src: source, dst: target, extra: opts.by || '' });
+        return 0;
+      }
+      try { return damageInner(target, amount, source, card, opts); }
+      finally { g._damageDepth--; }
+    }
+    function damageInner(target, amount, source, card, opts) {
       var d = defOf(card);
       var dmgType = opts.damage_type || (d && d.damage_type !== 'none' ? d.damage_type : 'normal');
       var ctx = {
@@ -1047,6 +1058,18 @@
       p.dead = true;
       p.hp = 0;
       p.revealed = true;
+      // 阵亡时清理其残留的濒死状态/结算栈帧/响应帧，否则 pending 停在 dead 玩家上导致死锁
+      if (g.dying && g.dying.pid === pid) g.dying = null;
+      for (var si = g.stack.length - 1; si >= 0; si--) {
+        if (g.stack[si] && g.stack[si].pid === pid) popFrame(g.stack[si]);
+      }
+      for (var ri = g.resp.length - 1; ri >= 0; ri--) {
+        if (g.resp[ri] && g.resp[ri].pid === pid) {
+          var deadFrame = g.resp.splice(ri, 1)[0];
+          popFrame(deadFrame);
+        }
+      }
+      if (g.pending && g.pending.pid === pid) syncPending();
       var all = p.hand.slice();
       p.hand = [];
       for (var k in p.equip) {

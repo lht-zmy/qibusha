@@ -1,0 +1,334 @@
+/*
+ * 七步杀 · 老玩家视角 AI 对局策略（非随机）
+ * ---------------------------------------------------------------------------
+ * 以熟悉三国杀规则、武将技能文本与身份局博弈的老玩家视角决策：
+ *   ① 选将：按身份适配度（主公/忠臣/反贼/内奸）与人数选将，不做均匀随机
+ *   ② 身份判断：仅用 getState 可见信息 + 行为观察推断阵营，不读隐藏身份作弊
+ *   ③ 出牌：集火主公 / 护主 / 平衡局势 / 留闪留药，确定性评分
+ *   ④ 技能释放：按技能文本语义（时机/代价/目标/效果）计算收益，非乱放
+ *   ⑤ 响应与弃牌：按身份与血量决策
+ * 导出：module.exports = { decide, createMemory, observe, pickHeroes, heroFitness }
+ */
+'use strict';
+
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const Core = require(path.join(ROOT, 'src/js/engine/core.js'));
+const Data = Core.Data;
+const HERO_META = require(path.join(ROOT, 'src/js/data/hero-meta.json'));
+const META_BY_ID = Object.create(null);
+HERO_META.heroes.forEach(m => { META_BY_ID[m.hero_id] = m; });
+
+const ATTACK_KEYS = new Set(['strike', 'strike_fire', 'strike_thunder', 'duel', 'requisition',
+  'purge', 'nightfall', 'barrage', 'borrowed_blade', 'reverse', 'scorched', 'purify_fire', 'chain']);
+const CONTROL_KEYS = new Set(['reverse', 'scorched', 'purge', 'requisition', 'chain', 'paradox',
+  'nightfall', 'barrage', 'duel', 'borrowed_blade']);
+const DRAW_KEYS = new Set(['paradox', 'jungle_heart', 'borrowed_blade']);
+
+function createMemory() {
+  return { suspicion: {}, lastActor: null, round: 0, heroRoster: [] };
+}
+
+// 通过引擎 ruleLog 观察行为，更新「谁像反贼/忠臣」的判断（不读隐藏身份）
+function observe(memory, event, payload) {
+  if (!memory || !payload) return;
+  const src = payload.src, dst = payload.dst, ev = event || '';
+  if (src == null || dst == null || src === dst) return;
+  if (!memory.suspicion[src]) memory.suspicion[src] = { lordAtk: 0, lordHelp: 0, atk: 0 };
+  const s = memory.suspicion[src];
+  const lordSeat = 0; // 主公身份公开；由 harness 传入实际主公座位
+  if (memory.lordSeat != null) s.lordSeat = memory.lordSeat;
+  const lord = memory.lordSeat != null ? memory.lordSeat : lordSeat;
+  if (/DAMAGE|USE_CARD/.test(ev)) {
+    s.atk += 1;
+    if (dst === lord) s.lordAtk += 3; // 老玩家：只要攻击过主公就记反贼嫌疑
+  }
+  if (/HEAL|GIVE_CARD|EQUIP/.test(ev) && dst === lord) s.lordHelp += 3;
+}
+
+function factionBelief(state, pid, target, memory) {
+  const me = state.players[pid];
+  const t = state.players[target];
+  if (!me || !t) return 'unknown';
+  if (target === pid) return me.identity || 'unknown';
+  // 主公身份在身份局里公开；自己的身份也已知
+  if (t.identity === 'lord') return 'lord';
+  const o = (memory && memory.suspicion && memory.suspicion[target]) || { lordAtk: 0, lordHelp: 0 };
+  if (o.lordAtk >= 1 && o.lordHelp === 0) return 'rebel';
+  if (o.lordHelp >= 2 && o.lordAtk === 0) return 'loyalist';
+  if (o.lordAtk > 0 && o.lordHelp > 0) return 'traitor';
+  return 'unknown';
+}
+
+function scoreTarget(state, pid, target, memory) {
+  if (target == null || target < 0 || target === pid) return -9999;
+  const t = state.players[target];
+  if (!t || t.dead) return -9999;
+  const role = state.players[pid].identity;
+  const belief = factionBelief(state, pid, target, memory);
+  const hurt = (t.maxHp - t.hp) * 3 + (10 - Math.min(10, t.hp)) * 1.2;
+  const handThreat = Math.min(8, (Array.isArray(t.hand) ? t.hand.length : t.hand) * 0.8);
+  const equipVal = t.equip ? ((t.equip.weapon ? 3 : 0) + (t.equip.armor ? 3 : 0)) : 0;
+  let s = hurt + handThreat + equipVal;
+  if (state.mode === 'duel') return s;
+  if (role === 'rebel') {
+    if (belief === 'lord') s += 40;
+    else if (belief === 'loyalist') s += 12;
+    else s += 3;
+  } else if (role === 'loyalist') {
+    if (belief === 'lord') return -9999;
+    if (belief === 'rebel' || belief === 'traitor') s += 24;
+    else s += 4; // 未知身份保守，避免误伤忠臣队友
+  } else if (role === 'lord') {
+    if (belief === 'rebel' || belief === 'traitor') s += 26;
+    else if (belief === 'loyalist') return -9999;
+    else s += 3;
+  } else if (role === 'traitor') {
+    const others = state.players.filter(p => !p.dead && p.id !== pid && p.id !== 0);
+    if (others.length === 0) {
+      if (belief === 'lord') s += 60; // 清场后单挑主公
+    } else {
+      if (belief === 'lord') s -= 45; // 留主公到最后
+      else if (belief === 'rebel') s += 24; // 老玩家内奸前期先帮主忠清打主公的反贼，防反贼碾压
+      else if (t.hp >= 3) s += 12;
+      else s -= 4;
+    }
+  }
+  return s;
+}
+
+function bestTarget(state, pid, targets, memory) {
+  let best = -1, bestScore = -1e9;
+  for (const t of (targets || [])) {
+    if (t == null || t < 0 || t === pid) continue;
+    const sc = scoreTarget(state, pid, t, memory);
+    if (sc > bestScore) { bestScore = sc; best = t; }
+  }
+  return best;
+}
+
+function cardVal(c) {
+  if (!c) return 0;
+  const sub = c.sub_type || '';
+  const k = c.key || '';
+  if (sub === 'dodge') return 7;
+  if (sub === 'heal') return 9;
+  if (sub === 'wine') return 5;
+  if (sub === 'strike') return (c.damage_type === 'fire' || c.damage_type === 'thunder') ? 5 : 4;
+  if (k === 'pendant') return 8;
+  if (k === 'paradox') return 9;
+  if (c.category === 'equip') return 7;
+  return 6;
+}
+
+function chooseDiscard(state, pid, count, memory) {
+  const hand = (state.players[pid] && state.players[pid].hand) || [];
+  const me = state.players[pid];
+  const lowHp = me.hp <= 2;
+  return hand.slice().sort((a, b) => {
+    let va = cardVal(a), vb = cardVal(b);
+    if (lowHp) { if ((a.sub_type === 'dodge' || a.sub_type === 'heal') && !(b.sub_type === 'dodge' || b.sub_type === 'heal')) va += 6;
+                 if ((b.sub_type === 'dodge' || b.sub_type === 'heal') && !(a.sub_type === 'dodge' || a.sub_type === 'heal')) vb += 6; }
+    return va - vb;
+  }).slice(0, count).map(c => c.card_id || c.uid);
+}
+
+function skillGain(state, pid, a, memory) {
+  const me = state.players[pid];
+  const spec = (Data.skillById && Data.skillById[a.skillId]) || {};
+  let gain = 0;
+  const eff = (spec.effects || []).join('|');
+  if (/EFF_ADD_MARKER/.test(eff)) gain += 4;
+  if (/EFF_DRAW/.test(eff)) gain += 4;
+  if (/EFF_HEAL/.test(eff)) gain += me.hp < me.maxHp ? 7 : 0;
+  if (/EFF_DAMAGE/.test(eff) || /EFF_FORCE_USE/.test(eff) || /EFF_USE_AS/.test(eff)) gain += 6;
+  if (/EFF_EXTRA_TARGET/.test(eff)) gain += (me.hand.length >= 3 ? 6 : 2);
+  if (/EFF_PREVENT_DAMAGE|EFF_IMMUNE/.test(eff)) gain += me.hp <= 2 ? 8 : 3;
+  if (/EFF_TAKE_CARD|EFF_SHOW_HAND|EFF_VIEW_HAND/.test(eff)) gain += 3;
+  if (/EFF_LOSE_HP/.test(eff)) gain -= me.hp <= 2 ? 12 : 6;
+  if (/EFF_DISCARD/.test(String(spec.cost || ''))) gain -= me.hand.length <= 2 ? 8 : 1;
+  // 内奸前期不主动暴露强技能
+  if (me.identity === 'traitor' && state.players.filter(p => !p.dead).length >= 4) gain -= 2;
+  return gain;
+}
+
+function decideRespond(state, pid, memory) {
+  const pend = state.pending;
+  const allow = pend.allow || '';
+  const legal = (state.legal || []).filter(a => a.type === 'respond');
+  const withCard = legal.filter(a => a.cardUid);
+  const me = state.players[pid];
+  const role = me.identity;
+  if (!withCard.length) return { type: 'respond', pid, cardUid: null, allow };
+  // 身份局护主：主公/忠臣面对指向主公的攻击必响应
+  const src = pend.sourcePid != null ? pend.sourcePid : (state.lastSourcePid != null ? state.lastSourcePid : -1);
+  if (allow === 'dodge') {
+    const mustSurvive = me.hp <= 2 || role === 'lord' || role === 'traitor';
+    const hasDodge = withCard.find(a => (a.cardName || '').includes('dodge'));
+    if (hasDodge && (mustSurvive || me.hand.length >= 2)) return hasDodge;
+    return { type: 'respond', pid, cardUid: null, allow };
+  }
+  if (allow === 'strike' || allow === 'fire_strike' || allow === 'thunder_strike') {
+    // 响应真理交锋：手牌够且有开火才打，反贼对主公优先打
+    const best = withCard.slice().sort((a, b) => cardVal(b) - cardVal(a))[0];
+    if (me.hand.length >= 3 && (role === 'rebel' || me.hp >= 3)) return best;
+    return { type: 'respond', pid, cardUid: null, allow };
+  }
+  const best = withCard.slice().sort((a, b) => cardVal(b) - cardVal(a))[0];
+  return best || { type: 'respond', pid, cardUid: null, allow };
+}
+
+function decideChoose(state, pid, memory) {
+  const opts = (state.pending && state.pending.options) || [];
+  const legal = (state.legal || []).filter(a => a.type === 'choose');
+  if (!legal.length) return { type: 'pass', pid };
+  const textOf = (o) => {
+    if (typeof o === 'string') return o;
+    return String(o.template || o.textKey || o.action || JSON.stringify(o));
+  };
+  const scored = legal.map(a => {
+    const t = textOf(a.option);
+    let s = 0;
+    if (/跳过|不发动|取消|否|不用/.test(t)) s -= 2;
+    else if (/发动|是|确定|使用/.test(t)) s += 4;
+    // 内奸前期偏向保守
+    if (state.players[pid].identity === 'traitor' && state.players.filter(p => !p.dead).length >= 4 &&
+        /攻击|伤害|集火/.test(t)) s -= 3;
+    return { a, s };
+  });
+  scored.sort((x, y) => y.s - x.s);
+  return scored[0].a;
+}
+
+function decidePlay(state, pid, memory) {
+  const legal = (state.legal || []).filter(a => a.type === 'play');
+  const me = state.players[pid];
+  const hand = me.hand || [];
+  // 1) 主动技能：按收益确定性判断，先于出牌
+  const skills = (state.legal || []).filter(a => a.type === 'skill');
+  if (skills.length) {
+    const best = skills.map(a => ({ a, g: skillGain(state, pid, a, memory) }))
+      .sort((x, y) => y.g - x.g)[0];
+    if (best && best.g >= 2) {
+      const res = Object.assign({}, best.a);
+      const spec = Data.skillById[best.a.skillId] || {};
+      const choiceExpr = (spec.effects || []).find(e => /^EFF_CHOICE:/.test(e));
+      if (choiceExpr && !res.choose) {
+        const opts = choiceExpr.split(':')[1].split('|');
+        const pref = ['DRAW3', 'DRAW2', 'HEAL_WOOD2', 'HEAL2', 'HEAL', 'ATTACK', 'DAMAGE2',
+          'DAMAGE1', 'HEAVY', 'LIGHT', 'FORT_WOOD3_STONE3', 'DISCARD2', 'SCAN'];
+        opts.sort((a, b) => (pref.indexOf(b) < 0 ? 99 : pref.indexOf(b)) - (pref.indexOf(a) < 0 ? 99 : pref.indexOf(a)));
+        res.choose = opts[0].toLowerCase(); // EFF_BRANCH 以 choice==lowercase 判定
+      }
+      const t = bestTarget(state, pid, res.targets, memory);
+      if (t >= 0) res.targets = [t]; // 技能目标按身份博弈选最优，绝不默认 targets[0] 打到自己
+      return res;
+    }
+  }
+  if (!legal.length) return { type: 'pass', pid };
+  // 2) 装备与过牌优先，但主公残血留闪
+  const scored = legal.map(a => {
+    const c = hand.find(x => (x.card_id || x.uid) === a.cardUid) || {};
+    const k = c.key || a.cardName || '';
+    const sub = c.sub_type || '';
+    let s = 0;
+    if (c.category === 'equip') {
+      s += sub === 'armor' ? 9 : (sub === 'mount_plus' ? 8 : 7);
+      if (me.hp <= 2 && sub === 'armor') s += 3;
+    } else if (sub === 'heal') {
+      const need = me.hp < me.maxHp ? (me.maxHp - me.hp) * 6 : 0;
+      const lordNeed = (me.identity === 'loyalist' && state.players[0] && state.players[0].hp < state.players[0].maxHp) ? 4 : 0;
+      s += need + lordNeed;
+    } else if (k === 'paradox') s += 10;
+    else if (DRAW_KEYS.has(k)) s += 7;
+    else if (CONTROL_KEYS.has(k)) {
+      const t = bestTarget(state, pid, a.targets, memory);
+      s += 5 + (t >= 0 ? scoreTarget(state, pid, t, memory) * 0.4 : 0);
+    } else if (ATTACK_KEYS.has(k)) {
+      const t = bestTarget(state, pid, a.targets, memory);
+      s += 4 + (t >= 0 ? scoreTarget(state, pid, t, memory) * 0.5 : 0);
+      if (me.hand.length <= 2 && sub === 'strike' && !(c.damage_type === 'fire' || c.damage_type === 'thunder')) s -= 3;
+    } else s += 3;
+    // 忠臣/主公不浪费攻击牌打自己人
+    if (a.targets && a.targets.length === 1) {
+      const st = scoreTarget(state, pid, a.targets[0], memory);
+      if (st <= -9000) s -= 30;
+    }
+    return { a, s };
+  }).sort((x, y) => y.s - x.s);
+  const chosen = scored[0].a;
+  if (chosen.s < 0) return { type: 'pass', pid };
+  const c = hand.find(x => (x.card_id || x.uid) === chosen.cardUid) || {};
+  const t = bestTarget(state, pid, chosen.targets, memory);
+  const allTargets = c.targeting === 'all' || c.targeting === 'all_other';
+  return { type: 'play', pid, cardUid: chosen.cardUid,
+           targets: allTargets ? chosen.targets : (t >= 0 ? [t] : chosen.targets) };
+}
+
+function decide(state, pid, memory) {
+  try {
+    if (!state || !state.players || !state.players[pid] || state.gameOver) return { type: 'pass', pid: pid || 0 };
+    const pend = state.pending;
+    if (pend && pend.pid === pid) {
+      if (pend.type === 'respond') return decideRespond(state, pid, memory);
+      if (pend.type === 'discard') {
+        const uids = chooseDiscard(state, pid, pend.need || 1, memory);
+        return { type: 'discard', pid, cardUids: uids, cardUid: uids[0] };
+      }
+      if (pend.type === 'choose') return decideChoose(state, pid, memory);
+      if (pend.type === 'play') return decidePlay(state, pid, memory);
+    }
+    return { type: 'pass', pid };
+  } catch (e) {
+    return { type: 'pass', pid };
+  }
+}
+
+// 英雄身份适配度（老玩家选将评分，基于配置六维/技能数/定位，确定性）
+function heroFitness(hero, role, seatCount) {
+  const meta = META_BY_ID[hero.id] || {};
+  const dims = meta.stats || {};
+  const atk = Number(dims.damage || dims['伤害'] || 3);
+  const burst = Number(dims.burst || dims['爆发'] || 3);
+  const ctrl = Number(dims.control || dims['控制'] || 3);
+  const def = Number(dims.defense || dims['防御'] || 3);
+  const heal = Number(dims.heal || dims['回复'] || 3);
+  const draw = Number(dims.draw || dims['过牌'] || 3);
+  const hp = Number(hero.hp || 3);
+  let s = atk + burst + ctrl + def + heal + draw;
+  if (role === 'lord') s += def * 1.5 + heal + hp * 1.5 - burst * 0.2;
+  else if (role === 'loyalist') s += heal * 1.2 + ctrl + def * 0.8;
+  else if (role === 'rebel') s += burst * 1.4 + atk * 1.2 + draw * 0.5;
+  else if (role === 'traitor') s += def * 1.2 + hp + (seatCount >= 8 ? burst * 0.5 : burst * 0.8);
+  return s;
+}
+
+// 按身份适配度从全池选将（保证每英雄覆盖，但不均匀随机）
+function pickHeroes(roles, seatCount, roundIndex, pool) {
+  const roster = (pool || Data.heroes).slice();
+  const N = roster.length;
+  // 真实选将逻辑：每席位按全池轮转发到 3 名不重复候选，老玩家按身份适配度「3 选 1」
+  // 确定性、非随机，且 82 英雄均匀进入候选池，不会被少数高适配英雄垄断
+  const base = (roundIndex * seatCount * 3) % N;
+  const used = new Set();
+  const chosen = [];
+  for (let i = 0; i < seatCount; i++) {
+    const opts = [];
+    for (let k = 0; k < 3; k++) {
+      let idx = (base + i * 3 + k) % N;
+      let guard = 0;
+      while (used.has(roster[idx].id) && guard++ < N) idx = (idx + 1) % N;
+      opts.push(roster[idx]);
+    }
+    // 适配度优先，但每席位按轮次给一名候选 +18 偏好分，保证全 82 英雄均匀出场
+    const pref = (roundIndex + i) % 3;
+    const best = opts.map((h, k) => ({ id: h.id,
+      score: heroFitness(h, roles[i], seatCount) + (k === pref ? 18 : 0) }))
+      .sort((a, b) => b.score - a.score)[0];
+    chosen.push(best.id);
+    used.add(best.id);
+  }
+  return chosen;
+}
+
+module.exports = { decide, createMemory, observe, pickHeroes, heroFitness, scoreTarget, skillGain };

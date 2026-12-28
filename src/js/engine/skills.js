@@ -540,7 +540,10 @@ function stripOuterParens(s) {
         }
         var spec = Core && Core.Data.skillById[sid];
         if (spec && spec.effects && spec.effects.length) continue; // structured spec takes precedence
-        try { handler.fn(g, api, i, ctx); } catch (e) { /* never break game */ }
+        try {
+          api.ruleLog('SKILL_TRIGGER', { src: i, extra: sid, by: timing });
+          handler.fn(g, api, i, ctx);
+        } catch (e) { /* never break game */ }
       }
     }
   }
@@ -1154,7 +1157,8 @@ function stripOuterParens(s) {
       var n = num(p[1], 1), type = p[2] || 'normal';
       var tgt = resolveWho(p[3], g, api, owner, ctx);
       var src = p[4] ? resolveWho(p[4], g, api, owner, ctx) : owner;
-      api.damage(tgt, n, src, ctx.card || null, { damage_type: type, by: 'skill:' + ctx.skill_id });
+      // 技能追加伤害不是「使用牌」造成伤害：不携带原牌，避免 AFTER_DAMAGE 里 card.sub_type==strike 反复重入
+      api.damage(tgt, n, src, null, { damage_type: type, by: 'skill:' + ctx.skill_id, is_secondary: true });
       return true;
     },
     EFF_DAMAGE_ALL: function (p, g, api, owner, ctx) {
