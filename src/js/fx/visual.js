@@ -147,6 +147,9 @@
     } else if (kind === 'kill') {
       s.from = actor; s.to = actor;
       s.sourceRect = rectOf(seatEl(p.source));
+      // v1.0.21：阵亡浮字带出身份（阵亡 · 反贼）
+      var kp = st && st.players && st.players[p.pid];
+      s.roleName = p.roleName || (kp && kp.dead ? (kp.deadRoleName || kp.identityName || '') : '');
     } else if (kind === 'dodge' || kind === 'peach' || kind === 'invalidTarget') {
       s.from = actor; s.to = actor;
     } else if (kind === 'win' || kind === 'lose') {
@@ -558,7 +561,7 @@
         { transform: b + 'translateY(6px)', filter: 'grayscale(1)', opacity: .42 }
       ], { duration: 480, easing: EASE_IN }, 'kill');
     }
-    if (s.from) floatText(s.from, '阵亡', 'fx-death-label', 'var(--vermilion)', 'kill');
+    if (s.from) floatText(s.from, '阵亡' + (s.roleName ? ' · ' + s.roleName : ''), 'fx-death-label', 'var(--vermilion)', 'kill');
     var vp = viewport();
     var glow = makeNode('fx-death-vignette', '', vp);
     if (glow) animNode(glow, [

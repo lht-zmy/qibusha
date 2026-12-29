@@ -1073,6 +1073,9 @@
       p.dead = true;
       p.hp = 0;
       p.revealed = true;
+      // v1.0.21：阵亡即公开身份，并在本局剩余时间内一直展示（身份文本由 lang.identities 解析）
+      p.roleRevealedOnDeath = true;
+      p.roleRevealedAt = g.round;
       // 阵亡时清理其残留的濒死状态/结算栈帧/响应帧，否则 pending 停在 dead 玩家上导致死锁
       if (g.dying && g.dying.pid === pid) g.dying = null;
       for (var si = g.stack.length - 1; si >= 0; si--) {
@@ -1095,8 +1098,9 @@
       g.discard = g.discard.concat(all);
       clearMarkersOnDeath(pid);
       invalidateDistance();
-      ruleLog('DEATH', { src: source, dst: pid });
-      emit('kill', { pid: pid, source: source });
+      ruleLog('DEATH', { src: source, dst: pid, extra: g.mode === 'duel' ? '' : p.role });
+      emit('kill', { pid: pid, source: source, role: g.mode === 'duel' ? null : p.role,
+                     roleName: g.mode === 'duel' ? '' : ((Data.lang.identities && Data.lang.identities[p.role]) || p.role) });
       trigger(TIMING.ON_DEATH, { pid: pid, source: source });
       // Identity mode kill rewards (mode_spec 4.2 / 4.3)
       if (g.mode !== 'duel' && source != null && g.players[source] && !g.players[source].dead) {
@@ -1869,6 +1873,9 @@
           heroTitle: p.heroTitle,
           identity: visible ? p.role : null,
           identityName: visible ? (Data.lang.identities ? Data.lang.identities[p.role] : p.role) : (Data.lang.identities ? Data.lang.identities.unknown : 'unknown'),
+          // v1.0.21：阵亡英雄身份常驻展示（身份局限定；该标记随 player 存活到最后，直到终局）
+          identityRevealed: visible,
+          deadRoleName: (p.dead && g.mode !== 'duel') ? ((Data.lang.identities && Data.lang.identities[p.role]) || p.role) : null,
           hp: p.hp,
           maxHp: p.maxHp,
           hand: p.id === self ? p.hand.map(cardView) : p.hand.length,

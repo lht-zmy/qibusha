@@ -323,7 +323,10 @@ body { height: 100dvh; overflow: hidden; }
 .seat.is-target .seat-avatar { border-color: var(--vermilion); box-shadow: 0 0 0 2px var(--vermilion), 0 0 16px var(--glow-vermilion); }
 .seat.is-legal-target .seat-avatar { animation: fx-target-breathe 900ms var(--fx-ease-soft) infinite alternate; }
 .seat.is-error .seat-avatar { animation: fx-target-error 240ms var(--fx-ease-in) 2; }
-.seat.is-dead { opacity: .42; filter: grayscale(1); }
+/* v1.0.21：阵亡只压暗头像与数值区，身份徽章保持高亮常驻（阵亡英雄身份在全场剩余时间内一直展示） */
+.seat.is-dead .seat-avatar { opacity: .45; filter: grayscale(1); }
+.seat.is-dead .seat-title, .seat.is-dead .hand-count, .seat.is-dead .seat-row.hp,
+.seat.is-dead .equip-row, .seat.is-dead .mark-row, .seat.is-dead .skill-dots { opacity: .45; filter: grayscale(1); }
 
 /* ---------- T28 · 2 人 / 8 人座位布局（5 人布局完全保留） ---------- */
 .mode-hint { left: 50%; top: 56px; transform: translateX(-50%); z-index: 3; padding: 6px 18px;

@@ -79,6 +79,8 @@
     if (type === 'CARD_RESPONDED' && payload.card) data.cardName = cardName(payload.card);
     if (type === 'SKILL_ACTIVATED') data.skillName = payload.name || payload.skillName || null;
     if (type === 'TURN_START') data.round = payload.round != null ? payload.round : (st && st.round != null ? st.round : null);
+    // v1.0.21：阵亡事件带上身份，播报「XX 阵亡（身份：反贼）」
+    if (type === 'DEATH' && payload.roleName) data.roleName = payload.roleName;
     // 某些事件 actor 不应指向自身目标：伤害事件的 pid 是受击者，来源是 source
     if (type === 'DAMAGE' && payload.source != null) data.actor_id = payload.source;
     var e = push(type, data);
@@ -138,7 +140,7 @@
       case 'EQUIP': return (actor || tgt || '角色') + ' 装备【' + (card || '装备') + '】';
       case 'JUDGE_REVEAL': return '判定牌为【' + (card || '牌') + '】';
       case 'DYING': return (tgt || '角色') + ' 进入濒死';
-      case 'DEATH': return (tgt || '角色') + ' 阵亡';
+      case 'DEATH': return (tgt || '角色') + ' 阵亡' + (event.roleName ? '（身份：' + event.roleName + '）' : '');
       case 'TURN_START': return '—— 第 ' + (event.round || '') + ' 轮 · ' + (actor || '角色') + ' 的回合 ——';
       default: return (actor ? actor + ' ' : '') + (event.detail || '行动');
     }

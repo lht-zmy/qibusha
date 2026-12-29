@@ -388,7 +388,8 @@
       '<div class="seat-info"' + infoStyle(slotCfg) + '>' +
         '<div class="seat-title">' + esc(p.heroName) + '</div>' +
         '<div class="seat-row">' + (p.identity
-          ? '<span class="identity ident-' + esc(p.identity) + '">' + esc(p.identityName) + '</span>'
+          ? '<span class="identity ident-' + esc(p.identity) + (p.dead ? ' dead-identity' : '') + '">' +
+              esc(p.dead ? ('阵亡 · ' + p.identityName) : p.identityName) + '</span>'
           : '<span class="identity ident-unknown">？</span>') +
           '<span class="hand-count' + (p.id !== state.self && activeBackVars() ? ' has-cardback' : '') +
             '"' + (p.id !== state.self ? ' style="' + activeBackVars() + '"' : '') + '>' + handCountText(p) + '</span></div>' +
@@ -965,9 +966,9 @@
     setText(node.querySelector('.hand-count'), handCountText(p));
     var idEl = node.querySelector('.identity');
     if (idEl) {
-      var idCls = p.identity ? 'identity ident-' + p.identity : 'identity ident-unknown';
+      var idCls = p.identity ? 'identity ident-' + p.identity + (p.dead ? ' dead-identity' : '') : 'identity ident-unknown';
       if (idEl.className !== idCls) idEl.className = idCls;
-      setText(idEl, p.identity ? p.identityName : '未明');
+      setText(idEl, p.identity ? (p.dead ? ('阵亡 · ' + p.identityName) : p.identityName) : '未明');
     }
     var hpEl = node.querySelector('.seat-row.hp');
     if (hpEl) {

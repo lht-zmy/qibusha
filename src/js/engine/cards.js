@@ -492,12 +492,16 @@
     });
     return opts;
   }
-  function takeCard(g, api, target, choice, toPid) {
+  function takeCard(g, api, target, choice, toPid, actor, reason) {
     var c = api.removeFromZone(target, choice.zone, choice.uid);
     if (!c) return null;
     if (toPid != null) g.players[toPid].hand.push(c);
     else g.discard.push(c);
     api.ruleLog('ZONE_MOVE', { src: target, dst: toPid == null ? -1 : toPid, by: 'card:' + c.card_id, extra: choice.zone });
+    // 弃置（非获得）时通知 UI 播报：目标区域的牌被谁弃置
+    if (toPid == null && api.emit) {
+      api.emit('discardCard', { pid: target, source: actor != null ? actor : null, card: api.cardView(c), zone: choice.zone, reason: reason || 'discard' });
+    }
     return c;
   }
   function dealTrickDamage(g, api, target, amount, source, card, dmgType) {
@@ -514,8 +518,8 @@
         api.draw(actor, 2);
         break;
       case 'EFF_DISCARD_CARD': {
-        // Variable Purge: choose either one equipment to discard (self pick) or gain one RANDOM hand card.
-        // Never reveal / list the target's whole hand.
+        // 变量清除：弃置目标区域里的一张牌——要么弃置其装备区一张装备牌（施放者选哪件），
+        // 要么随机弃置其一张手牌（弃入弃牌堆，施放者不获得；不公开/不列出手牌）。
         if (!alive(g, t)) break;
         var tp = g.players[t];
         var equipOpts = [];
@@ -541,7 +545,7 @@
           if (choice && choice.choice === 'equip') {
             if (!equipOpts.length) return;
             if (equipOpts.length === 1) {
-              takeCard(g, api, t, equipOpts[0], null);
+              takeCard(g, api, t, equipOpts[0], null, actor, 'purge');
               return;
             }
             // Multiple equipment: let actor pick the exact slot (equipment only, no hand cards).
@@ -551,18 +555,24 @@
             });
             api.promptChoice(actor, picks, { key: 'prompt.purge', params: {} }, function (pick) {
               if (!pick || !alive(g, t)) return;
-              takeCard(g, api, t, pick, null);
+              takeCard(g, api, t, pick, null, actor, 'purge');
             });
             return;
           }
-          // Random hand card: hidden info must stay hidden.
+          // 随机弃置目标一张手牌：进弃牌堆（施放者不获得），且不公开牌面
           if (!cur.hand.length) return;
           var idx = Math.floor(api.rng() * cur.hand.length);
-          var got = cur.hand.splice(idx, 1)[0];
-          if (!got) return;
-          g.players[actor].hand.push(got);
-          api.ruleLog('ZONE_MOVE', { src: t, dst: actor, by: 'card:' + got.card_id, extra: 'hand' });
-          api.emit('gainCard', { pid: actor, target: t, card: api.cardView(got) });
+          var gone = cur.hand.splice(idx, 1)[0];
+          if (!gone) return;
+          g.discard.push(gone);
+          api.ruleLog('ZONE_MOVE', { src: t, dst: -1, by: 'card:' + gone.card_id, extra: 'hand' });
+          if (api.trigger && TIMING && TIMING.ON_CARD_LOST) {
+            try {
+              api.trigger(TIMING.ON_CARD_LOST, { pid: t, card: gone, zone: 'hand', from: t, source: actor, actor: actor,
+                                                  by: 'card:' + card.card_id, card_def: d });
+            } catch (e) {}
+          }
+          if (api.emit) api.emit('discardCard', { pid: t, source: actor, card: api.cardView(gone), zone: 'hand', reason: 'purge' });
         });
         break;
       }

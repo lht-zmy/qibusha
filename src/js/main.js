@@ -243,8 +243,12 @@
           if (payload.pid === selfSlot && currentMatch) currentMatch.rescues++;
           pushTimeline('peach', playerName(payload.pid) + ' 回复 ' + (payload.amount || 0) + ' 点体力', { actor: payload.pid });
         } else if (ev === 'kill' && payload) {
+          var deadRole = payload.roleName || '';
           if (payload.source === selfSlot && currentMatch) currentMatch.kills++;
-          pushTimeline('kill', playerName(payload.pid) + ' 阵亡' + (payload.source != null ? '（击杀：' + playerName(payload.source) + '）' : ''), { actor: payload.source, target: payload.pid });
+          var killLine = playerName(payload.pid) + ' 阵亡' + (deadRole ? '（身份：' + deadRole + '）' : '') +
+            (payload.source != null ? '（击杀：' + playerName(payload.source) + '）' : '');
+          if (deadRole) broadcast(killLine + ' · 身份已公开', 3000);
+          pushTimeline('kill', killLine, { actor: payload.source, target: payload.pid, role: payload.role || null });
         } else if (ev === 'turnStart' && payload && !payload.skipped) {
           pushTimeline('turnStart', '—— 第 ' + (payload.round || 1) + ' 轮 · ' + playerName(payload.pid) + ' 的回合 ——', { actor: payload.pid });
         } else if (ev === 'skill' && payload && payload.name && payload.trigger === 'manual') {
@@ -253,6 +257,15 @@
       });
       unbindEvents.push(off);
     });
+    // v1.0.21：变量清除等「弃置他人牌」的播报（不在 FX 映射表内，单独监听）
+    unbindEvents.push(g.on('discardCard', function (payload) {
+      if (!payload) return;
+      var dcName = payload.card ? cardDisplayName(payload.card) : '一张牌';
+      var dcLine = playerName(payload.pid) + ' 的【' + dcName + '】被弃置' +
+        (payload.source != null ? '（' + playerName(payload.source) + ' 使用【变量清除】）' : '');
+      broadcast(dcLine, 2200);
+      pushTimeline('discardCard', dcLine, { actor: payload.source, target: payload.pid });
+    }));
     unbindEvents.push(g.on('ruleLog', function (p) {
       if (!p || !p.data) return;
       if (QBS.ActionFX) {
