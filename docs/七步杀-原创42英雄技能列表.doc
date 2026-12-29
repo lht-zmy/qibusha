@@ -1,0 +1,198 @@
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8">
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
+<style>
+@page { size: A4 landscape; margin: 1.5cm; }
+body { font-family: "Microsoft YaHei", "SimSun", sans-serif; font-size: 10pt; color: #241710; }
+h1 { font-size: 16pt; margin: 0 0 6pt 0; color: #6e4b1f; }
+p.meta { font-size: 9pt; color: #666; margin: 0 0 10pt 0; }
+table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+th, td { border: 1px solid #8a6a2f; padding: 4pt 5pt; vertical-align: top; word-wrap: break-word; }
+th { background: #efe2c4; font-weight: bold; text-align: left; }
+tr { page-break-inside: avoid; }
+</style></head><body>
+<h1>七步杀 · 原创 42 英雄技能列表（不含三国杀 40 位）</h1>
+<p class="meta">共 42 位原创英雄 / 95 条技能；按赛季排序。技能名与技能文本取自 lang-zh.json，触发源取自 skills-spec.json。</p>
+<table>
+<colgroup><col width="4%"><col width="8%"><col width="6%"><col width="9%"><col width="4%"><col width="5%"><col width="11%"><col width="47%"><col width="6%"></colgroup>
+<tr><th>序号</th><th>英雄</th><th>赛季</th><th>势力</th><th>体力</th><th>评级</th><th>技能名</th><th>技能文本</th><th>触发源</th></tr>
+<tr><td rowspan="1">1</td><td rowspan="1">班吉</td><td rowspan="1">S1</td><td rowspan="1">狂野西部</td><td rowspan="1">3</td><td rowspan="1">A</td><td>美酒调制</td><td>准备阶段，你可以选择一名角色（可以是你自己），根据该角色手牌数执行对应效果：
+
+血腥玛丽（其手牌数小于体力值）：其摸两张牌。若以此法摸到的牌中有【开火】，其须使用其中一张【开火】；若此【开火】无合法目标，则改为指定其自己为目标。
+玛格丽特（其手牌数等于体力值）：其摸一张牌。若此牌为红桃，其可以将此牌当【药剂】使用，然后其再摸一张牌。
+长岛冰茶（其手牌数大于体力值）：其获得一枚「微醺」标记，直到其下回合开始前：当其受到伤害时，可以弃置一张手牌，令此伤害−1。</td><td>PHASE_START</td></tr>
+<tr><td rowspan="2">2</td><td rowspan="2">杰伦</td><td rowspan="2">S1</td><td rowspan="2">狂野西部</td><td rowspan="2">4</td><td rowspan="2">S</td><td>快速拔枪</td><td>你的回合内，你计算与其他角色的距离 −1。当你在出牌阶段对距离≤1 的角色使用【开火】时，其需要打出两张【闪避】才能抵消；当你对距离＞1 的角色使用【开火】造成伤害后，你可以弃置一张手牌，令其本回合手牌上限−1。</td><td>BEFORE_USE_CARD</td></tr>
+<tr><td>决斗</td><td>出牌阶段限一次，你可以弃置一张手牌，视为对一名其他角色使用【真理交锋】。该角色选择一项：
+响应：其需打出两张【开火】；若其未打出两张【开火】，则其受到你造成的 1 点体力值伤害。
+不响应：其受到你造成的 1 点体力值伤害，然后弃置一张手牌。</td><td>PHASE_START</td></tr>
+<tr><td rowspan="2">3</td><td rowspan="2">格瑞丝</td><td rowspan="2">S1</td><td rowspan="2">狂野西部</td><td rowspan="2">3</td><td rowspan="2">A</td><td>共舞</td><td>准备阶段，你可以选择一名其他角色，你与其各进行一次判定。若两张判定牌花色相同（舞步同调），你选择一项：1. 你摸两张牌；2. 你与其各摸一张牌。若两张判定牌花色不同（舞步失序），你选择一项：1. 获得其一张手牌；2. 弃置一张手牌，令其失去 1 点体力。</td><td>PHASE_START</td></tr>
+<tr><td>舞伴</td><td>本局游戏限一次，你的回合开始时，你可以选择一名角色，令其成为你的舞伴。若舞伴死亡，你获得其所有装备牌，若你死亡，你的舞伴获得所有装备牌。</td><td>TURN_START</td></tr>
+<tr><td rowspan="2">4</td><td rowspan="2">西里斯</td><td rowspan="2">S1</td><td rowspan="2">狂野西部</td><td rowspan="2">3</td><td rowspan="2">A</td><td>线索</td><td>出牌阶段限一次，你可以观看一名其他角色的手牌，然后你选择一项：
+
+1. 选择一张将其置于你的武将牌上，称为 “线索”；
+2. 获得一张观看的手牌，你弃置一张手牌，将其置于你的武将牌上，称为 “线索”。</td><td>PHASE_START</td></tr>
+<tr><td>真相</td><td>出牌阶段，当你拥有 2 张 “线索” 时，你可以移去全部 “线索”，选择一名角色，选择一项：
+令其弃置两张牌；
+2. 对其造成 1 点伤害；
+3. 你摸三张牌。
+若你于此技能中对该角色依次选择了第 1 项和第 2 项，则你观看其身份牌并选择是否与其互换（仅身份局生效）。</td><td>PHASE_START</td></tr>
+<tr><td rowspan="2">5</td><td rowspan="2">哈尔</td><td rowspan="2">S1</td><td rowspan="2">狂野西部</td><td rowspan="2">4</td><td rowspan="2">B</td><td>黄金开掘</td><td>出牌阶段限一次，你可以摸两张牌并展示。若其中含有装备牌，你可以选择其中一张装备牌，你可以立即使用它；若两张均无装备牌，你可以弃置一张手牌，然后再摸一张牌。</td><td>PHASE_START</td></tr>
+<tr><td>黑市交易</td><td>出牌阶段限一次，你可以选择一名角色，然后你交给其一张装备牌，令其选择一项：
+
+1. 交给你两张手牌；
+2. 交给你一张装备牌。</td><td>PHASE_START</td></tr>
+<tr><td rowspan="3">6</td><td rowspan="3">格伦</td><td rowspan="3">S1</td><td rowspan="3">狂野西部</td><td rowspan="3">4</td><td rowspan="3">A</td><td>城镇建设</td><td>出牌阶段限一次，你可以选择一名角色，令其摸两张牌。若其不是你，你可以令其交给你一张手牌。</td><td>PHASE_START</td></tr>
+<tr><td>恶意侵占</td><td>出牌阶段限一次，你可以弃置两张手牌，选择一名角色，获得其装备区里一张牌，然后展示你的全部手牌。若你的手牌数大于体力值，所有角色弃置一张手牌。</td><td>PHASE_START</td></tr>
+<tr><td>反抗</td><td>当你通过〖城镇建设〗、〖恶意侵占〗令一名角色失去牌后，该角色可以选择一张牌与你拼点，若拼赢可选择：
+1. 对你造成 1 点伤害；
+2. 你本回合无法发动〖城镇建设〗和〖恶意侵占〗。
+3.弃置你两张牌。
+若未赢，则此技能无效。</td><td>ON_CARD_LOST</td></tr>
+<tr><td rowspan="3">7</td><td rowspan="3">克洛格</td><td rowspan="3">S1</td><td rowspan="3">狂野西部</td><td rowspan="3">4</td><td rowspan="3">B</td><td>端倪初现</td><td>你造成1点伤害后，可横置目标（每回合限一次）。</td><td>AFTER_DAMAGE</td></tr>
+<tr><td>请求支援</td><td>你累计失去2点体力后，摸两张牌（每局限一次）。</td><td>ON_HP_CHANGE</td></tr>
+<tr><td>最终正义</td><td>濒死时，你可弃置全部手牌，令伤害来源失去1点体力。</td><td>ON_DYING</td></tr>
+<tr><td rowspan="1">8</td><td rowspan="1">杰斯</td><td rowspan="1">S2</td><td rowspan="1">丛林秘宝</td><td rowspan="1">4</td><td rowspan="1">A</td><td>伟大的冒险</td><td>游戏开始时，你亮出牌堆顶一张牌置于你的武将牌上，称为 “冒险” 牌，并获得三枚 “历程” 标记。每当一名角色于其出牌阶段内使用过【开火】，你移去一枚 “历程” 标记。当 “历程” 标记数变为 0 时，你移去 “冒险” 牌，根据其花色执行：红桃，你摸三张牌；方块，你摸两张牌；黑桃或梅花，你回复 1 点体力。然后你重新亮出牌堆顶一张牌作为 “冒险” 牌，并获得三枚 “历程” 标记。</td><td>GAME_START</td></tr>
+<tr><td rowspan="2">9</td><td rowspan="2">雷洛</td><td rowspan="2">S2</td><td rowspan="2">丛林秘宝</td><td rowspan="2">4</td><td rowspan="2">A</td><td>遗迹开掘</td><td>游戏开始时，你获得两枚 “遗迹” 标记。出牌阶段限一次，你可以将一枚 “遗迹” 标记交给一名其他角色，然后你摸一张牌。</td><td>GAME_START</td></tr>
+<tr><td>遗迹探索</td><td>锁定技，你使用【开火】指定目标后，若该角色拥有 “遗迹” 标记，此【开火】造成的伤害 +1；当你受到伤害时，若你拥有 “遗迹” 标记，此伤害 -1。</td><td>TARGET_CONFIRMED</td></tr>
+<tr><td rowspan="2">10</td><td rowspan="2">斐乐</td><td rowspan="2">S2</td><td rowspan="2">丛林秘宝</td><td rowspan="2">4</td><td rowspan="2">A</td><td>开拓</td><td>出牌阶段限一次，你可以摸一张牌，然后将一张手牌置于你的武将牌上，称为 “木材” 或 “石材”（由你指定）。</td><td>PHASE_START</td></tr>
+<tr><td>建造</td><td>出牌阶段限一次，你可以移去任意张 “木材” 或 “石材”，选择一项：
+
+1. 移去两张木材：你回复 1 点体力；
+2. 移去两张石材：你摸两张牌；
+3. 移去三张木材与三张石材：你获得一枚 “工事” 标记。你的回合开始时，若你有 “工事” 标记，你摸一张牌。</td><td>PHASE_START</td></tr>
+<tr><td rowspan="3">11</td><td rowspan="3">克劳德</td><td rowspan="3">S2</td><td rowspan="3">丛林秘宝</td><td rowspan="3">4</td><td rowspan="3">S+</td><td>军队开路</td><td>出牌阶段限一次，你可以弃置一张手牌，获得一枚 “士兵” 标记（至多三枚）。当你使用【开火】指定目标后，你可以移去一枚 “士兵” 标记，令此【开火】额外指定一名目标。</td><td>PHASE_START</td></tr>
+<tr><td>伐木者</td><td>觉醒技，准备阶段，若你有三枚 “士兵” 标记，你减 1 点体力上限，移去所有 “士兵” 标记，失去〖军队开路〗，获得〖装甲〗。</td><td>PHASE_START</td></tr>
+<tr><td>装甲</td><td>锁定技，你获得三枚 “装甲” 标记。你的回合开始时，你选择一项：
+探测：你观看一名角色的手牌；
+攻击：本回合你使用的【开火】伤害 +1；
+治疗：本回合你造成伤害后，你回复 1 点体力。 当你受到伤害时，你移去一枚 “装甲” 标记，防止此伤害。当 “装甲” 标记数变为 0 时，你失去〖装甲〗，重新获得〖军队开路〗。</td><td>TURN_START</td></tr>
+<tr><td rowspan="3">12</td><td rowspan="3">凯凯</td><td rowspan="3">S2</td><td rowspan="3">丛林秘宝</td><td rowspan="3">3</td><td rowspan="3">S</td><td>驯兽</td><td>出牌阶段限一次，你可以选择一项（每种每局限一次）：
+老鹰：你观看一名角色的手牌，然后摸一张牌；
+毒蛇：你令一名角色获得三枚 “蛇毒” 标记。其回合开始时移去一枚，当第三枚被移去时，其受到 2 点伤害；
+大象：你令一名角色获得 “践踏” 标记，持续两回合。其回合结束时，其受到 1 点伤害。</td><td>PHASE_START</td></tr>
+<tr><td>野性</td><td>觉醒技，准备阶段，若你已使用过〖驯兽〗的所有选项，获得技能〖兽威〗。</td><td>PHASE_START</td></tr>
+<tr><td>兽威</td><td>锁定技，你使用【开火】的攻击范围 +1；其他角色响应你使用的【开火】时，需依次使用两张【闪避】才能抵消。</td><td>BEFORE_USE_CARD</td></tr>
+<tr><td rowspan="3">13</td><td rowspan="3">吉吉</td><td rowspan="3">S2</td><td rowspan="3">丛林秘宝</td><td rowspan="3">3</td><td rowspan="3">S</td><td>野性本能</td><td>锁定技，其他角色不能观看你的手牌。</td><td>GAME_START</td></tr>
+<tr><td>藤蔓</td><td>准备阶段，你可以将一张手牌置于你的武将牌上，称为 “藤蔓” 牌（至多三张）。当你拥有三张 “藤蔓” 牌时，你移去所有 “藤蔓” 牌，获得 “丛林之心” 标记。你的每张藤蔓牌能让你获得+1攻击距离。</td><td>PHASE_START</td></tr>
+<tr><td>丛林之心</td><td>锁定技，当你拥有 “丛林之心” 标记时，你使用【开火】造成的伤害 +1。当你受到伤害时，你移去 “丛林之心” 标记，防止此伤害。当你进入濒死状态时，你移去 “丛林之心” 标记，将体力回复至 1 点，然后跳过你的下个回合。</td><td>BEFORE_DAMAGE</td></tr>
+<tr><td rowspan="3">14</td><td rowspan="3">古萨</td><td rowspan="3">S2</td><td rowspan="3">丛林秘宝</td><td rowspan="3">3</td><td rowspan="3">A</td><td>养蛊</td><td>出牌阶段限一次，你可以将一张手牌置于一名角色的英雄牌上，称为 “蛊”（每名角色限一枚）。</td><td>PHASE_START</td></tr>
+<tr><td>蛰咬</td><td>当一名角色于其回合内使用【开火】后，若其武将牌上有 “蛊” 牌，你可以移去该 “蛊”，对其进行一次判定，根据结果执行：红桃，其本回合不能使用【开火】；方块，其本回合不能使用【闪避】；黑桃，其弃置一张手牌；梅花，其失去 1 点体力。然后你摸一张牌。</td><td>AFTER_USE_CARD</td></tr>
+<tr><td>蛊药</td><td>锁定技，你的回合开始时，若场上有你放置的 “蛊” 牌，你回复 1 点体力。</td><td>TURN_START</td></tr>
+<tr><td rowspan="2">15</td><td rowspan="2">艾尔德里奇</td><td rowspan="2">S3</td><td rowspan="2">宗教与魔法</td><td rowspan="2">4</td><td rowspan="2">S</td><td>吟唱</td><td>锁定技，当你于回合内使用一张牌后，你获得一枚 “吟唱” 标记；你的回合结束时，移去你所有 “吟唱” 标记。</td><td>AFTER_USE_CARD</td></tr>
+<tr><td>奥术魔法</td><td>出牌阶段限一次，你可以移去 “吟唱” 标记，选择一项：
+
+1. 移去一枚（奥术飞弹）：你摸一张牌，本回合你使用的下一张【开火】伤害 +1；
+2. 移去两枚（魔爆术）：本回合你使用的下一张【开火】可以额外指定至多两名目标；
+3. 移去三枚（奥术洪流）：你对一名角色造成 1 点伤害，其于下个回合开始时再受到 1 点伤害；
+4. 移去四枚及以上（奥术爆炸）：你对一名角色造成 2 点伤害，对其距离 1 以内的至多两名角色各造成 1 点伤害。</td><td>PHASE_START</td></tr>
+<tr><td rowspan="2">16</td><td rowspan="2">奥古斯都</td><td rowspan="2">S3</td><td rowspan="2">宗教与魔法</td><td rowspan="2">4</td><td rowspan="2">A</td><td>信仰虹吸</td><td>当一名其他角色回复体力时，你可以防止之，然后你回复等量体力（每回合限一次）。</td><td>BEFORE_HP_CHANGE</td></tr>
+<tr><td>神罚</td><td>锁定技，你使用【开火】指定目标后，若其于此回合内回复过体力，此【开火】的伤害 +1。</td><td>TARGET_CONFIRMED</td></tr>
+<tr><td rowspan="3">17</td><td rowspan="3">卡尔娜</td><td rowspan="3">S3</td><td rowspan="3">宗教与魔法</td><td rowspan="3">4</td><td rowspan="3">S</td><td>人卜</td><td>当一名角色的判定牌生效前，你可以打出一张手牌代替之。</td><td>BEFORE_JUDGE_EFFECT</td></tr>
+<tr><td>地卜</td><td>出牌阶段限一次，你可以失去你的所有手牌，观看牌堆顶七张牌，获取其中2张，然后将剩余牌以任意顺序置于牌堆顶或牌堆底。</td><td>PHASE_START</td></tr>
+<tr><td>天卜</td><td>限定技，出牌阶段，若你于此局中发动过〖人卜〗与〖地卜〗，且你的体力值不小于 3，你可以令一名角色于其第三个回合开始时进入濒死状态。</td><td>PHASE_START</td></tr>
+<tr><td rowspan="1">18</td><td rowspan="1">波尼</td><td rowspan="1">S3</td><td rowspan="1">宗教与魔法</td><td rowspan="1">4</td><td rowspan="1">S+</td><td>五行元素</td><td>游戏开始时，你令牌堆中所有【悖论窃影】【心辉初绽】【思维圣殿】【净化之火】【焦土弹雨】依次获得 “金”“木”“水”“火”“土” 标记。拥有 “元素” 标记的牌被使用时，额外执行以下效果：
+
+- 金（悖论窃影）：此牌改为摸四张牌。
+- 木（心辉初绽）：此牌改为：你分配 X 点体力回复给任意名角色（X 为场上角色数），每名角色至多回复 2 点体力。
+- 水（思维圣殿）：此牌额外令被横置的角色于其下个回合内不能使用【开火】。
+- 火（净化之火）：此牌造成的伤害改为火焰伤害；受到伤害的角色获得 “灼烧” 标记，拥有 “灼烧” 标记的角色于其回合开始时受到 1 点火焰伤害，然后移去该标记。
+- 土（焦土弹雨）：当其他角色因此牌打出【闪避】时，使用此牌的角色获得之。</td><td>GAME_START</td></tr>
+<tr><td rowspan="2">19</td><td rowspan="2">缘真</td><td rowspan="2">S3</td><td rowspan="2">宗教与魔法</td><td rowspan="2">3</td><td rowspan="2">S</td><td>禅坐</td><td>出牌阶段开始时，你可以跳过此阶段，然后直到你的下个回合开始前，防止你受到的所有伤害。该技能不能连续发动</td><td>PHASE_START</td></tr>
+<tr><td>悟道</td><td>锁定技，当你造成或受到伤害后，你获得一枚 “道心” 标记。当 “道心” 标记数达到四时，你移去所有 “道心” 标记，然后按以下顺序获得一项（不可重复）：
+
+1. 福源：你摸三张牌；
+2. 慈悲：当其他角色于其回合内未使用【开火】时，你回复 1 点体力；
+3. 平等：出牌阶段，跳过此阶段，除你外其余所有角色体力值变为场上存活角色的体力值最低值；</td><td>AFTER_DAMAGE</td></tr>
+<tr><td rowspan="3">20</td><td rowspan="3">亚克斯</td><td rowspan="3">S3</td><td rowspan="3">宗教与魔法</td><td rowspan="3">4</td><td rowspan="3">S</td><td>圣盾</td><td>锁定技，你不能成为延时锦囊牌的目标；你不能被横置或翻面。</td><td>GAME_START</td></tr>
+<tr><td>复活十字</td><td>出牌阶段，你可以将一张已装备的装备牌称为“十字”牌（只能有一张“十字”牌）；“十字”牌不能成为【信仰征用】的目标。</td><td>PHASE_START</td></tr>
+<tr><td>圣佑</td><td>锁定技，当你处于濒死状态时，若“十字”牌存在，你移去“十字”牌并进行一次判定：若结果为红色，你将体力回复至 1 点，然后减 1 点体力上限；若结果为黑色，你视为对所有其他角色使用一张【开火】。</td><td>ON_DYING</td></tr>
+<tr><td rowspan="4">21</td><td rowspan="4">斐济</td><td rowspan="4">S3</td><td rowspan="4">宗教与魔法</td><td rowspan="4">4</td><td rowspan="4">S</td><td>圣光</td><td>出牌阶段限一次，你可以令一名角色回复 1 点体力，然后你获得一枚 “圣辉” 标记。（只有回复体力了才能获得圣辉标记，满体力回复无法获得）</td><td>PHASE_START</td></tr>
+<tr><td>堕光</td><td>准备阶段，若你有不少于三枚 “圣辉” 标记，你可以减 1 点体力上限，移去你所有 “圣辉” 标记，获得技能〖魔焰〗；若你以此法移去的 “圣辉” 标记不少于五枚，你额外获得技能〖炽焰〗。</td><td>PHASE_START</td></tr>
+<tr><td>魔焰</td><td>锁定技，你使用【开火】造成的伤害 +1；当你使用【开火】造成伤害后，你对一名其他角色造成 1 点伤害。</td><td>AFTER_DAMAGE</td></tr>
+<tr><td>炽焰</td><td>锁定技，当你对一名角色造成伤害后，你令其获得 “灼烧” 标记，其回合开始时受到 1 点火焰伤害。</td><td>AFTER_DAMAGE</td></tr>
+<tr><td rowspan="3">22</td><td rowspan="3">雷龙</td><td rowspan="3">S5</td><td rowspan="3">终极逆转</td><td rowspan="3">4</td><td rowspan="3">S</td><td>黑暗与正义</td><td>锁定技，游戏开始时，你处于 “正义” 形态；每当你造成或受到伤害后，你切换形态（“正义” 与 “黑暗” 交替）。</td><td>GAME_START</td></tr>
+<tr><td>正义之拳</td><td>锁定技，你处于 “正义” 形态时。你使用【开火】无次数限制。</td><td>PHASE_START</td></tr>
+<tr><td>黑暗假拳</td><td>锁定技，你处于 “黑暗” 形态时，你使用【开火】造成伤害时，可以防止此伤害，改为你摸两张牌，然后你切换至 “正义” 形态。</td><td>BEFORE_DAMAGE</td></tr>
+<tr><td rowspan="3">23</td><td rowspan="3">卡黄</td><td rowspan="3">S5</td><td rowspan="3">终极逆转</td><td rowspan="3">4</td><td rowspan="3">S</td><td>戏法</td><td>摸牌阶段，你可以多摸一张牌。</td><td>PHASE_START</td></tr>
+<tr><td>牌杀</td><td>出牌阶段限一次，你可以将一张手牌当【开火】使用，此【开火】不计入本回合使用【开火】的次数且无距离限制。若你以此法使用的牌点数为 A，此【开火】造成的伤害 +1；若为 J、Q、K，此【开火】不能被【闪避】响应。</td><td>PHASE_START</td></tr>
+<tr><td>王牌</td><td>锁定技，若你打出的牌为黑桃 A 时，改为：你将体力回复至体力上限；为红桃 A 时，改为：你摸五张牌。</td><td>BEFORE_PLAY_CARD</td></tr>
+<tr><td rowspan="3">24</td><td rowspan="3">逆</td><td rowspan="3">S5</td><td rowspan="3">终极逆转</td><td rowspan="3">3</td><td rowspan="3">S+</td><td>空间开发</td><td>游戏开始时，你获得 1 枚 “空间” 标记，并置于 “寒冰”。你的回合开始时，你可以令 “空间” 标记变更为 “寒冰”“极乐”“虚无” 中的一种。
+
+- “寒冰”：所有角色的摸牌阶段少摸一张牌。
+- “极乐”：所有角色于出牌阶段不能使用锦囊牌。
+- “虚无”：所有角色的回合结束时，须弃置一张牌。</td><td>GAME_START</td></tr>
+<tr><td>BOSS设计</td><td>锁定技，游戏开始时，你将牌堆顶的一张牌置于你的武将牌上，称为 “BOSS”（体力为 10）。其他角色使用【开火】时，可以指定 “BOSS” 为目标（无距离限制）。除你以外每名角色的回合开始时，其进行判定，若结果为黑桃，你对其造成 1 点伤害。当一名角色对 “BOSS” 造成伤害后，你移去 “BOSS” 等量的体力；当 “BOSS” 的体力为 0 时，将 “BOSS” 置入弃牌堆，然后除你以外的所有角色各摸两张牌。</td><td>GAME_START</td></tr>
+<tr><td>结局设定</td><td>限定技，你的回合开始时，你可以声明一个数字 X（3～6）。自你声明时起，第 X 个回合结束时，若你的体力值小于一名其他角色的体力值，你可以与其交换体力值。</td><td>TURN_START</td></tr>
+<tr><td rowspan="3">25</td><td rowspan="3">柯毕</td><td rowspan="3">S5</td><td rowspan="3">终极逆转</td><td rowspan="3">4</td><td rowspan="3">A</td><td>以身犯险</td><td>锁定技，你的出牌阶段开始时，你展示一张手牌；若你于此回合内未受到伤害，你于此回合结束时摸一张牌。</td><td>PHASE_START</td></tr>
+<tr><td>探查真凶</td><td>出牌阶段限一次，你可以声明一名其他角色的身份（“忠臣”“反贼” 或 “内奸”），然后观看其身份牌（每名角色限一次）。若你声明正确，你获得 1 枚 “线索” 并摸一张牌；若错误，你失去一枚“线索“”（若无线索，你失去 1 点体力）。</td><td>PHASE_START</td></tr>
+<tr><td>真相</td><td>锁定技，若你的 “线索” 数不小于2，或你的体力值为 1，则其他角色的回合开始时，其展示一张手牌；当你受到伤害时，若伤害来源于此回合内受到过伤害，你防止此伤害。</td><td>TURN_START</td></tr>
+<tr><td rowspan="3">26</td><td rowspan="3">郭杰</td><td rowspan="3">S5</td><td rowspan="3">终极逆转</td><td rowspan="3">4</td><td rowspan="3">A</td><td>赌运</td><td>回合开始时，你可以进行判定：若结果为红色，你获得判定牌并摸一张牌，然后你可以重复此流程；若判定结果为黑色，你失去 1 点体力</td><td>TURN_START</td></tr>
+<tr><td>对赌</td><td>出牌阶段限一次，你可以与一名其他角色拼点：若你赢，你获得其一张牌并摸一张牌；若你没赢，你交给其一张牌。</td><td>PHASE_START</td></tr>
+<tr><td>反悔</td><td>当你的判定牌生效前，你可以弃置一张手牌，重新进行判定。（每回合限一次）</td><td>BEFORE_JUDGE_EFFECT</td></tr>
+<tr><td rowspan="2">27</td><td rowspan="2">琪琪</td><td rowspan="2">S5</td><td rowspan="2">终极逆转</td><td rowspan="2">4</td><td rowspan="2">A</td><td>渗透</td><td>出牌阶段限一次，若你的 “代码” 数小于 3，你可以观看一名其他角色的手牌，然后获得其中一张牌，将之置于你的武将牌上，称为 “代码”。</td><td>PHASE_START</td></tr>
+<tr><td>破译</td><td>出牌阶段限一次，若你的代码数大于1，你可以移去所有 “代码”，然后根据这些牌的类别与牌名，执行以下一项：
+若均为基本牌且牌名相同，你选择一项：1. 对一名角色造成 2 点伤害；2. 令一名角色回复 2 点体力；3. 摸三张牌。
+若基本牌、装备牌、锦囊牌各有一张，你令一名角色直到其下个回合结束非锁定技失效，然后你摸两张牌。
+若均不满足，你摸一张牌，然后弃置一名角色的一张牌。</td><td>PHASE_START</td></tr>
+<tr><td rowspan="2">28</td><td rowspan="2">广利</td><td rowspan="2">S5</td><td rowspan="2">终极逆转</td><td rowspan="2">4</td><td rowspan="2">A</td><td>纨绔的天才</td><td>锁定技，你使用【开火】的次数上限 +X，距离+X（X 为你已损失的体力值）。</td><td>PHASE_START</td></tr>
+<tr><td>病毒入侵</td><td>出牌阶段限一次，你可以弃置一张手牌，令一名其他角色于其下个回合内不能使用【开火】。</td><td>PHASE_START</td></tr>
+<tr><td rowspan="1">29</td><td rowspan="1">爱</td><td rowspan="1">S6</td><td rowspan="1">未来狂想曲</td><td rowspan="1">4</td><td rowspan="1">A</td><td>星际改造</td><td>锁定技，游戏开始时，你进行判定：红桃或方块，开启 “太空”；黑桃，开启 “月球”；梅花，开启 “火星”。你在你的回合结束时进行一次判定，改为开启对应环境（每局限一次）。
+
+- 太空：其他角色于摸牌阶段少摸一张牌。
+- 月球：所有角色计算与其他角色的距离 -1。
+- 火星：其他角色使用【开火】时，需弃置一张牌，否则此【开火】无效。</td><td>GAME_START</td></tr>
+<tr><td rowspan="3">30</td><td rowspan="3">杰森</td><td rowspan="3">S6</td><td rowspan="3">未来狂想曲</td><td rowspan="3">4</td><td rowspan="3">S</td><td>梦境植入</td><td>出牌阶段限一次，你可以弃置一张手牌并选择一名其他角色，然后其选择一项：
+
+- 美梦：其摸两张牌；若其于其下个回合结束时未造成过伤害，其失去 1 点体力并弃置两张牌。
+- 噩梦：其失去 1 点体力；若其于其下个回合结束时造成过伤害，其摸两张牌。</td><td>PHASE_START</td></tr>
+<tr><td>终极梦魇</td><td>限定技，出牌阶段，你可以令一名其他角色于此后的三个回合内使用【开火】时，目标由你指定。</td><td>PHASE_START</td></tr>
+<tr><td>游离</td><td>锁定技，当你于回合外使用或打出一张牌后，若你的手牌数大于你的体力值，你弃置一张牌。</td><td>AFTER_USE_CARD</td></tr>
+<tr><td rowspan="2">31</td><td rowspan="2">埃尔斯</td><td rowspan="2">S6</td><td rowspan="2">未来狂想曲</td><td rowspan="2">4</td><td rowspan="2">S+</td><td>悖论</td><td>锁定技，你拥有以下七个技能，每项每局限一次：
+
+1. 时间悖论：出牌阶段，你令一名角色跳过其下个回合的出牌阶段。
+2. 科技悖论：出牌阶段，你令其他所有角色装备区里的牌置入弃牌堆。
+3. 生命悖论：当你受到伤害时，你防止之，改为你与伤害来源各回复 1 点体力。
+4. 空间悖论：出牌阶段，你令所有其他角色于此后的三个回合内计算与其他角色的距离 +1。
+5. 重力悖论：出牌阶段，你令其他角色的手牌上限 -2，你的手牌上限-1，直到你的下个回合开始。
+6. 真理悖论：当一名角色于其回合内使用第二张牌后，你令其于此回合结束时弃置两张牌。
+7. 心灵悖论：出牌阶段，你令一名其他角色选择一项：1. 交给你一张手牌；2. 你对其造成 1 点伤害。</td><td>PHASE_START</td></tr>
+<tr><td>无法论证</td><td>锁定技，当你发动过所有 “悖论” 后，你于此回合结束时死亡。</td><td>TURN_END</td></tr>
+<tr><td rowspan="1">32</td><td rowspan="1">威客</td><td rowspan="1">S6</td><td rowspan="1">未来狂想曲</td><td rowspan="1">5</td><td rowspan="1">S</td><td>小发明</td><td>你可以将所有玩家在回合外打出的牌置于其武将牌上，称为 “装置”（每名角色至多一张）。当该角色使用一张牌时，你可以翻开其一张 “装置”，令此牌无效，然后该角色摸一张牌。</td><td>AFTER_PLAY_CARD</td></tr>
+<tr><td rowspan="2">33</td><td rowspan="2">布歇</td><td rowspan="2">S6</td><td rowspan="2">未来狂想曲</td><td rowspan="2">4</td><td rowspan="2">A</td><td>量子纠缠</td><td>出牌阶段限一次，你可以选择一名其他角色；直到你的下个回合开始，每当其中一方受到伤害时，另一方摸一张牌。</td><td>PHASE_START</td></tr>
+<tr><td>量子坍缩</td><td>你即将受到伤害时，可以判定：红色防止此伤害。</td><td>BEFORE_DAMAGE</td></tr>
+<tr><td rowspan="2">34</td><td rowspan="2">罗德</td><td rowspan="2">S6</td><td rowspan="2">未来狂想曲</td><td rowspan="2">4</td><td rowspan="2">A</td><td>重力研究</td><td>出牌阶段限一次，你可以令一名角色选择一项：
+
+1. 加重：直到你的下个回合开始，其计算与其他角色的距离 +1；
+2. 减轻：直到你的下个回合开始，其使用【开火】无距离限制，但其受到的伤害 +1。</td><td>PHASE_START</td></tr>
+<tr><td>场景改造</td><td>限定技，每局游戏限一次，出牌阶段，若场上没有已阵亡的角色，你可以将除主公外所有角色的身份牌洗混。并随机分配。</td><td>PHASE_START</td></tr>
+<tr><td rowspan="1">35</td><td rowspan="1">德隆</td><td rowspan="1">S6</td><td rowspan="1">未来狂想曲</td><td rowspan="1">4</td><td rowspan="1">A</td><td>前目的地</td><td>每当你受到伤害后，你可以进行判定，然后直到你再次受到伤害前，你获得以下对应技能（每回合限一次）：
+红桃 · S5 终极逆转 · 广利〖病毒入侵〗：出牌阶段限一次，你可以弃置一张手牌，令一名其他角色于其下个回合内不能使用【开火】。
+方块 · S3 宗教与魔法 · 亚克斯〖圣盾〗：锁定技，你不能成为延时锦囊牌的目标；你不能被横置或翻面。
+梅花 · S2 丛林秘宝 · 凯凯〖驯兽·老鹰〗：出牌阶段限一次，你可以观看一名角色的手牌，然后摸一张牌。
+黑桃 · S1 狂野西部 · 杰伦〖快速拔枪〗：你的回合内，你计算与其他角色的距离 −1；当你在出牌阶段对距离 ≤1 的角色使用【开火】时，其需要打出两张【闪避】才能抵消；当你对距离 &gt;1 的角色使用【开火】造成伤害后，你可以弃置一张手牌，令其本回合手牌上限 −1。</td><td>AFTER_DAMAGE</td></tr>
+<tr><td rowspan="1">36</td><td rowspan="1">路索治</td><td rowspan="1">S7</td><td rowspan="1">海上战争</td><td rowspan="1">4</td><td rowspan="1">B</td><td>登岛劫掠</td><td>出牌阶段限一次，你可以与一名其他角色拼点，若你没赢，你选择一项：1. 你回复 1 点体力；2. 你摸一张牌；3. 你获得其一张牌。</td><td>PHASE_START</td></tr>
+<tr><td rowspan="2">37</td><td rowspan="2">张振海</td><td rowspan="2">S7</td><td rowspan="2">海上战争</td><td rowspan="2">4</td><td rowspan="2">S</td><td>航行技巧</td><td>当一名角色的判定牌生效前，你可以打出一张手牌，令此判定结果改为该牌的花色与点数（每轮限一次）。</td><td>BEFORE_JUDGE_EFFECT</td></tr>
+<tr><td>航海天候</td><td>出牌阶段限一次，你可以弃置一张手牌，选择一项（每项每局限一次）：
+1. 海洋漩涡：令一名角色于其下个回合内不能使用【开火】；
+2. 雷暴天气：对一名角色及其距离 1 以内的所有其他角色各造成 1 点伤害；
+3. 强对流天气：你与一名其他角色各将手牌摸至体力值张（至多摸至五张）。</td><td>PHASE_START</td></tr>
+<tr><td rowspan="2">38</td><td rowspan="2">波蒂斯</td><td rowspan="2">S7</td><td rowspan="2">海上战争</td><td rowspan="2">4</td><td rowspan="2">B</td><td>海军战舰</td><td>每轮开始时，你可以弃置一张牌，对一名角色造成 1 点伤害。</td><td>ROUND_START</td></tr>
+<tr><td>海军正义</td><td>锁定技，当一名角色对你造成伤害后，其于此回合结束时弃置一张牌。</td><td>AFTER_DAMAGE</td></tr>
+<tr><td rowspan="1">39</td><td rowspan="1">星期三</td><td rowspan="1">S7</td><td rowspan="1">海上战争</td><td rowspan="1">4</td><td rowspan="1">A</td><td>送信</td><td>每当你受到伤害后，你可以选择「赏金」「情报」「血偿」之一。若你直到你的下个回合结束时未再受到伤害，你执行所选项：
+1. 赏金：你获得伤害来源的一张牌；
+2. 情报：你摸两张牌；
+3. 血偿：你回复 1 点体力，或对伤害来源造成 1 点伤害。
+（若你于此期间再次受到伤害，则以此法重新选择）</td><td>AFTER_DAMAGE</td></tr>
+<tr><td rowspan="2">40</td><td rowspan="2">艾莉丝</td><td rowspan="2">S7</td><td rowspan="2">海上战争</td><td rowspan="2">4</td><td rowspan="2">S</td><td>魅惑</td><td>当一名其他角色使用【开火】指定你为目标时，你可以与其拼点，若你赢，此【开火】对你无效，然后你令其于此回合内不能再使用【开火】。</td><td>BECOME_TARGET</td></tr>
+<tr><td>媚杀</td><td>锁定技，当一名角色于其回合内第二次使用【开火】指定你为目标时，此【开火】对你无效，然后你对其造成 1 点伤害。</td><td>BECOME_TARGET</td></tr>
+<tr><td rowspan="2">41</td><td rowspan="2">波妮</td><td rowspan="2">S7</td><td rowspan="2">海上战争</td><td rowspan="2">4</td><td rowspan="2">A</td><td>灯塔</td><td>锁定技，当你受到伤害后，若你于此回合内未使用过牌，你摸两张牌。</td><td>AFTER_DAMAGE</td></tr>
+<tr><td>指引</td><td>每轮限一次，当一名其他角色成为【开火】的目标时，你可以弃置一张手牌，令此【开火】对其无效。</td><td>BECOME_TARGET</td></tr>
+<tr><td rowspan="5">42</td><td rowspan="5">波塞西</td><td rowspan="5">S7</td><td rowspan="5">海上战争</td><td rowspan="5">4</td><td rowspan="5">S+</td><td>野心</td><td>游戏开始时，你选择一项：
+1. 称霸：你的体力值变为 1 点，然后你从〖海王〗〖天王〗〖冥王〗中选择一项获得；
+2. 藏宝：你于摸牌阶段多摸一张牌，且你的手牌上限 +1。</td><td>GAME_START</td></tr>
+<tr><td>海王</td><td>每轮限一次，你可以令一名角色于此轮内计算与其他角色的距离 +1 或 −1。</td><td>PHASE_START</td></tr>
+<tr><td>天王</td><td>每轮限一次，你可以对一名角色造成 1 点伤害。</td><td>PHASE_START</td></tr>
+<tr><td>冥王</td><td>锁定技，当你受到伤害时，防止之（每局限三次）。</td><td>BEFORE_DAMAGE</td></tr>
+<tr><td>岛主</td><td>锁定技，当你受到伤害时，你弃置一张牌，防止此伤害（每轮限一次）。</td><td>BEFORE_DAMAGE</td></tr>
+</table></body></html>

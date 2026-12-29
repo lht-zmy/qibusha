@@ -144,6 +144,9 @@ function skillGain(state, pid, a, memory) {
   if (/EFF_DAMAGE/.test(eff) || /EFF_FORCE_USE/.test(eff) || /EFF_USE_AS/.test(eff)) gain += 6;
   if (/EFF_EXTRA_TARGET/.test(eff)) gain += (me.hand.length >= 3 ? 6 : 2);
   if (/EFF_PREVENT_DAMAGE|EFF_IMMUNE/.test(eff)) gain += me.hp <= 2 ? 8 : 3;
+  if (/EFF_BAN_USE/.test(eff)) gain += 4; // 病毒入侵等封开火，老玩家会用来压爆发
+  if (/EFF_DIST_MOD|EFF_SET_FLAG|EFF_REGISTER_HOOK/.test(eff)) gain += 3; // 海王/梦境植入等控制与钩子
+  if (/EFF_SHUFFLE_IDENTITY/.test(eff)) gain += 2;
   if (/EFF_TAKE_CARD|EFF_SHOW_HAND|EFF_VIEW_HAND/.test(eff)) gain += 3;
   if (/EFF_LOSE_HP/.test(eff)) gain -= me.hp <= 2 ? 12 : 6;
   if (/EFF_DISCARD/.test(String(spec.cost || ''))) gain -= me.hand.length <= 2 ? 8 : 1;

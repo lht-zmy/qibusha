@@ -521,6 +521,167 @@ function stripOuterParens(s) {
       if (c.target === o && c.source != null && c.source !== o && g.players[c.source].hand.length) {
         api.discardFromHand(c.source, g.players[c.source].hand[0].card_id);
       }
+    }},
+    // ===== v1.0.19 补全：40 条空壳三国杀技能中可直接在现有时机表达的部分 =====
+    'sg_zhangliao_1': { timing: 'PHASE_START', fn: function (g, api, o, c) {
+      if (c.pid !== o || g.phase !== 'draw') return;
+      g.flags.skippedDraw[o] = true;
+      var others = g.players.filter(function (p) { return !p.dead && p.id !== o && p.hand.length; }).slice(0, 2);
+      others.forEach(function (p) {
+        var card = p.hand.pop();
+        if (card) { g.players[o].hand.push(card); api.ruleLog('TAKE_CARD', { src: o, dst: p.id, by: 'skill:sg_zhangliao_1' }); }
+      });
+    }},
+    'sg_xuchu_1': { timing: 'PHASE_START', fn: function (g, api, o, c) {
+      if (c.pid !== o || g.phase !== 'draw') return;
+      g.flags.skippedDraw[o] = true;
+      g.flags.xuchuTurn[o] = true;
+    }},
+    'sg_zhenji_2': { timing: 'TURN_START', fn: function (g, api, o, c) {
+      if (c.pid !== o) return;
+      for (var i = 0; i < 3; i++) {
+        var jc = api.judge(o, 'sg_zhenji_2');
+        var d = defOf(jc && jc.effective);
+        if (d && (d.color === 'black' || d.suit === 'spade' || d.suit === 'club')) {
+          if (jc.effective) g.players[o].hand.push(jc.effective);
+        } else break;
+      }
+    }},
+    'sg_caopi_3': { timing: 'AFTER_JUDGE', fn: function (g, api, o, c) {
+      if (c.pid != null && c.pid !== o && g.players[c.pid] && g.players[c.pid].faction === '魏') {
+        var d = defOf(c.effective);
+        if (d && (d.color === 'black' || d.suit === 'spade' || d.suit === 'club')) api.draw(c.pid, 1);
+      }
+    }},
+    'sg_liubei_1': { timing: 'PHASE_START', fn: function (g, api, o, c) {
+      if (c.pid !== o || g.phase !== 'play' || g.players[o].hand.length < 2) return;
+      var t = g.players.filter(function (p) { return !p.dead && p.id !== o; })
+        .sort(function (a, b) { return a.hp - b.hp; })[0];
+      if (!t) return;
+      var card = g.players[o].hand.pop();
+      if (card) { t.hand.push(card); api.ruleLog('GIVE_CARD', { src: o, dst: t.id, by: 'skill:sg_liubei_1' }); }
+      if (g.players[o].hp < g.players[o].maxHp) api.heal(o, 1);
+    }},
+    'sg_weiyan_1': { timing: 'AFTER_DAMAGE', fn: function (g, api, o, c) {
+      if (c.source === o && c.target !== o && c.amount === 1 &&
+          api.distance(o, c.target) <= 1 && g.players[o].hp < g.players[o].maxHp) api.heal(o, 1);
+    }},
+    'sg_liushan_2': { timing: 'PHASE_START', fn: function (g, api, o, c) {
+      if (c.pid !== o || g.phase !== 'play') return;
+      g.flags.skippedPlay[o] = true;
+    }},
+    'sg_sunquan_2': { timing: 'AFTER_USE_CARD', fn: function (g, api, o, c) {
+      if (c.actor === o || !c.card_def || c.card_def.sub_type !== 'heal') return;
+      var src = g.players[c.actor];
+      if (src && src.faction === '吴' && g.players[o].faction === '吴') api.heal(o, 1);
+    }},
+    'sg_huanggai_1': { timing: 'PHASE_START', fn: function (g, api, o, c) {
+      if (c.pid !== o || g.phase !== 'play' || g.players[o].hp <= 1) return;
+      api.hpChange(o, -1);
+      api.draw(o, 2);
+    }},
+    'sg_zhouyu_2': { timing: 'PHASE_START', fn: function (g, api, o, c) {
+      if (c.pid !== o || g.phase !== 'play' || !g.players[o].hand.length) return;
+      var t = g.players.filter(function (p) { return !p.dead && p.id !== o; })[0];
+      if (!t) return;
+      var card = g.players[o].hand.pop();
+      if (card) t.hand.push(card);
+      var jc = api.judge(o, 'sg_zhouyu_2');
+      var d = defOf(jc && jc.effective);
+      if (d && (d.color === 'black' || d.suit === 'spade' || d.suit === 'club')) api.damage(t.id, 1, o, null, { damage_type: 'normal', by: 'skill:sg_zhouyu_2' });
+    }},
+    'sg_luxun_2': { timing: 'ON_CARD_LOST', fn: function (g, api, o, c) {
+      if ((c.pid === o || c.from === o) && g.players[o].hand.length === 0) api.draw(o, 1);
+    }},
+    'sg_taishici_1': { timing: 'PHASE_START', fn: function (g, api, o, c) {
+      if (c.pid !== o || g.phase !== 'play' || !g.players[o].hand.length) return;
+      var t = g.players.filter(function (p) { return !p.dead && p.id !== o && p.hand.length; })
+        .sort(function (a, b) { return b.hand.length - a.hand.length; })[0];
+      if (!t) return;
+      var mine = g.players[o].hand.pop(), theirs = t.hand.pop();
+      g.discard.push(mine, theirs);
+      if ((mine.rank || 0) >= (theirs.rank || 0)) { g.flags.ignoreStrikeLimit[o] = true; api.addRange(o, 1); }
+      else g.flags.canUseStrike[o] = false;
+    }},
+    'sg_diaoshan_1': { timing: 'PHASE_START', fn: function (g, api, o, c) {
+      if (c.pid !== o || g.phase !== 'play' || g.players[o].hand.length < 2) return;
+      var victim = g.players.filter(function (p) { return !p.dead && p.id !== o; })
+        .sort(function (a, b) { return a.hp - b.hp; })[0];
+      if (!victim) return;
+      api.discardFromHand(o, g.players[o].hand[0].card_id);
+      api.damage(victim.id, 1, o, null, { damage_type: 'normal', by: 'skill:sg_diaoshan_1' });
+    }},
+    'sg_diaoshan_2': { timing: 'TURN_END', fn: function (g, api, o, c) { if (c.pid === o) api.draw(o, 1); }},
+    'sg_dongzhuo_3': { timing: 'PHASE_END', fn: function (g, api, o, c) {
+      if (c.pid !== o) return;
+      var alive = g.players.filter(function (p) { return !p.dead; });
+      var minHp = Math.min.apply(null, alive.map(function (p) { return p.hp; }));
+      if (g.players[o].hp > minHp && g.players[o].maxHp > 1) {
+        g.players[o].maxHp -= 1;
+        if (g.players[o].hp > g.players[o].maxHp) g.players[o].hp = g.players[o].maxHp;
+        api.ruleLog('MAX_HP_DOWN', { dst: o, by: 'skill:sg_dongzhuo_3' });
+      }
+    }},
+    'sg_jiaxu_2': { timing: 'PHASE_START', fn: function (g, api, o, c) {
+      if (c.pid !== o || g.phase !== 'play') return;
+      g.players.filter(function (p) { return !p.dead && p.id !== o; }).forEach(function (p) {
+        if (!p.hand.some(function (h) { return h.sub_type === 'strike'; })) {
+          api.hpChange(p.id, -1, { by: 'skill:sg_jiaxu_2' });
+        }
+      });
+    }},
+    'sg_yanliangwenchou_1': { timing: 'PHASE_START', fn: function (g, api, o, c) {
+      if (c.pid !== o || g.phase !== 'draw') return;
+      g.flags.skippedDraw[o] = true;
+      var jc = api.judge(o, 'sg_yanliangwenchou_1');
+      if (jc && jc.effective) g.players[o].hand.push(jc.effective);
+    }},
+    'sg_menghuo_1': { timing: 'BECOME_TARGET', fn: function (g, api, o, c) {
+      if (c.target === o && c.card_def && c.card_def.effect_id === 'EFF_NIGHTFALL') {
+        c.intercept = true;
+        api.draw(o, 1);
+      }
+    }},
+    'sg_zhurong_1': { timing: 'BECOME_TARGET', fn: function (g, api, o, c) {
+      if (c.target === o && c.card_def && c.card_def.effect_id === 'EFF_NIGHTFALL') {
+        c.intercept = true;
+        api.draw(o, 1);
+      }
+    }},
+    'sg_menghuo_2': { timing: 'PHASE_START', fn: function (g, api, o, c) {
+      if (c.pid !== o || g.phase !== 'draw' || g.players[o].hp >= g.players[o].maxHp) return;
+      g.flags.skippedDraw[o] = true;
+      var lost = g.players[o].maxHp - g.players[o].hp;
+      var hearts = 0;
+      for (var i = 0; i < lost && g.deck.length; i++) {
+        var top = g.deck.shift();
+        if (top && top.suit === 'heart') { g.players[o].hand.push(top); hearts++; }
+        else if (top) g.discard.push(top);
+      }
+      if (hearts >= 2 && g.players[o].hp < g.players[o].maxHp) api.heal(o, 1);
+    }},
+    'sg_zhurong_2': { timing: 'AFTER_DAMAGE', fn: function (g, api, o, c) {
+      if (c.source !== o || c.target === o || !c.card_def || c.card_def.sub_type !== 'strike') return;
+      var t = g.players[c.target];
+      if (t && t.hand.length && g.players[o].hand.length) {
+        var a = g.players[o].hand.pop(), b = t.hand.pop();
+        g.discard.push(a, b);
+        if ((a.rank || 0) > (b.rank || 0)) t.hand.push(a); // 胜则获得对方一张手牌
+      }
+    }},
+    'sg_zhangjiao_1': { timing: 'ON_RESPONSE', fn: function (g, api, o, c) {
+      if (c.pid !== o || !c.card || defOf(c.card).sub_type !== 'dodge') return;
+      if (g.deck.length < 2) return;
+      var t = g.players.filter(function (p) { return !p.dead; })[0];
+      if (!t) return;
+      var jc = api.judge(t.id, 'sg_zhangjiao_1');
+      var d = defOf(jc && jc.effective);
+      if (d && d.suit === 'spade') api.damage(t.id, 2, o, null, { damage_type: 'thunder', by: 'skill:sg_zhangjiao_1' });
+    }},
+    'sg_pangde_2': { timing: 'ON_RESPONSE', fn: function (g, api, o, c) {
+      if (c.pid !== o || !c.card || defOf(c.card).sub_type !== 'dodge' || c.target == null) return;
+      var t = g.players[c.target];
+      if (t && t.hand.length) api.discardFromHand(t.id, t.hand[0].card_id);
     }}
   };
   Skills.SG40_HANDLERS = SG40_HANDLERS;
@@ -542,6 +703,8 @@ function stripOuterParens(s) {
         if (spec && spec.effects && spec.effects.length) continue; // structured spec takes precedence
         try {
           api.ruleLog('SKILL_TRIGGER', { src: i, extra: sid, by: timing });
+          if (!g.stats.sg40Fired) g.stats.sg40Fired = {};
+          g.stats.sg40Fired[sid] = (g.stats.sg40Fired[sid] || 0) + 1; // GAME_START 早于订阅，计数器保底
           handler.fn(g, api, i, ctx);
         } catch (e) { /* never break game */ }
       }

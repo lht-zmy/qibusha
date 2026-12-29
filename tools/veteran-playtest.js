@@ -101,7 +101,7 @@ function runOne(mode, seed, gameIndex) {
     logs.push(text);
     if (logs.length > 12) logs.shift();
     Veteran.observe(memory, p.event || '', p.data || {});
-    if (p.event === 'SKILL_TRIGGER' && p.data && p.data.extra) {
+    if (p.event === 'SKILL_TRIGGER' && p.data && p.data.extra && !String(p.data.extra).startsWith('sg_')) {
       const sid = String(p.data.extra);
       if (!stats.skillTriggers[sid]) stats.skillTriggers[sid] = { count: 0, phases: {} };
       stats.skillTriggers[sid].count++;
@@ -188,6 +188,13 @@ function runOne(mode, seed, gameIndex) {
           action, before, after, logs);
       }
     }
+  }
+  // 合并 GAME_START 等早于订阅时机的 SG40 触发计数
+  const fired = (g.raw.stats && g.raw.stats.sg40Fired) || {};
+  for (const sid of Object.keys(fired)) {
+    if (!stats.skillTriggers[sid]) stats.skillTriggers[sid] = { count: 0, phases: {} };
+    stats.skillTriggers[sid].count += fired[sid];
+    stats.skillTriggers[sid].phases.GAME_START = (stats.skillTriggers[sid].phases.GAME_START || 0) + fired[sid];
   }
   const fin = g.getState();
   const faction = fin.winnerFaction ? String(fin.winnerFaction).toLowerCase() : 'draw';

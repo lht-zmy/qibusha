@@ -981,6 +981,11 @@
       var targetArmor = g.players[target].equip.armor;
       var ad = defOf(targetArmor);
       if (ad && ad.tags.indexOf('fire_vuln') >= 0 && ctx.damage_type === 'fire') ctx.amount += 1;
+      // 裸衣（sg_xuchu_1）：本回合少摸一张后，首次造成伤害 +1（设后立即消费）
+      if (ctx.source != null && g.flags.xuchuTurn && g.flags.xuchuTurn[ctx.source]) {
+        ctx.amount += 1;
+        g.flags.xuchuTurn[ctx.source] = false;
+      }
       if (ad && ad.tags.indexOf('cap_damage_1') >= 0 && ctx.amount > 1) ctx.amount = 1;
       if (g.flags.immuneDamage[target] || g.flags.preventDamage[target]) {
         if (g.flags.preventDamage[target]) g.flags.preventDamage[target] = false;
