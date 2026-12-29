@@ -175,6 +175,8 @@ console.log('\n[F] 赌运 · 阶段入口流程（循环判定 / 红得牌并摸
   const gy2 = g2.players.filter(function (p) { return p.heroId === 's5_gambler'; })[0];
   g2.current = gy2.id; g2.phase = 'prepare'; g2.pending = null;
   gy2.hand = []; gy2.hp = 4; gy2.maxHp = 4;
+  // v1.0.20：郭杰第二技能【反悔】（判定牌生效前弃 1 张手牌重判）已按文案正常生效，
+  // 本用例只验证【赌运】的循环判定，故在回合开始清限次之后把【反悔】本回合的次数用尽、手牌置空（无牌可弃）
   // 牌堆自底向顶：… 黑4、黑3(第3判)、摸牌d2、红2(第2判)、摸牌d1、红1(第1判)
   g2.deck = [mk('dodge', 'club', 9, 'b4'), mk('dodge', 'spade', 7, 'b3'), mk('dodge', 'diamond', 8, 'd2'),
              mk('dodge', 'diamond', 6, 'r2'), mk('dodge', 'club', 2, 'd1'), mk('dodge', 'heart', 5, 'r1')];
@@ -182,6 +184,8 @@ console.log('\n[F] 赌运 · 阶段入口流程（循环判定 / 红得牌并摸
   gm2.on('ruleLog', function (e) { lines2.push(e.line); });
   const disc0 = g2.discard.length;
   gm2.step({ type: 'pass', pid: gy2.id });
+  g2.flags.disabledSkills = g2.flags.disabledSkills || {};
+  g2.flags.disabledSkills[gy2.id] = { skill_guojia_fanhui: true };
   st = gm2.getState(0);
   gm2.step({ type: 'choose', pid: st.pending.pid, option: st.pending.options[0] }); // 发动
   st = gm2.getState(0);

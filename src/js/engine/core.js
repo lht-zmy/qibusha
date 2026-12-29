@@ -533,6 +533,8 @@
       if (g.mode !== 'duel') {
         if (pa && pa.equip.horseMinus) d -= 1;
         d += (g.flags.distMod[a] || 0);
+        // 星际改造·月球：其他角色计算与「爱」的距离 +1
+        if (g.flags.env === 'MOON' && g.flags.envOwner != null && b === g.flags.envOwner && a !== g.flags.envOwner) d += 1;
       }
       d = Math.max(1, d);
       g.distanceCache[key] = d;
@@ -615,6 +617,9 @@
           if (m.dur === 'THIS_TURN' || m.dur === 'THIS_PHASE') expire = (m.serial || 0) < serial;
           else if (m.dur === 'NEXT_TURN') {
             if (Number(id) === pid) expire = (g.flags.turnCount[pid] || 0) > (Number(m.targetTurn) || 0) + 1;
+          } else if (m.dur === '3_TURNS') {
+            // 终极梦魇：目标此后 3 个自己的回合内不能使用【开火】
+            if (Number(id) === pid) expire = (g.flags.turnCount[pid] || 0) > (Number(m.targetTurn) || 0) + 3;
           }
           if (expire) {
             if (store[id]) delete store[id][key];
@@ -1022,6 +1027,11 @@
       trigger(TIMING.ON_DAMAGE, ctx);
 
       if (g.players[target].hp <= 0 && !g.gameOver) beginDying(target, ctx.source);
+      // 记录「本回合受过伤」：damaged_this_turn(x) 条件与柯毕/波妮等技能使用
+      if (ctx.amount > 0) {
+        g.flags.damagedTurn = g.flags.damagedTurn || {};
+        g.flags.damagedTurn[target] = (g.flags.turnSerial || 0);
+      }
       if (!dyingAlreadyActive && !g.dying && g.stack.indexOf(follow) >= 0) {
         popFrame(follow);
         damageFollowup(ctx);
@@ -1127,6 +1137,8 @@
         var id = (d.pid + i) % n;
         if (d.asked[id] || g.players[id].dead) continue;
         d.asked[id] = true;
+        // 完杀（sg_jiaxu_1）：贾诩回合内的濒死结算，除濒死角色本人外其他人不能使用【药剂】
+        if (g.flags.wanshaTurn != null && g.flags.wanshaTurn === (g.flags.turnSerial || 0) && id !== d.pid) continue;
         var hasHeal = g.players[id].hand.some(function (c) {
           var def = defOf(c); return def && (def.sub_type === 'heal' || def.sub_type === 'wine');
         });
@@ -1333,7 +1345,11 @@
     // -----------------------------------------------------------------------
     function discardNeed() {
       var p = g.players[g.current];
-      return p.dead ? 0 : Math.max(0, p.hand.length - Math.max(0, p.hp));
+      if (!p || p.dead) return 0;
+      // 克己（sg_lumeng_1）：本回合未使用过【开火】则跳过弃牌阶段
+      var hero = Data.heroById && Data.heroById[p.heroId];
+      if (hero && hero.skills && hero.skills.indexOf('sg_lumeng_1') >= 0 && !(Number(g.flags.strikeUsed[g.current]) > 0)) return 0;
+      return Math.max(0, p.hand.length - Math.max(0, p.hp));
     }
     function syncPending() {
       if (g.gameOver) { g.pending = null; return; }
@@ -1422,11 +1438,18 @@
     function drawPhase() {
       var n = 2;
       if (g.mode === 'duel' && g.round === 1 && g.current === g.firstPlayer) n += Core.MODES.duel.firstDrawDelta;
+      // 戏法：摸牌阶段额外摸牌（一次性消费）
+      var extra = Number((g.flags.drawBonus && g.flags.drawBonus[g.current]) || 0);
+      if (extra) { n += extra; g.flags.drawBonus[g.current] = 0; }
+      // 星际改造·太空：爱摸牌阶段多摸一张，其他角色少摸一张
+      if (g.flags.env === 'SPACE' && g.flags.envOwner != null) n += (g.current === g.flags.envOwner ? 1 : -1);
+      n = Math.max(0, n);
       if (!g.flags.skippedDraw[g.current]) draw(g.current, n);
       g.phase = 'play';
       trigger(TIMING.PHASE_START, { pid: g.current, phase: g.phase });
     }
     function endPhase() {
+      trigger(TIMING.PHASE_END, { pid: g.current, phase: 'end' });
       trigger(TIMING.TURN_END, { pid: g.current });
       g.flags.usedLastTurn[g.current] = Number(g.flags.playedTurn[g.current] || 0) > 0;
       var next = nextAlive(g.current);
@@ -1773,6 +1796,10 @@
         for (var i = 0; i < p.hand.length; i++) {
           var c = p.hand[i];
           if (Cards && Cards.canPlay && Cards.canPlay(g, api, pid, c)) {
+            // 星际改造·火星：非「爱」在没有第二张手牌可弃时不能使用【开火】（用了也会被无效）
+            var cd0 = defOf(c);
+            if (g.flags.env === 'MARS' && g.flags.envOwner != null && pid !== g.flags.envOwner &&
+                cd0 && cd0.sub_type === 'strike' && p.hand.length < 2) continue;
             out.push({
               type: 'play', pid: pid, cardUid: c.card_id, cardName: c.key,
               card_id: c.card_id, name_key: c.name_key, displayName: t(c.name_key),
@@ -1957,6 +1984,18 @@
         removeHandCard(pid, c.card_id);
         var d = defOf(c);
         if (!d || d.category !== 'equip') g.discard.push(c);
+        // 星际改造·火星：非「爱」使用【开火】须额外弃置一张手牌，否则此【开火】无效
+        if (g.flags.env === 'MARS' && g.flags.envOwner != null && pid !== g.flags.envOwner && d && d.sub_type === 'strike') {
+          if (p.hand.length >= 1) {
+            var marsExtra = p.hand[p.hand.length - 1];
+            removeHandCard(pid, marsExtra.card_id); g.discard.push(marsExtra);
+            ruleLog('ENV_MARS_DISCARD', { src: pid, by: 'card:' + marsExtra.card_id });
+          } else {
+            ruleLog('USE_CANCELLED', { src: pid, by: 'card:' + c.card_id, extra: 'env_mars' });
+            if (!g.resp.length && !g.dying && g.phase === 'play') advance(); else syncPending();
+            return getState(pid);
+          }
+        }
         if (Cards && Cards.use) Cards.use(g, api, c, pid, targets, action);
         // If use pushed response frames, they stay pending; otherwise continue turn.
         if (!g.resp.length && !g.dying && g.phase === 'play') advance();

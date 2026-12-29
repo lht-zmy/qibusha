@@ -458,12 +458,15 @@
         }
         extra.forEach(function (eid) { api.trigger(TIMING.BECOME_TARGET, { source: actor, target: eid, card: card, card_def: d }); });
       }
+      // v1.0.20：基本牌（开火）此前缺少 AFTER_USE_CARD，导致「使用开火后」类技能（吟唱/蛰咬/游离等）永不触发
+      api.trigger(TIMING.AFTER_USE_CARD, ctx);
       return;
     }
-    if (d.sub_type === 'heal') { api.heal(actor, 1); return; }
+    if (d.sub_type === 'heal') { api.heal(actor, 1); api.trigger(TIMING.AFTER_USE_CARD, ctx); return; }
     if (d.sub_type === 'wine') {
       g.flags.wineUsed[actor] = true;
       api.ruleLog('WINE', { src: actor });
+      api.trigger(TIMING.AFTER_USE_CARD, ctx);
       return;
     }
   }

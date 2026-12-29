@@ -133,6 +133,24 @@ function chooseDiscard(state, pid, count, memory) {
   }).slice(0, count).map(c => c.card_id || c.uid);
 }
 
+// v1.0.20：多选项轮换解锁表——凡是别处用 used_all_options(x) / all_7_paradoxes_used 依赖的技能，
+// AI 都不代选选项，由引擎按「尚未用过」轮换。
+let ALL_OPTION_SKILLS = null;
+function needsAllOptionRotation(sid, spec) {
+  if (ALL_OPTION_SKILLS == null) {
+    ALL_OPTION_SKILLS = new Set();
+    Object.values(Data.skillById || {}).forEach(s => {
+      const txt = String(s.condition || '') + '|' + (s.effects || []).join('|');
+      const re = /used_all_options\(([\w_]+)\)/g;
+      let m;
+      while ((m = re.exec(txt))) ALL_OPTION_SKILLS.add(m[1]);
+      if (/all_7_paradoxes_used/.test(txt)) ALL_OPTION_SKILLS.add('skill_aiersi_beilun');
+    });
+  }
+  return ALL_OPTION_SKILLS.has(sid) ||
+    /used_all_options|all_7_paradoxes_used|chosen_sequence/.test(String(spec.condition || '') + '|' + (spec.effects || []).join('|'));
+}
+
 function skillGain(state, pid, a, memory) {
   const me = state.players[pid];
   const spec = (Data.skillById && Data.skillById[a.skillId]) || {};
@@ -148,7 +166,17 @@ function skillGain(state, pid, a, memory) {
   if (/EFF_DIST_MOD|EFF_SET_FLAG|EFF_REGISTER_HOOK/.test(eff)) gain += 3; // 海王/梦境植入等控制与钩子
   if (/EFF_SHUFFLE_IDENTITY/.test(eff)) gain += 2;
   if (/EFF_TAKE_CARD|EFF_SHOW_HAND|EFF_VIEW_HAND/.test(eff)) gain += 3;
-  if (/EFF_LOSE_HP/.test(eff)) gain -= me.hp <= 2 ? 12 : 6;
+  // v1.0.20：放置/翻牌/摸牌堆顶/拼点/声明身份等收益此前未计入 → 相关技能 AI 永不发动
+  if (/EFF_PLACE_CARD/.test(eff)) gain += 3;          // 养蛊、藤蔓
+  if (/EFF_DECK_REORDER/.test(eff)) gain += 4;        // 地卜、天卜
+  if (/EFF_PILE_DUEL/.test(eff)) gain += 3;           // 拼点类
+  if (/EFF_DECLARE_IDENTITY/.test(eff)) gain += 2;    // 探查真凶
+  if (/EFF_TOGGLE_FORM|EFF_ENV_ROLL|EFF_SET_ENV/.test(eff)) gain += 2;
+  if (/EFF_GRANT_SKILL/.test(eff)) gain += 6;         // 觉醒授予技能（野性）
+  if (/EFF_DELAY:.*EFF_(ENTER_DYING|DEATH)/.test(eff)) gain += 6; // 天卜：延迟死亡
+  if (/EFF_GIVE_CARD/.test(eff)) gain += 3;           // 黑市交易等换牌
+  if (/EFF_LOSE_HP:\d+:SELF/.test(eff)) gain -= me.hp <= 2 ? 12 : 6;
+  else if (/EFF_LOSE_HP/.test(eff)) gain += 3;        // 对敌方扣血是收益，不再误判为自损
   if (/EFF_DISCARD/.test(String(spec.cost || ''))) gain -= me.hand.length <= 2 ? 8 : 1;
   // 内奸前期不主动暴露强技能
   if (me.identity === 'traitor' && state.players.filter(p => !p.dead).length >= 4) gain -= 2;
@@ -189,17 +217,32 @@ function decideChoose(state, pid, memory) {
     if (typeof o === 'string') return o;
     return String(o.template || o.textKey || o.action || JSON.stringify(o));
   };
+  // v1.0.20：多选项（≥5 项，如悖论七种、驯兽三种以上）轮换：优先选本局该组尚未选过的选项，
+  // 否则 AI 永远只会点第一个选项，导致「用遍全部选项」类解锁技（无法论证）永不满足。
+  memory.choiceSeen = memory.choiceSeen || {};
+  const groupSig = legal.length >= 5 ? legal.map(a => textOf(a.option)).join('|') : null;
+  const seen = groupSig ? (memory.choiceSeen[groupSig] = memory.choiceSeen[groupSig] || {}) : null;
+  const keyOf = (o) => (o && typeof o === 'object') ? String(o.key || o.textKey || o.action || '') : String(o || '');
+  const pendSkill = String((state.pending && state.pending.prompt && state.pending.prompt.params && state.pending.prompt.params.skill) || '');
+  const hpSelf = state.players[pid].hp;
   const scored = legal.map(a => {
     const t = textOf(a.option);
+    const ok = keyOf(a.option);
     let s = 0;
-    if (/跳过|不发动|取消|否|不用/.test(t)) s -= 2;
-    else if (/发动|是|确定|使用/.test(t)) s += 4;
+    if (/跳过|不发动|取消|否|不用/.test(t) || /stage_no|gamble_stop|^no$/.test(ok)) s -= 2;
+    // v1.0.20：赌运循环——红色判定后「继续押注/见好就收」按当前体力决策（避免无脑继续导致每回合固定失去 1 点体力）
+    if (/gamble_continue|继续押注/.test(ok + '|' + t)) { s += hpSelf >= 4 ? 5 : hpSelf === 3 ? 1 : -9; }
+    else if (/gamble_stop|见好就收/.test(ok + '|' + t)) { s += hpSelf <= 2 ? 8 : 2; }
+    else if (/stage_yes|发动/.test(ok + '|' + t) && /赌运/.test(pendSkill)) { s += hpSelf >= 4 ? 4 : -6; }
+    else if (/发动|是|确定|使用/.test(t) || /stage_yes/.test(ok)) s += 4;
+    if (seen && seen[t]) s -= 6; // 已选过的排在后面
     // 内奸前期偏向保守
     if (state.players[pid].identity === 'traitor' && state.players.filter(p => !p.dead).length >= 4 &&
         /攻击|伤害|集火/.test(t)) s -= 3;
     return { a, s };
   });
   scored.sort((x, y) => y.s - x.s);
+  if (seen) seen[textOf(scored[0].a.option)] = true;
   return scored[0].a;
 }
 
@@ -216,12 +259,18 @@ function decidePlay(state, pid, memory) {
       const res = Object.assign({}, best.a);
       const spec = Data.skillById[best.a.skillId] || {};
       const choiceExpr = (spec.effects || []).find(e => /^EFF_CHOICE:/.test(e));
-      if (choiceExpr && !res.choose) {
+      // 需要「每个选项都用过一遍」才能解锁后续的技能（驯兽→野性、悖论→无法论证）：不代选，
+      // 交由引擎默认策略挑尚未用过的选项，否则 AI 永远只选第一个选项导致解锁条件永不满足。
+      const needsAllOptions = needsAllOptionRotation(best.a.skillId, spec);
+      if (choiceExpr && !res.choose && !needsAllOptions) {
         const opts = choiceExpr.split(':')[1].split('|');
-        const pref = ['DRAW3', 'DRAW2', 'HEAL_WOOD2', 'HEAL2', 'HEAL', 'ATTACK', 'DAMAGE2',
-          'DAMAGE1', 'HEAVY', 'LIGHT', 'FORT_WOOD3_STONE3', 'DISCARD2', 'SCAN'];
-        opts.sort((a, b) => (pref.indexOf(b) < 0 ? 99 : pref.indexOf(b)) - (pref.indexOf(a) < 0 ? 99 : pref.indexOf(a)));
-        res.choose = opts[0].toLowerCase(); // EFF_BRANCH 以 choice==lowercase 判定
+        // 选项 ≥5 个的多选项技能（悖论的七种选项）需要轮换使用：不代选，交给引擎挑未用过的
+        if (opts.length < 5) {
+          const pref = ['DRAW3', 'DRAW2', 'NIGHTMARE', 'HEAL_WOOD2', 'HEAL2', 'HEAL', 'ATTACK', 'DAMAGE2',
+            'DAMAGE1', 'HEAVY', 'LIGHT', 'FORT_WOOD3_STONE3', 'DISCARD2', 'SCAN'];
+          opts.sort((a, b) => (pref.indexOf(b) < 0 ? 99 : pref.indexOf(b)) - (pref.indexOf(a) < 0 ? 99 : pref.indexOf(a)));
+          res.choose = opts[0].toLowerCase(); // EFF_BRANCH 以 choice==lowercase 判定
+        }
       }
       const t = bestTarget(state, pid, res.targets, memory);
       if (t >= 0) res.targets = [t]; // 技能目标按身份博弈选最优，绝不默认 targets[0] 打到自己

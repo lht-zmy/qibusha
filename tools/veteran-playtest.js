@@ -18,6 +18,10 @@ HERO_META.heroes.forEach(m => { META_BY_ID[m.hero_id] = m; });
 
 const GAMES = Number(process.argv[2] || 5000);
 const TAG = process.argv[3] || 'r1';
+// v1.0.20：批次种子偏移（第 4 个参数），让 5 批 10000 局使用互相独立、可复现的种子
+const SEED_OFFSET = Number(process.argv[4] || 0) * 100000;
+// 记录最后 N 局的完整事件时间线（写入 ai-stats.json 的 AI 战绩回放用）
+const RECENT_N = Number(process.env.QBS_RECENT || 0);
 const MODES = ['identity5', 'identity8'];
 const QUOTA = {
   5: { lord: 1, loyalist: 1, rebel: 2, traitor: 1 },
@@ -29,8 +33,8 @@ const ANOMALY_TYPES = ['SKILL_NO_EFFECT', 'ILLEGAL_ACTION', 'LIMIT_EXCEEDED',
 
 const stats = {
   generatedAt: new Date().toISOString(), tag: TAG, gamesPerMode: GAMES,
-  modes: {}, anomalies: {}, samples: [], heroStats: {}, seedBase: 910000,
-  skillTriggers: {}, skillAnomalies: {}
+  modes: {}, anomalies: {}, samples: [], heroStats: {}, seedBase: 910000 + SEED_OFFSET,
+  skillTriggers: {}, skillAnomalies: {}, recent: []
 };
 MODES.forEach(m => { stats.modes[m] = { games: 0, steps: 0, unfinished: 0, factions: {}, anomalies: {} }; });
 Core.Data.heroes.forEach(h => {
@@ -96,6 +100,33 @@ function runOne(mode, seed, gameIndex) {
   const memory = Veteran.createMemory();
   memory.lordSeat = roles.indexOf('lord');
   const logs = [];
+  // v1.0.20：最后 N 局录时间线（回放用）；QBS_FULLSTATS=1 时全部对局累计座位级数据（AI 战绩统计用）
+  const FULLSTATS = process.env.QBS_FULLSTATS === '1';
+  if (FULLSTATS && !stats.aiAgg) stats.aiAgg = { heroMap: {}, byMode: {}, rounds: 0, games: 0 };
+  const wantTL = RECENT_N > 0 && gameIndex >= GAMES - RECENT_N;
+  const rec = (wantTL || FULLSTATS) ? { tl: [], acc: g.raw.players.map(() => ({ damage: 0, kills: 0, rescues: 0, dodges: 0 })) } : null;
+  const tlPush = (t) => { if (rec && wantTL && rec.tl.length < 400) rec.tl.push(t); };
+  function pn(pid) { const p = g.raw.players[pid]; return (p && (p.displayName || p.heroName)) || ('玩家' + pid); }
+  if (rec) {
+    try {
+      g.on('damage', function (p) {
+        if (!p) return;
+        if (p.source != null && rec.acc[p.source] && p.source !== p.pid) rec.acc[p.source].damage += Math.max(0, Number(p.amount) || 0);
+        tlPush(pn(p.pid) + ' 受到 ' + (p.amount || 0) + ' 点伤害' + (p.source != null ? '（来源：' + pn(p.source) + '）' : ''));
+      });
+      g.on('kill', function (p) { if (p && p.source != null && rec.acc[p.source]) rec.acc[p.source].kills++; if (p) tlPush(pn(p.pid) + ' 阵亡' + (p.source != null ? '（击杀：' + pn(p.source) + '）' : '')); });
+      g.on('peach', function (p) { if (p && rec.acc[p.pid]) rec.acc[p.pid].rescues++; if (p) tlPush(pn(p.pid) + ' 回复 ' + (p.amount || 0) + ' 点体力'); });
+      g.on('dodge', function (p) { if (p && rec.acc[p.pid]) rec.acc[p.pid].dodges++; if (p) tlPush(pn(p.pid) + ' 打出【闪避】'); });
+      const onUse = function (p) {
+        if (!p || !p.card) return;
+        const cn = p.card.displayName || p.card.name || p.card.name_key || '卡牌';
+        const ts = Array.isArray(p.targets) ? p.targets.filter(function (t) { return t !== p.pid; }) : [];
+        tlPush(pn(p.pid) + ' 使用【' + cn + '】' + (ts.length ? ' → ' + ts.map(pn).join('、') : ''));
+      };
+      g.on('useCard', onUse); g.on('playCard', onUse);
+      g.on('turnStart', function (p) { if (p && !p.skipped) tlPush('—— 第 ' + (p.round || 1) + ' 轮 · ' + pn(p.pid) + ' 的回合 ——'); });
+    } catch (e) { rec.tl = []; }
+  }
   g.on('ruleLog', (p, gg) => {
     const text = p.line || Core.ruleLine(gg, p.event || 'EVENT', p.data || {});
     logs.push(text);
@@ -189,8 +220,8 @@ function runOne(mode, seed, gameIndex) {
       }
     }
   }
-  // 合并 GAME_START 等早于订阅时机的 SG40 触发计数
-  const fired = (g.raw.stats && g.raw.stats.sg40Fired) || {};
+  // 合并 GAME_START 等早于订阅时机的触发计数（SG40 原生技能 + 原创 GAME_START 技能）
+  const fired = Object.assign({}, (g.raw.stats && g.raw.stats.origFired) || {}, (g.raw.stats && g.raw.stats.sg40Fired) || {});
   for (const sid of Object.keys(fired)) {
     if (!stats.skillTriggers[sid]) stats.skillTriggers[sid] = { count: 0, phases: {} };
     stats.skillTriggers[sid].count += fired[sid];
@@ -213,6 +244,44 @@ function runOne(mode, seed, gameIndex) {
       if (!scope.byRole[role]) scope.byRole[role] = { games: 0, wins: 0 };
       scope.byRole[role].games++;
       if (won) scope.byRole[role].wins++;
+    }
+  }
+  if (rec) {
+    const roundN = Math.max(1, Number(g.raw.round) || 1);
+    const seats = g.raw.players.map((p, i) => {
+      const a = rec.acc[i] || {};
+      const won = p.result === 'WIN';
+      const dead = !!p.dead;
+      const dmg = Math.max(0, Number(a.damage) || 0);
+      const kills = Math.max(0, Number(a.kills) || 0);
+      const rescues = Math.max(0, Number(a.rescues) || 0);
+      const dodges = Math.max(0, Number(a.dodges) || 0);
+      const score = Math.max(0, Math.min(100, Math.round(20 + dmg * 2 + kills * 10 + rescues * 5 + dodges * 2 + (won ? 35 : 0) + (dead ? 0 : 8) + Math.min(15, (roundN - 1) * 1.5))));
+      const heroName = (Core.Data.heroById[p.heroId] || {}).name || p.heroId;
+      return { pid: i, heroId: p.heroId || '', heroName: heroName, role: p.role || 'duelist', won: won, dead: dead, damage: dmg, kills: kills, rescues: rescues, dodges: dodges, score: score, mvp: !!(won && score >= 70) };
+    });
+    if (FULLSTATS) {
+      const A = stats.aiAgg;
+      A.games++; A.rounds += roundN;
+      const bm = A.byMode[mode] || (A.byMode[mode] = { games: 0, rounds: 0, score: 0, kills: 0, damage: 0, seats: 0 });
+      bm.games++; bm.rounds += roundN;
+      seats.forEach(function (s) {
+        let h = A.heroMap[s.heroId];
+        if (!h) h = A.heroMap[s.heroId] = { heroId: s.heroId, heroName: s.heroName, games: 0, wins: 0, damage: 0, kills: 0, score: 0, mvp: 0 };
+        h.games++; if (s.won) h.wins++;
+        h.damage += s.damage; h.kills += s.kills; h.score += s.score; if (s.mvp) h.mvp++;
+      });
+      seats.forEach(function (s) { bm.score += s.score; bm.kills += s.kills; bm.damage += s.damage; bm.seats++; });
+    }
+    if (wantTL) {
+      const pick = seats[Math.abs(seed) % Math.max(1, seats.length)] || seats[0];
+      stats.recent.push({
+        mode: mode, heroId: pick.heroId, heroName: pick.heroName, identity: pick.role, won: pick.won, dead: pick.dead, rounds: roundN,
+        damage: pick.damage, kills: pick.kills, rescues: pick.rescues, dodges: pick.dodges, score: pick.score, mvp: pick.mvp,
+        ts: Date.now(), source: 'ai', seed: String(seed),
+        roster: seats.map(s => ({ heroId: s.heroId, heroName: s.heroName, role: s.role, won: s.won, dead: s.dead })),
+        timeline: rec.tl.slice(-160).map(t => ({ type: 'log', text: t }))
+      });
     }
   }
   return { steps, over: fin.gameOver };

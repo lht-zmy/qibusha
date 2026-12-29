@@ -35,7 +35,7 @@ const HEROES = [
     "faction": "狂野西部",
     "title": "舞女",
     "name": "格瑞丝",
-    "hp": 3,
+    "hp": 4,
     "skills": [
       "skill_geruisi_gongwu",
       "skill_geruisi_wuban"
@@ -344,7 +344,7 @@ const HEROES = [
     "faction": "终极逆转",
     "title": "魔术师",
     "name": "卡黄",
-    "hp": 4,
+    "hp": 3,
     "skills": [
       "skill_kahuang_xifa",
       "skill_kahuang_paisha",
@@ -439,7 +439,7 @@ const HEROES = [
     "faction": "未来狂想曲",
     "title": "宇航员",
     "name": "爱",
-    "hp": 4,
+    "hp": 5,
     "skills": [
       "skill_ai_xingji"
     ],

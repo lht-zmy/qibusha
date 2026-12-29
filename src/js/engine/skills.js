@@ -135,11 +135,16 @@ function stripOuterParens(s) {
     return NaN;
   }
   function skillOptionKeys(spec) {
+    // v1.0.20：只取技能的第一个主选项组（悖论的七种悖论），分支里的次级选择（如 交给手牌/受伤害）不算在内
     var keys = [];
-    ((spec && spec.effects) || []).forEach(function (e) {
-      var mm = /^EFF_CHOICE:([^:|]+(?:\|[^:]+)*)$/.exec(e);
-      if (mm && mm[1] !== 'TARGET') mm[1].split('|').forEach(function (o) { if (keys.indexOf(o) < 0) keys.push(o); });
-    });
+    var effs = (spec && spec.effects) || [];
+    for (var i = 0; i < effs.length; i++) {
+      var mm = /^EFF_CHOICE:([^:|]+(?:\|[^:]+)*)$/.exec(effs[i]);
+      if (mm && mm[1] !== 'TARGET') {
+        mm[1].split('|').forEach(function (o) { if (keys.indexOf(o) < 0) keys.push(o); });
+        break;
+      }
+    }
     return keys;
   }
   function allOptionsUsed(g, sid) {
@@ -169,6 +174,7 @@ function stripOuterParens(s) {
     if (s === 'turn_owner==self') return g.current === owner;
     if (s === 'turn_owner==other' || s === 'turn_owner!=self') return g.current !== owner;
     if (s === 'turn_owner==actor') return ctx.actor != null && g.current === ctx.actor;
+    if (s === 'turn_owner==partner') return p && p.flags && p.flags.PARTNER != null && g.current === Number(p.flags.PARTNER);
 
     // ---------- 牌面属性（card / played / used / judge / dmg_card） ----------
     if ((m = /^(card|played|used|judge|dmg_card)\.(sub_type|category)==(\w+)$/.exec(s))) {
@@ -286,7 +292,7 @@ function stripOuterParens(s) {
       return g.players.some(function (pl) { return !pl.dead && markerCount(pl, 'GU') > 0; });
     }
     if (s === 'cross_card_exists') {
-      return g.players.some(function (pl) { return !pl.dead && !!pl.markers.CROSS_CARD; });
+      return !!(p && p.markers && p.markers.CROSS_CARD);
     }
     if ((m = /^form\((\w+)\)==(\w+)$/.exec(s))) {
       who = condWho(m[1], g, api, owner, ctx);
@@ -305,14 +311,22 @@ function stripOuterParens(s) {
       who = condWho(m[1], g, api, owner, ctx);
       return Number((g.flags.playedTurn && g.flags.playedTurn[who]) || 0) > 0;
     }
+    // 本回合内是否受过伤害 / 本回合是否已防止过一次伤害（v1.0.20：柯毕以身犯险、真相）
+    if ((m = /^damaged_this_turn\((\w+)\)$/.exec(s))) {
+      who = condWho(m[1], g, api, owner, ctx);
+      return !!(g.flags.damagedTurn && g.flags.damagedTurn[who] === (g.flags.turnSerial || 0));
+    }
+    if (s === 'first_dmg_this_turn') {
+      return g.flags.dmgPreventTurn !== (g.flags.turnSerial || 0);
+    }
 
     // ---------- 目标 / 判定归属 ----------
     if ((m = /^target(\s*==\s*|\s*!=\s*)(\w+)$/.exec(s))) {
       return (ctx.target === owner) === (m[2] === 'self');
     }
-    if ((m = /^(\w+)\s*(==|!=)\s*(\w+)$/.exec(s)) && m[1] === 'judge.owner') {
-      var jo = ctx.pid === resolveWho(m[3], g, api, owner, ctx);
-      return m[2] === '==' ? jo : !jo;
+    if ((m = /^judge\.owner\s*(==|!=)\s*(\w+)$/.exec(s))) {
+      var jo = ctx.pid != null && ctx.pid === condWho(m[2], g, api, owner, ctx);
+      return m[1] === '==' ? jo : !jo;
     }
     // 通用角色比较（actor!=self / src==self / target==tgt 等）
     if ((m = /^(actor|src|source|target|owner)\s*(==|!=)\s*(\w+)$/.exec(s))) {
@@ -682,6 +696,29 @@ function stripOuterParens(s) {
       if (c.pid !== o || !c.card || defOf(c.card).sub_type !== 'dodge' || c.target == null) return;
       var t = g.players[c.target];
       if (t && t.hand.length) api.discardFromHand(t.id, t.hand[0].card_id);
+    }},
+    // ===== v1.0.20 补全：未触发三国杀技能的现有条件内实现 =====
+    'sg_dongzhuo_2': { timing: 'BECOME_TARGET', fn: function (g, api, o, c) {
+      // 肉林：女性角色对董卓使用【开火】、或董卓对女性角色使用【开火】时，目标需连续使用两张【闪避】
+      var FEMALE = { sg_diaochan: 1, sg_daqiao: 1, sg_xiaoqiao: 1, sg_sunshangxiang: 1, sg_huangyueying: 1, sg_zhenji: 1, sg_zhurong: 1 };
+      if (!c.card_def || c.card_def.sub_type !== 'strike') return;
+      var src = g.players[c.source], tgt = g.players[c.target];
+      if (!src || !tgt) return;
+      if (c.target === o && FEMALE[src.heroId]) g.flags.dodgeRequired[c.target] = 2;
+      if (c.source === o && FEMALE[tgt.heroId]) g.flags.dodgeRequired[c.target] = 2;
+    }},
+    'sg_machao_2': { timing: 'BECOME_TARGET', fn: function (g, api, o, c) {
+      // 铁骑：马超使用【开火】指定目标后判定，若为红色（红桃/方块）目标不能使用【闪避】
+      if (!c.card_def || c.card_def.sub_type !== 'strike' || c.source !== o) return;
+      var jc = api.judge(o, 'sg_machao_2');
+      var d = defOf(jc && jc.effective);
+      if (d && (d.color === 'red' || d.suit === 'heart' || d.suit === 'diamond')) g.flags.noDodge[c.target] = true;
+    }},
+    'sg_jiaxu_1': { timing: 'ON_DYING', fn: function (g, api, o, c) {
+      // 完杀：你的回合内，只有你和濒死角色可以使用【药剂】自救
+      if (g.current !== o || c.pid == null || c.pid === o) return;
+      g.flags.wanshaTurn = g.flags.turnSerial || 0;
+      g.flags.wanshaDying = c.pid;
     }}
   };
   Skills.SG40_HANDLERS = SG40_HANDLERS;
@@ -751,8 +788,13 @@ function stripOuterParens(s) {
       (ctxTargets && ctxTargets.length ? ctxTargets[0] : fallbackTarget);
     // 体力变化事件的「发动者」是体力发生变化的角色本身，而不是来源
     var hpEvent = entry.timing === 'BEFORE_HP_CHANGE' || entry.timing === 'ON_HP_CHANGE';
+    // v1.0.20：回合/阶段类事件（TURN_START/TURN_END/PHASE_START/DRAW_PHASE/PLAY_PHASE）的「行动者」是当前回合角色，
+    // 不再回退为技能拥有者（否则「其回合开始时受到伤害」类钩子只能打到技能拥有者自己）
+    var turnEvent = entry.timing === 'TURN_START' || entry.timing === 'TURN_END' || entry.timing === 'PHASE_START' ||
+      entry.timing === 'DRAW_PHASE' || entry.timing === 'PLAY_PHASE';
     var actorId = ctx.actor != null ? ctx.actor :
-      (hpEvent && ctx.pid != null ? ctx.pid : (ctx.source != null ? ctx.source : owner));
+      (hpEvent && ctx.pid != null ? ctx.pid :
+        (turnEvent && ctx.pid != null ? ctx.pid : (ctx.source != null ? ctx.source : owner)));
     var localCtx = Object.assign({}, ctx, {
       self: owner, skill_id: spec.skill_id, timing: entry.timing,
       actor: actorId,
@@ -808,6 +850,11 @@ function stripOuterParens(s) {
         api.emit('skill', { pid: owner, skill_id: spec.skill_id, trigger: entry.timing,
                             name: api.skillText(spec.skill_id) });
         api.ruleLog('SKILL_TRIGGER', { src: owner, extra: spec.skill_id, by: entry.timing });
+        // GAME_START 早于对局外的 ruleLog 订阅（试玩统计），用内部计数器保底
+        if (entry.timing === 'GAME_START') {
+          g.stats.origFired = g.stats.origFired || {};
+          g.stats.origFired[spec.skill_id] = (g.stats.origFired[spec.skill_id] || 0) + 1;
+        }
       } catch (e) {
         degrade(reg, spec.skill_id, e.message);
       } finally {
@@ -844,6 +891,16 @@ function stripOuterParens(s) {
         finally { g._skillDepth--; }
         return;
       }
+      // v1.0.20：hook 体不一定是 EFF_WHEN（如 EFF_TOGGLE_FORM、EFF_REMOVE_MARKER、EFF_ENV_ROLL），
+      // 此前非 EFF_WHEN 的 hook 体被跳过 → 黑暗与正义形态切换、吟唱清空等 hook 从未生效
+      g._skillDepth = (g._skillDepth || 0) + 1;
+      try {
+        reg.inBranch = false;
+        execExpr(entry.expr, g, api, owner, localCtx, reg);
+        syncCtxBack();
+      } catch (e) { degrade(reg, spec.skill_id, e.message); }
+      finally { g._skillDepth--; }
+      return;
     }
     if (!payCost(g, api, owner, spec, localCtx)) return;
     if (isPrimary) {
@@ -877,6 +934,10 @@ function stripOuterParens(s) {
       api.emit('skill', { pid: owner, skill_id: spec.skill_id, trigger: entry.timing,
                           name: api.skillText(spec.skill_id) });
       api.ruleLog('SKILL_TRIGGER', { src: owner, extra: spec.skill_id, by: entry.timing });
+      if (entry.timing === 'GAME_START') {
+        g.stats.origFired = g.stats.origFired || {};
+        g.stats.origFired[spec.skill_id] = (g.stats.origFired[spec.skill_id] || 0) + 1;
+      }
     } catch (e) {
       degrade(reg, spec.skill_id, e.message);
     } finally {
@@ -932,6 +993,18 @@ function stripOuterParens(s) {
         return true;
       case 'remove_marker': {
         var mk = parts[1], want = parts[2];
+        // 复合标记代价（如 建造 的 WOOD_OR_STONE）：任选其一移去
+        if (mk.indexOf('_OR_') > 0) {
+          var cands = mk.split('_OR_');
+          for (var ci = 0; ci < cands.length; ci++) {
+            if (markerCount(p, cands[ci]) > 0) {
+              addMarkerValue(p, cands[ci], -1);
+              if (markerCount(p, cands[ci]) <= 0) delete p.markers[cands[ci]];
+              return true;
+            }
+          }
+          return false;
+        }
         if (want === 'ANY') {
           var keys = Object.keys(p.markers).filter(function (k) { return k.indexOf(mk) >= 0; });
           if (!keys.length) return false;
@@ -943,6 +1016,17 @@ function stripOuterParens(s) {
         addMarkerValue(p, mk, -cnt);
         return true;
       }
+      case 'remove_marker_actor': {
+        // v1.0.20：代价标记在被触发的「行动者」身上而非技能拥有者（如蛰咬：移去出【开火】者身上的“蛊”）
+        var mkA = parts[1];
+        var holder = (ctx && ctx.actor != null) ? ctx.actor : owner;
+        var hp = g.players[holder];
+        var cntA = num(parts[2], 1);
+        if (!hp || markerCount(hp, mkA) < cntA) return false;
+        addMarkerValue(hp, mkA, -cntA);
+        if (markerCount(hp, mkA) <= 0) delete hp.markers[mkA];
+        return true;
+      }
       case 'skip_play_phase':
         g.flags.skippedPlay[owner] = true;
         return true;
@@ -950,9 +1034,9 @@ function stripOuterParens(s) {
         api.judge(owner, spec.skill_id);
         return true;
       case 'give_equip': {
-        for (var k in p.equip) {
-          if (p.equip[k]) { var eq = p.equip[k]; p.equip[k] = null; api.invalidateDistance(); g.players[api.nextAlive(owner)].hand.push(eq); return true; }
-        }
+        // 交出装备的「代价校验」：只校验装备区有牌，实际交给谁由效果 EFF_GIVE_CARD 决定
+        // （此前在此直接转给 nextAlive 再被效果转给目标，等于白送一件装备且目标错位）
+        for (var k in p.equip) { if (p.equip[k]) return true; }
         return false;
       }
       case 'play_card_from_hand':
@@ -1093,6 +1177,17 @@ function stripOuterParens(s) {
     if (!fp || !tp || from === to) return false;
     var zone = String(zoneTok || 'HAND');
     var moved = 0, k;
+    function lost(c, z) {
+      // 被拿走牌的角色会失去牌：发出 ON_CARD_LOST（带来源技能），供「反抗」等技能响应
+      if (api.trigger) {
+        try {
+          api.trigger(TIMING.ON_CARD_LOST, {
+            pid: from, card: c, zone: z, from: from, source: from,
+            actor: from, by: 'skill:' + (ctx && ctx.skill_id || ''), source_skill: ctx && ctx.skill_id
+          });
+        } catch (e) {}
+      }
+    }
     if (zone === 'EQUIP' || zone === 'ANY') {
       for (k in fp.equip) {
         if (moved >= n) break;
@@ -1103,6 +1198,7 @@ function stripOuterParens(s) {
           if (api.invalidateDistance) api.invalidateDistance();
           if (api.ruleLog) api.ruleLog('TAKE_CARD', { src: to, dst: from, by: 'card:' + eq.card_id });
           moved++;
+          lost(eq, 'equip:' + k);
         }
       }
     }
@@ -1112,6 +1208,7 @@ function stripOuterParens(s) {
         tp.hand.push(c);
         if (api.ruleLog) api.ruleLog('TAKE_CARD', { src: to, dst: from, by: 'card:' + c.card_id });
         moved++;
+        lost(c, 'hand');
       }
     }
     return true;
@@ -1157,7 +1254,9 @@ function stripOuterParens(s) {
       return true;
     },
     EFF_DRAW_MOD: function (p, g, api, owner, ctx) {
-      g.flags.drawMod = (g.flags.drawMod || 0) + num(p[1], 0);
+      // 摸牌阶段额外摸牌（戏法）：登记给拥有者，下次摸牌阶段一次性消费
+      g.flags.drawBonus = g.flags.drawBonus || {};
+      g.flags.drawBonus[owner] = (g.flags.drawBonus[owner] || 0) + num(p[1], 0);
       return true;
     },
     EFF_DRAW_TO: function (p, g, api, owner, ctx) {
@@ -1244,7 +1343,23 @@ function stripOuterParens(s) {
       if (g.players[dst]) api.addMarker(g.players[dst], p[4] || 'REVEALED', n);
       return true;
     },
-    EFF_DECK_REORDER: function () { return true; },
+    EFF_DECK_REORDER: function (p, g, api, owner, ctx) {
+      // EFF_DECK_REORDER:<n 张顶牌>:<取走张数>：查看牌堆顶 n 张，取走 m 张，其余置底
+      // v1.0.20：此前是空实现（地卜整天丢光手牌却零收益）
+      var n = num(p[1], 7), take = num(p[2], 2);
+      var pl = g.players[owner];
+      if (!pl || pl.dead || !g.deck.length) return true;
+      var top = g.deck.splice(0, Math.min(n, g.deck.length));
+      var got = 0;
+      while (got < take && top.length) {
+        var c = top.shift();
+        pl.hand.push(c);
+        if (api.ruleLog) api.ruleLog('GAIN_CARD', { src: owner, dst: owner, by: 'deck:' + c.card_id });
+        got++;
+      }
+      while (top.length) g.deck.push(top.shift());
+      return true;
+    },
     EFF_USE_AS: function (p, g, api, owner, ctx) {
       var key = p[1], tgt = resolveWho(p[3], g, api, owner, ctx);
       var d = Core.Data.cardByKey[key];
@@ -1274,7 +1389,9 @@ function stripOuterParens(s) {
       return true;
     },
     EFF_NEGATE_CARD: function (p, g, api, owner, ctx) {
+      // 取消牌：既可用于 BEFORE_USE_CARD（cancelled），也可用于 BECOME_TARGET 的拦截（intercept）
       if (ctx.card) ctx.cancelled = true;
+      ctx.intercept = true;
       return true;
     },
     EFF_TAKE_JUDGE_CARD: function (p, g, api, owner, ctx) {
@@ -1346,6 +1463,11 @@ function stripOuterParens(s) {
     },
     EFF_DAMAGE_MOD: function (p, g, api, owner, ctx) {
       var delta = num(p[1], 0);
+      // NEXT_STRIKE：改为登记「下一张开火伤害加成」，真正在出杀结算时消费（此前只改瞬时 ctx.amount，等于没加）
+      if (p[2] === 'NEXT_STRIKE') {
+        if (api.addDamageBonus) api.addDamageBonus(owner, delta);
+        return true;
+      }
       if (ctx.amount != null) ctx.amount = Math.max(0, ctx.amount + delta);
       return true;
     },
@@ -1355,6 +1477,16 @@ function stripOuterParens(s) {
     },
     EFF_PREVENT_DAMAGE: function (p, g, api, owner, ctx) {
       ctx.prevent = true;
+      g.flags.dmgPreventTurn = (g.flags.turnSerial || 0);
+      // v1.0.20：EFF_PREVENT_DAMAGE:<MARKER>:<n> 防止伤害的同时消耗拥有者 n 枚标记（装甲等「消耗标记免伤」）
+      if (p[1] && /^[A-Z][A-Z0-9_]*$/.test(p[1])) {
+        var pl = g.players[owner];
+        var cnt = pl && pl.markers ? markerCount(pl, p[1]) : 0;
+        if (cnt > 0) {
+          var left = cnt - num(p[2], 1);
+          if (left <= 0) delete pl.markers[p[1]]; else pl.markers[p[1]] = left;
+        }
+      }
       return true;
     },
     EFF_STEAL_HEAL: function (p, g, api, owner, ctx) {
@@ -1473,7 +1605,13 @@ function stripOuterParens(s) {
     },
     EFF_SET_FLAG: function (p, g, api, owner, ctx) {
       forEachTarget(p[1] || 'SELF', g, api, owner, ctx, function (id) {
-        var val = p[3] === undefined ? true : (p[3] === 'TRUE' ? true : (p[3] === 'FALSE' ? false : p[3]));
+        var val;
+        if (p[3] === undefined) val = true;
+        else if (p[3] === 'TRUE') val = true;
+        else if (p[3] === 'FALSE') val = false;
+        // PER_GAME 形态：EFF_SET_FLAG:SELF:PARTNER:PER_GAME:TGT → 值取第 4 段解析出的角色座位（舞伴羁绊需要记住是谁）
+        else if (p[3] === 'PER_GAME' && p[4]) val = resolveWho(p[4], g, api, owner, ctx);
+        else val = p[3];
         api.addMarker(g.players[id], p[2], val);
       });
       return true;
@@ -1611,7 +1749,11 @@ function stripOuterParens(s) {
     },
     EFF_EXTRA_TARGET: function () { return true; },
     EFF_ADD_TARGET: function () { return true; },
-    EFF_SET_ENV: function (p, g, api, owner, ctx) { g.flags.env = p[1]; return true; },
+    EFF_SET_ENV: function (p, g, api, owner, ctx) {
+      if (p[1] === 'SPACE' || p[1] === 'MOON' || p[1] === 'MARS') g.flags.env = p[1];
+      else g.flags.space = p[1]; // 空间开发（FROST/BLISS/VOID）与星际改造的环境互不覆盖
+      return true;
+    },
     EFF_REDIRECT_TARGET: function () { return true; },
     EFF_RESOLVE_MAIL: function () { return true; },
     EFF_JUDGE: function (p, g, api, owner, ctx) {
@@ -1635,6 +1777,28 @@ function stripOuterParens(s) {
       if (ctx.effective && ctx.card && p[1] === 'REPLACE_WITH_PLAYED_CARD') {
         ctx.effective = ctx.card;
       }
+      if (p[1] === 'REDRAW') {
+        // 重新进行判定：以新一轮判定牌替换本次生效结果（被替换的原判定牌仍留在弃牌堆）
+        var nc = api.drawOne(null, true);
+        if (nc && ctx.revealed) g.discard.push(nc);
+        if (nc) {
+          var nd = api.defOf(nc) || {};
+          ctx.effective = Object.assign({}, nd, nc, { markers: {} });
+          if (api.ruleLog) api.ruleLog('JUDGE_REDRAW', { src: owner, dst: ctx.pid, by: 'card:' + nc.card_id, extra: ctx.reason });
+        }
+      }
+      return true;
+    },
+    EFF_ENV_ROLL: function (p, g, api, owner, ctx) {
+      // 星际改造：判定并开启对应环境（红桃/方块 太空，黑桃 月球，梅花 火星），并记住环境归属者
+      var jc = api.judge(owner, ctx && ctx.skill_id || 'env');
+      var jd = jc && jc.effective && api.defOf(jc.effective);
+      var suit = jd ? jd.suit : (jc && jc.effective && jc.effective.suit);
+      var env = (suit === 'spade') ? 'MOON' : (suit === 'club' ? 'MARS' : 'SPACE');
+      g.flags.env = env;
+      g.flags.envOwner = owner;
+      if (api.invalidateDistance) api.invalidateDistance();
+      if (api.ruleLog) api.ruleLog('ENV_SET', { src: owner, dst: owner, by: 'env:' + env });
       return true;
     }
   };
