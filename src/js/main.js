@@ -656,6 +656,7 @@
     QBS.UIState = QBS.UIState || {};
     refreshMenuStats();
     QBS.Render.renderMenu();
+    setCheckinEntryVisible(true);
     sfx('button');
   }
   function showEconomy(name, params) {
@@ -672,6 +673,10 @@
     stopLoop();
     ensureMounted();
     routerRecord('codex', showCodex);
+    var cui = QBS.Render.ui;
+    cui.codexAppearance = false;
+    cui.codexSkinMsg = '';
+    setCheckinEntryVisible(false);
     QBS.Render.renderCodex();
     sfx('button');
   }
@@ -680,6 +685,7 @@
     ensureMounted();
     var sec = section || 'home';
     routerRecord('school-' + sec, function () { showSchool(sec, params); });
+    setCheckinEntryVisible(false);
     if (QBS.School && QBS.School.render) QBS.School.render(el('app'), sec, params);
     else showCodex();
     sfx('button');
@@ -774,8 +780,22 @@
     renderNow();
     sfx('button');
   }
+  /* 图鉴筛选类控件：点击只负责展开/聚焦，不能被 click 触发整页重绘；值变更统一走 change 事件 */
+  var CODEX_FORM_ACTS = { 'codex-season': 1, 'codex-sort': 1, 'codex-compare': 1, 'codex-search': 1 };
+  function onCodexFormEvent(e) {
+    var t = e && e.target;
+    if (!t || !t.getAttribute) return;
+    var act = t.getAttribute('data-act');
+    if (!CODEX_FORM_ACTS[act]) return;
+    screenAction(act, t, e);
+  }
+  function setCheckinEntryVisible(v) {
+    var n = document.getElementById('qbs-ec-checkin-entry');
+    if (n) n.style.display = v ? '' : 'none';
+  }
   function screenAction(act, node, ev) {
     var ui = QBS.Render.ui;
+    if (CODEX_FORM_ACTS[act] && node && ev && ev.type === 'click' && /^(SELECT|INPUT|TEXTAREA)$/.test(node.tagName || '')) return false;
     if (act === 'menu-start') { showModes(); return true; }
     if (act === 'modes-back') { QBS.UIRouter.handleBack(); return true; }
     if (act === 'mode-balance-stop') {
@@ -858,7 +878,36 @@
     if (act === 'codex-lightbox-close') { if (ui.codexLightbox) { ui.codexLightbox = false; QBS.Render.renderCodex(); return true; } return false; }
     if (act === 'codex-brief') { showSkillBrief(node.getAttribute('data-hero-id')); return true; }
     if (act === 'codex-shop') { showEconomy('shop'); return true; }
-    if (act === 'codex-appearance') { showEconomy('cosmetics', { tab: 'appearance', heroId: node.getAttribute('data-hero-id') }); return true; }
+    if (act === 'codex-appearance') { ui.codexAppearance = true; ui.codexSkinMsg = ''; QBS.Render.renderCodex(); sfx('button'); return true; }
+    if (act === 'codex-skin-panel') return true;
+    if (act === 'codex-appearance-close') {
+      if (ui.codexAppearance) { ui.codexAppearance = false; ui.codexSkinMsg = ''; QBS.Render.renderCodex(); }
+      return true;
+    }
+    if (act === 'codex-appearance-manage') {
+      ui.codexAppearance = false; ui.codexSkinMsg = '';
+      showEconomy('cosmetics', { tab: 'appearance', heroId: node.getAttribute('data-hero-id') });
+      return true;
+    }
+    if (act === 'codex-skin-buy' || act === 'codex-skin-equip') {
+      var skinHero = node.getAttribute('data-hero-id');
+      var skinId = node.getAttribute('data-skin-id');
+      var led = QBS.Ledger;
+      var sr = null;
+      if (led && typeof led.buyHeroSkin === 'function') {
+        sr = act === 'codex-skin-buy' ? led.buyHeroSkin(skinHero, skinId) : led.equipHeroSkin(skinHero, skinId);
+      } else sr = { ok: false, error: '外观系统未就绪' };
+      if (sr && sr.ok) {
+        ui.codexSkinMsg = '';
+        try { refreshMenuStats(); } catch (e) {}
+        sfx && sfx('button');
+      } else {
+        ui.codexSkinMsg = (sr && sr.error) || '操作失败';
+        sfx && sfx('error');
+      }
+      QBS.Render.renderCodex();
+      return true;
+    }
     if (act === 'shop-coin' || act === 'shop-points' || act === 'cos-coin' || act === 'cos-points') {
       showEconomy('cosmetics', { tab: act.indexOf('coin') > 0 ? 'achievement' : 'studio' });
       return true;
@@ -1079,6 +1128,9 @@
         if (QBS.Render && QBS.Render.closeSkillModal) QBS.Render.closeSkillModal();
       }
     });
+    // 图鉴筛选：赛季/排序/对比 用 change；搜索框在回车/失焦（change）或点清除（search）时生效，避免输入过程中整页重绘丢焦点
+    document.addEventListener('change', onCodexFormEvent);
+    document.addEventListener('search', onCodexFormEvent);
     if (QBS.UIRouter && QBS.UIRouter.bindSystemBack) {
       QBS.UIRouter.bindSystemBack({
         onEscape: function () {

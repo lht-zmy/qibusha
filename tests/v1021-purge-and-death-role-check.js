@@ -52,8 +52,11 @@ function setupPurge(seed) {
 }
 function declineRespond(g, max) {
   let st = g.getState(0);
-  for (let k = 0; k < (max || 5) && st.pending && st.pending.type === 'respond' && st.pending.pid === 0; k++) {
-    g.step({ type: 'respond', pid: 0, cardUid: null, allow: st.pending.allow });
+  for (let k = 0; k < (max || 8) && st.pending && st.pending.type === 'respond'; k++) {
+    // 全体询问顺序受引擎随机源影响，响应人可能是任意座位，统一放弃
+    const pid = st.pending.pid != null ? st.pending.pid : 0;
+    const stp = g.getState(pid);
+    g.step({ type: 'respond', pid: pid, cardUid: null, allow: stp.pending && stp.pending.allow });
     st = g.getState(0);
   }
   return st;

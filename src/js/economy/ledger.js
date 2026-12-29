@@ -124,6 +124,7 @@
       starterPack: defaultStarterPack(),
       checkin: defaultCheckin(),
       checkinTheme: 'classic', checkinThemesOwned: ['classic'],
+      heroSkinOwned: [], heroSkinEquipped: {},
       matchHistory: [],
       career: { games: 0, wins: 0, damage: 0, kills: 0, rescues: 0, dodges: 0, rounds: 0, score: 0, mvp: 0, survived: 0 },
       daily: defaultDaily(dateKey(now())),
@@ -206,6 +207,8 @@
     d.checkinThemesOwned = arr(raw.checkinThemesOwned);
     if (d.checkinThemesOwned.indexOf('classic') < 0) d.checkinThemesOwned.unshift('classic');
     if (d.checkinThemesOwned.indexOf(d.checkinTheme) < 0) d.checkinTheme = 'classic';
+    d.heroSkinOwned = arr(raw.heroSkinOwned);
+    d.heroSkinEquipped = isObj(raw.heroSkinEquipped) ? clone(raw.heroSkinEquipped) : {};
     d.matchHistory = Array.isArray(raw.matchHistory) ? raw.matchHistory.slice(0, 60) : [];
     d.career = { games: 0, wins: 0, damage: 0, kills: 0, rescues: 0, dodges: 0, rounds: 0, score: 0, mvp: 0, survived: 0 };
     if (isObj(raw.career)) {
@@ -1915,6 +1918,89 @@
     return { ok: true, themeId: themeId };
   }
 
+  /* ---------------------- hero skins (points) --------------------------- */
+  /* 图鉴「外观装备」：用积分兑换英雄立绘装帧（仅换外框光效，不改属性、不影响平衡）。
+     解锁一次永久拥有，可按英雄分别装备；默认装帧免费。 */
+  var HERO_SKINS = [
+    { id: 'default', name: '原画本色', desc: '初始立绘装帧，无额外外框特效。', price: 0 },
+    { id: 'gold', name: '鎏金典藏', desc: '典雅金边 + 暖金呼吸光晕，立绘更有典藏感。', price: 80 },
+    { id: 'ink', name: '墨夜流光', desc: '玄墨底框 + 青蓝流光沿框游走。', price: 180 },
+    { id: 'star', name: '星穹圣辉', desc: '虹彩星环流转 + 星屑闪烁，顶级装帧。', price: 360 }
+  ];
+  function heroSkinById(skinId) {
+    for (var ski = 0; ski < HERO_SKINS.length; ski++) {
+      if (HERO_SKINS[ski].id === skinId) return HERO_SKINS[ski];
+    }
+    return HERO_SKINS[0];
+  }
+  function getEquippedHeroSkin(heroId) {
+    var s = draft();
+    var eq = s.heroSkinEquipped || {};
+    return (heroId && eq[heroId]) || 'default';
+  }
+  function getHeroSkins(heroId) {
+    var s = draft();
+    var owned = arr(s.heroSkinOwned);
+    var equipped = (heroId && s.heroSkinEquipped && s.heroSkinEquipped[heroId]) || 'default';
+    return {
+      heroId: heroId || null,
+      points: num(s.points, 0),
+      equipped: equipped,
+      items: HERO_SKINS.map(function (t) {
+        var isOwned = t.price === 0 || owned.indexOf(t.id) >= 0;
+        return {
+          id: t.id, name: t.name, desc: t.desc, price: t.price,
+          owned: isOwned, equipped: equipped === t.id,
+          affordable: num(s.points, 0) >= t.price
+        };
+      })
+    };
+  }
+  function buyHeroSkin(heroId, skinId) {
+    var t = heroSkinById(skinId);
+    if (!t || t.id !== skinId) return { ok: false, error: '外观装帧不存在' };
+    var s = draft();
+    if (!isObj(s.heroSkinEquipped)) s.heroSkinEquipped = {};
+    if (t.id === 'default') {
+      s.heroSkinEquipped[heroId] = 'default';
+      if (!commit(s)) return { ok: false, error: '保存失败' };
+      return { ok: true, skinId: 'default', points: num(s.points, 0), charged: 0 };
+    }
+    var owned = arr(s.heroSkinOwned);
+    if (owned.indexOf(t.id) >= 0) {
+      s.heroSkinEquipped[heroId] = t.id;
+      if (!commit(s)) return { ok: false, error: '保存失败' };
+      return { ok: true, skinId: t.id, points: num(s.points, 0), charged: 0, owned: true };
+    }
+    if (num(s.points, 0) < t.price) {
+      return { ok: false, error: '积分不足（还差 ' + (t.price - num(s.points, 0)) + ' 积分）', shortage: t.price - num(s.points, 0), points: num(s.points, 0) };
+    }
+    var before = num(s.points, 0);
+    s.points -= t.price;
+    pushUnique(owned, t.id);
+    s.heroSkinOwned = owned;
+    s.heroSkinEquipped[heroId] = t.id;
+    recordLedger(s, 'buy_hero_skin', 'shop', {
+      heroId: heroId, pointsBefore: before, pointsAfter: s.points,
+      note: '积分兑换英雄外观装帧·' + t.name
+    });
+    logTelemetry(s, 'buy_hero_skin', { heroId: heroId, skinId: t.id, price: t.price, points: s.points });
+    if (!commit(s)) return { ok: false, error: '保存失败' };
+    return { ok: true, skinId: t.id, points: s.points, charged: t.price, owned: true };
+  }
+  function equipHeroSkin(heroId, skinId) {
+    var t = heroSkinById(skinId);
+    if (!t || t.id !== skinId) return { ok: false, error: '外观装帧不存在' };
+    var s = draft();
+    if (t.id !== 'default' && arr(s.heroSkinOwned).indexOf(t.id) < 0) {
+      return { ok: false, error: '尚未解锁该装帧，请先用积分解锁' };
+    }
+    if (!isObj(s.heroSkinEquipped)) s.heroSkinEquipped = {};
+    s.heroSkinEquipped[heroId] = t.id;
+    if (!commit(s)) return { ok: false, error: '保存失败' };
+    return { ok: true, skinId: t.id, points: num(s.points, 0) };
+  }
+
   /* --------------------------- match history ---------------------------- */
 
   function getMatchHistory() {
@@ -1951,6 +2037,11 @@
   Ledger.getCheckinThemes = getCheckinThemes;
   Ledger.buyCheckinTheme = buyCheckinTheme;
   Ledger.useCheckinTheme = useCheckinTheme;
+  Ledger.HERO_SKINS = HERO_SKINS;
+  Ledger.getHeroSkins = getHeroSkins;
+  Ledger.getEquippedHeroSkin = getEquippedHeroSkin;
+  Ledger.buyHeroSkin = buyHeroSkin;
+  Ledger.equipHeroSkin = equipHeroSkin;
   Ledger.getMatchHistory = getMatchHistory;
   Ledger.recordMatchHistory = recordMatchHistory;
   Ledger.clearMatchHistory = clearMatchHistory;

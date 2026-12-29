@@ -379,7 +379,7 @@
     var identCls = p.identity ? 'ident-' + esc(p.identity) : 'ident-unknown';
     return '<div class="' + seatClasses(p, state, idx, legalT) + '" data-pid="' + p.id + '"' +
       slotStyle(slotCfg) + '>' +
-      '<div class="seat-avatar">' +
+      '<div class="seat-avatar' + heroSkinClass(p.heroId || '') + '">' +
         '<img class="hero-img" src="' + esc(heroArtById(p.heroId || '')) + '" alt="' + esc(p.heroName || p.name || '?') +
           '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
         '<div class="hero-placeholder" style="display:none">' + esc((p.heroName || p.name || '?').slice(0, 2)) + '</div>' +
@@ -946,6 +946,8 @@
     if (node.className !== cls) node.className = cls;
     var frame = node.querySelector('.seat-avatar');
     if (frame) {
+      var wantFrameCls = 'seat-avatar' + heroSkinClass(p.heroId || '');
+      if (frame.className !== wantFrameCls) frame.className = wantFrameCls;
       var img = frame.querySelector('.hero-img');
       var ph = frame.querySelector('.hero-placeholder');
       var src = heroArtById(p.heroId || '');
@@ -1217,8 +1219,21 @@
      主界面 / 英雄图鉴 / 新手引导三层（全部数据驱动）
      ============================================================= */
   var uiCache = { screen: 'menu', codexIndex: 0, codexSeason: 'ALL', codexQuery: '', codexSort: 'default',
-                  codexLightbox: false, bannerIndex: 0, guideStage: 1, guideMode: null, filter: {} };
+                  codexLightbox: false, codexAppearance: false, codexSkinMsg: '', bannerIndex: 0, guideStage: 1, guideMode: null, filter: {} };
   Render.ui = uiCache;
+  /* 图鉴外观装帧：读取当前英雄已装备的装帧 id（default/gold/ink/star） */
+  function heroSkinId(heroId) {
+    try {
+      if (QBS.Ledger && typeof QBS.Ledger.getEquippedHeroSkin === 'function') {
+        return QBS.Ledger.getEquippedHeroSkin(heroId) || 'default';
+      }
+    } catch (e) {}
+    return 'default';
+  }
+  function heroSkinClass(heroId) {
+    var id = heroSkinId(heroId);
+    return id && id !== 'default' ? (' skin-' + id) : '';
+  }
 
   function heroList() {
     return (QBS.Core && QBS.Core.listHeroes) ? QBS.Core.listHeroes() : (QBS.HEROES || []).slice();
@@ -1259,20 +1274,20 @@
       }).join(' ');
     }
     if (compareStats) {
-      out += '<polygon points="' + axisPoly(compareStats) + '" fill="rgba(62,107,94,.28)" stroke="#3E6B5E" stroke-width="2"/>';
+      out += '<polygon points="' + axisPoly(compareStats) + '" fill="rgba(47,107,94,.22)" stroke="#2F6B5E" stroke-width="2"/>';
     }
-    out += '<polygon points="' + axisPoly(stats) + '" fill="var(--radar-fill)" stroke="#C9A227" stroke-width="2"/>';
+    out += '<polygon points="' + axisPoly(stats) + '" fill="rgba(169,110,30,.30)" stroke="#9A5B14" stroke-width="2.4"/>';
     RADAR_AXES.forEach(function (ax, i) {
       var a = -Math.PI / 2 + i * Math.PI / 3;
       var v = Number((stats || {})[ax.key] || 0);
       var cv = compareStats ? Number(compareStats[ax.key] || 0) : null;
       out += '<circle cx="' + (cx + (v / 10) * maxR * Math.cos(a)).toFixed(1) + '" cy="' + (cy + (v / 10) * maxR * Math.sin(a)).toFixed(1) +
-             '" r="2.8" fill="#E8C86A"/>';
+             '" r="3" fill="#7A3E0C" stroke="#FFF3D6" stroke-width="1"/>';
       var lx = cx + (maxR + 22) * Math.cos(a), ly = cy + (maxR + 22) * Math.sin(a);
       var txt = ax.label + ' ' + v + (cv == null ? '' : '/' + cv);
       var anchor = Math.abs(Math.cos(a)) < 0.2 ? 'middle' : (Math.cos(a) > 0 ? 'start' : 'end');
       out += '<text x="' + lx.toFixed(1) + '" y="' + (ly + 4).toFixed(1) + '" text-anchor="' + anchor +
-             '" font-size="11" fill="#E8C86A">' + esc(txt) + '</text>';
+             '" font-size="12" font-weight="700" fill="#3E2A12" stroke="rgba(255,248,228,.75)" stroke-width="3" paint-order="stroke">' + esc(txt) + '</text>';
     });
     return out + '</svg>';
   }
@@ -1471,38 +1486,98 @@
     if (uiCache.codexSort === 'hp') arr.sort(function (a, b) { return b.hp - a.hp; });
     else if (uiCache.codexSort === 'rating') {
       var ord = { 'S+': 4, S: 3, A: 2, B: 1 };
-      arr.sort(function (a, b) { return (ord[b.rating] || 0) - (ord[a.rating] || 0); });
+      // 评级来自 hero-meta（原创 42 英雄），heroes.js 本体不含 rating，需回退查 meta
+      var ratingRank = function (h) { var m = heroMetaById(h.id); return ord[h.rating || (m && m.rating)] || 0; };
+      arr.sort(function (a, b) { return ratingRank(b) - ratingRank(a); });
     }
     return arr;
+  }
+  function codexSkinById(id) {
+    var list = (QBS.Ledger && QBS.Ledger.HERO_SKINS) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function codexBarHtml(name, seasons) {
+    return '<div class="codex-bar">' +
+      '<button class="copper-btn codex-back" data-act="codex-back" aria-label="返回">‹</button>' +
+      '<div class="codex-title">英雄图鉴<span class="codex-crumb"> › ' + esc(name) + '</span></div>' +
+      '<div class="codex-filters">' +
+        '<label class="codex-filter"><span>赛季</span><select class="codex-select" data-act="codex-season" aria-label="按赛季筛选">' + seasons.map(function (s) {
+          return '<option value="' + esc(s) + '"' + (s.toLowerCase() === String(uiCache.codexSeason || 'ALL').toLowerCase() ? ' selected' : '') + '>' +
+                 (s === 'ALL' ? '全部赛季' : esc(seasonLabel(s))) + '</option>';
+        }).join('') + '</select></label>' +
+        '<input class="codex-search" data-act="codex-search" type="search" placeholder="搜索英雄 / 势力" value="' + esc(uiCache.codexQuery || '') + '" aria-label="搜索英雄或势力">' +
+        '<label class="codex-filter"><span>排序</span><select class="codex-select" data-act="codex-sort" aria-label="排序方式">' +
+          [['default', '默认顺序'], ['hp', '体力降序'], ['rating', '评级降序']].map(function (p) {
+            return '<option value="' + p[0] + '"' + (p[0] === uiCache.codexSort ? ' selected' : '') + '>' + p[1] + '</option>';
+          }).join('') + '</select></label>' +
+      '</div>' +
+    '</div>';
+  }
+  function codexSkinModalHtml(h, name, pts) {
+    if (!uiCache.codexAppearance) return '';
+    var data = null;
+    try { data = QBS.Ledger && QBS.Ledger.getHeroSkins ? QBS.Ledger.getHeroSkins(h.id) : null; } catch (e) {}
+    if (!data) return '';
+    var art = heroArt(h);
+    var app = equippedAppearance(h.id);
+    var cards = data.items.map(function (it) {
+      var cls = 'codex-skin-card' + (it.equipped ? ' is-equipped' : '') + (it.owned ? ' is-owned' : '');
+      var frameCls = 'skin-frame skin-thumb' + (it.id !== 'default' ? ' skin-' + it.id : '');
+      var btn;
+      if (it.equipped) btn = '<button type="button" class="codex-skin-btn is-equipped" disabled>已装备</button>';
+      else if (it.owned) btn = '<button type="button" class="codex-skin-btn" data-act="codex-skin-equip" data-hero-id="' + esc(h.id) + '" data-skin-id="' + esc(it.id) + '">装备</button>';
+      else btn = '<button type="button" class="codex-skin-btn is-buy' + (it.affordable ? '' : ' is-poor') + '" data-act="codex-skin-buy" data-hero-id="' + esc(h.id) + '" data-skin-id="' + esc(it.id) + '">解锁 · ' + it.price + ' 积分</button>';
+      return '<div class="' + cls + '">' +
+        '<div class="' + frameCls + '"><img src="' + esc(art) + '" alt="' + esc(it.name) + '" onerror="this.style.display=\'none\'"></div>' +
+        '<div class="codex-skin-name">' + esc(it.name) + (it.owned && it.id !== 'default' ? '<span class="codex-skin-owned">已拥有</span>' : '') + '</div>' +
+        '<div class="codex-skin-desc">' + esc(it.desc) + '</div>' + btn + '</div>';
+    }).join('');
+    var cf = app && app.cardface ? app.cardface.name : '默认';
+    var cb = app && app.cardback ? app.cardback.name : '默认';
+    return '<div class="codex-skin-mask" data-act="codex-appearance-close">' +
+      '<div class="codex-skin-panel" data-act="codex-skin-panel">' +
+        '<div class="codex-skin-head">' +
+          '<div><h3>英雄外观装备</h3><small>' + esc(name) + ' · 仅换展示外观，不改属性</small></div>' +
+          '<div class="codex-skin-points"><span>我的积分</span><b>' + pts + '</b></div>' +
+          '<button type="button" class="copper-btn codex-skin-close" data-act="codex-appearance-close" aria-label="关闭">×</button>' +
+        '</div>' +
+        '<p class="codex-skin-tip">「外观装备」给这位英雄换两种外观：<b>立绘装帧</b>（消耗积分解锁，装备后显示在图鉴立绘与对局头像上）；<b>卡面 / 卡背</b>（手牌与牌堆外观，在商城中获取与装备）。</p>' +
+        '<div class="codex-skin-grid">' + cards + '</div>' +
+        (uiCache.codexSkinMsg ? '<div class="codex-skin-msg">' + esc(uiCache.codexSkinMsg) + '</div>' : '') +
+        '<div class="codex-skin-slots">' +
+          '<div class="codex-skin-slot"><span>当前卡面</span><b>' + esc(cf) + '</b></div>' +
+          '<div class="codex-skin-slot"><span>当前卡背</span><b>' + esc(cb) + '</b></div>' +
+          '<button type="button" class="copper-btn codex-skin-manage" data-act="codex-appearance-manage" data-hero-id="' + esc(h.id) + '">管理卡面 · 卡背装备 ›</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
   }
   function renderCodex() {
     currentScreen = 'codex';
     if (!rootEl) return;
     var all = heroList(); // 82 heroes
     var arr = filteredHeroes();
+    var seasons = ['ALL'];
+    all.forEach(function (x) {
+      var s = String(x.season || '').toUpperCase();
+      if (seasons.indexOf(s) < 0) seasons.push(s);
+    });
     if (!arr.length) {
-      rootEl.innerHTML = '<div class="screen screen-codex">' +
-        '<div class="codex-bar"><button class="copper-btn codex-back" data-act="codex-back">‹</button>' +
-        '<div class="codex-title">学堂 › 英雄图鉴</div></div>' +
-        '<div class="codex-left"></div><div class="codex-right"><div class="codex-empty paper-panel">没有匹配的英雄</div></div></div>';
+      rootEl.innerHTML = '<div class="screen screen-codex">' + codexBarHtml('未找到', seasons) +
+        '<div class="codex-left"></div><div class="codex-right"><div class="codex-empty paper-panel">没有匹配的英雄，试试清除搜索或切换赛季</div></div></div>';
+      refs = null; firstPaint = true; clearTimers();
       return;
     }
     if (uiCache.codexIndex >= arr.length) uiCache.codexIndex = 0;
     if (uiCache.codexIndex < 0) uiCache.codexIndex = arr.length - 1;
     var h = arr[uiCache.codexIndex];
     var meta = heroMetaById(h.id);
-    var owned = true;
     var name = heroLangName(h.id, h.name);
-    var title = heroLangTitle(h.id, h.title);
     var quote = heroLangQuote(h.id, h.quote);
     var skills = (h.skills || []).map(function (sid) {
       return { sid: sid, name: tSkill(sid), text: tSkill(sid, 'text'),
                lord: !!(QBS.Core && QBS.Core.isLordSkill && QBS.Core.isLordSkill(sid)) };
-    });
-    var seasons = ['ALL'];
-    all.forEach(function (x) {
-      var s = String(x.season || '').toUpperCase();
-      if (seasons.indexOf(s) < 0) seasons.push(s);
     });
     var mastery = storageGet('qbs.mastery', {})[h.id] || 0;
     var art = heroArt(h);
@@ -1512,70 +1587,77 @@
     var rating = h.rating || (meta && meta.rating) || '—';
     var basis = (meta && meta.rating_basis) || h.rating_basis || '';
     var mastered = storageGet('qbs.skill_lessons', {}) || {};
+    var skinId = heroSkinId(h.id);
+    var skinInfo = skinId !== 'default' ? codexSkinById(skinId) : null;
+    var ls = null;
+    try { ls = ledgerState(); } catch (e) {}
+    var pts = ls && ls.points != null ? (Number(ls.points) || 0) : 0;
     var html = '<div class="screen screen-codex">' +
-      '<div class="codex-bar">' +
-        '<button class="copper-btn codex-back" data-act="codex-back">‹</button>' +
-        '<div class="codex-title">学堂 › 英雄图鉴 › ' + esc(name) + '</div>' +
-        '<select class="codex-select" data-act="codex-season">' + seasons.map(function (s) {
-          return '<option value="' + esc(s) + '"' + (s.toLowerCase() === String(uiCache.codexSeason || 'ALL').toLowerCase() ? ' selected' : '') + '>' +
-                 (s === 'ALL' ? '全部赛季' : esc(seasonLabel(s))) + '</option>';
-        }).join('') + '</select>' +
-        '<input class="codex-search" data-act="codex-search" type="search" placeholder="搜索英雄 / 势力" value="' + esc(uiCache.codexQuery) + '">' +
-        '<select class="codex-select" data-act="codex-sort">' +
-          [['default', '默认顺序'], ['hp', '体力降序'], ['rating', '评级降序']].map(function (p) {
-            return '<option value="' + p[0] + '"' + (p[0] === uiCache.codexSort ? ' selected' : '') + '>' + p[1] + '</option>';
-          }).join('') + '</select>' +
-      '</div>' +
+      codexBarHtml(name, seasons) +
       '<div class="codex-left">' +
-        '<div class="codex-art-frame switching" data-act="codex-art" style="--season-accent:' + seasonAccent(h.season) + '">' +
+        '<button type="button" class="codex-arrow prev" data-act="codex-prev" aria-label="上一名英雄">‹</button>' +
+        '<div class="codex-art-frame skin-frame' + (skinId !== 'default' ? ' skin-' + skinId : '') + ' switching" data-act="codex-art" title="点击查看高清立绘" style="--season-accent:' + seasonAccent(h.season) + '">' +
           '<img src="' + esc(art) + '" alt="' + esc(name) + '" onerror="this.style.display=\'none\'">' +
+          (skinInfo ? '<span class="skin-ribbon">' + esc(skinInfo.name) + '</span>' : '') +
         '</div>' +
-        '<button class="codex-arrow prev" data-act="codex-prev">‹</button>' +
-        '<button class="codex-arrow next" data-act="codex-next">›</button>' +
-        '<div class="codex-page">' + String(uiCache.codexIndex + 1).padStart(2, '0') + ' / ' + String(arr.length).padStart(2, '0') + ' · ' + esc(seasonLabel(h.season)) + '</div>' +
+        '<button type="button" class="codex-arrow next" data-act="codex-next" aria-label="下一名英雄">›</button>' +
+        '<div class="codex-page"><b>' + String(uiCache.codexIndex + 1).padStart(2, '0') + '</b> / ' + String(arr.length).padStart(2, '0') + ' · ' + esc(seasonLabel(h.season)) + '</div>' +
       '</div>' +
       '<div class="codex-right" style="--season-accent:' + seasonAccent(h.season) + '">' +
-        '<div class="codex-name">' + esc(name) + '</div>' +
-        (heroLangAka(h.id) ? '<div class="codex-aka">' + esc(heroLangAka(h.id)) + '</div>' : '') +
-        '<div class="codex-hp">' + Array.apply(null, { length: h.hp }).map(function () { return '<i></i>'; }).join('') + '<span>' + h.hp + '/' + h.hp + '</span></div>' +
-        '<div class="codex-faction" style="border-left:3px solid ' + seasonAccent(h.season) + '">' + esc(h.faction || '') + '</div>' +
+        '<div class="codex-head">' +
+          '<div class="codex-head-main">' +
+            '<div class="codex-name-row"><div class="codex-name">' + esc(name) + '</div>' +
+              (heroLangAka(h.id) ? '<div class="codex-aka">' + esc(heroLangAka(h.id)) + '</div>' : '') + '</div>' +
+            '<div class="codex-meta-line"><span class="codex-faction">' + esc(h.faction || '') + '</span>' +
+              '<span class="codex-season-chip">' + esc(seasonLabel(h.season)) + '</span></div>' +
+          '</div>' +
+          '<div class="codex-hp">' + Array.apply(null, { length: h.hp }).map(function () { return '<i></i>'; }).join('') +
+            '<span>' + h.hp + '/' + h.hp + '</span></div>' +
+        '</div>' +
         (quote ? '<div class="codex-quote">「' + esc(quote) + '」</div>' : '') +
-        '<div class="codex-divider d1"></div>' +
         '<div class="codex-skills">' + skills.map(function (sk, i) {
           var done = !!(mastered[h.id] && mastered[h.id][sk.sid]);
           return '<div class="codex-skill" data-act="skill-modal-open" data-hero-id="' + esc(h.id) + '" data-skill-index="' + i + '">' +
-            '<div class="codex-skill-name">' + esc(sk.name) +
+            '<div class="codex-skill-head"><div class="codex-skill-name">' + esc(sk.name) +
               (sk.lord ? ' <span class="lord-tag">' + esc(uiLabel('select.lord')) + '</span>' : '') +
-              (done ? ' <span class="codex-skill-done">✓</span>' : '') + '</div>' +
+              (done ? ' <span class="codex-skill-done">✓ 已掌握</span>' : '') + '</div>' +
+              '<button type="button" class="codex-sandbox-btn" data-act="codex-sandbox" data-hero-id="' + esc(h.id) + '" data-skill-index="' + i + '">技能试玩 ▶</button></div>' +
             skillTagsHtml(sk.sid) +
             '<div class="codex-skill-text">' + esc(sk.text) + '</div>' +
-            '<button class="codex-sandbox-btn" data-act="codex-sandbox" data-hero-id="' + esc(h.id) + '" data-skill-index="' + i + '">技能试玩 ▶</button>' +
             '</div>';
         }).join('') + '</div>' +
-        '<div class="codex-divider d2"></div>' +
-        (basis ? '<div class="codex-positioning">' + esc(basis) + '</div>' : '') +
-        '<div class="codex-radar">' + radar + '</div>' +
-        '<div class="codex-compare-row"><span>对比英雄</span><select class="codex-select" data-act="codex-compare">' +
-          '<option value="">不对比</option>' +
-          heroList().filter(function (x) {
-            var m = heroMetaById(x.id);
-            return m && m.stats && x.id !== h.id;
-          }).map(function (x) {
-            return '<option value="' + esc(x.id) + '"' + (uiCache.codexCompareId === x.id ? ' selected' : '') + '>' +
-              esc(heroLangName(x.id, x.name)) + '</option>';
-          }).join('') + '</select></div>' +
-        '<div class="codex-rating"><div class="codex-rating-label">综合评级</div><div class="codex-rating-val">' + esc(rating) +
-          '</div><button class="codex-info-btn" data-act="codex-rating-info" title="评级公式">ⓘ</button></div>' +
-        (uiCache.codexRatingInfo ? ratingFormulaHtml(meta && meta.stats, rating) : '') +
-        '<div class="codex-mastery"><div class="codex-mastery-label">熟练度</div><div class="codex-mastery-bar">' +
-          Array.apply(null, { length: 20 }).map(function (_, i) { return '<i class="' + (i < mastery ? 'on' : '') + '"></i>'; }).join('') +
-        '</div></div>' +
-        '<button class="copper-btn codex-buy-btn" data-act="codex-brief" data-hero-id="' + esc(h.id) + '">技能速读</button>' +
-        '<button class="paper-btn codex-buy-btn" data-act="codex-appearance" data-hero-id="' + esc(h.id) + '">外观装备</button>' +
+        '<div class="codex-analytics">' +
+          '<div class="codex-radar">' + radar + '</div>' +
+          '<div class="codex-analytics-main">' +
+            '<div class="codex-rating-row">' +
+              '<div class="codex-rating"><div class="codex-rating-label">综合评级</div><div class="codex-rating-val">' + esc(rating) + '</div></div>' +
+              '<button type="button" class="codex-info-btn" data-act="codex-rating-info" title="查看评级公式">ⓘ 评级公式</button>' +
+              '<div class="codex-compare-row"><label>对比英雄</label><select class="codex-select" data-act="codex-compare" aria-label="选择对比英雄">' +
+                '<option value="">不对比</option>' +
+                heroList().filter(function (x) {
+                  var m = heroMetaById(x.id);
+                  return m && m.stats && x.id !== h.id;
+                }).map(function (x) {
+                  return '<option value="' + esc(x.id) + '"' + (uiCache.codexCompareId === x.id ? ' selected' : '') + '>' +
+                    esc(heroLangName(x.id, x.name)) + '</option>';
+                }).join('') + '</select></div>' +
+            '</div>' +
+            (basis ? '<div class="codex-positioning">' + esc(basis) + '</div>' : '') +
+            (uiCache.codexRatingInfo ? ratingFormulaHtml(meta && meta.stats, rating) : '') +
+            '<div class="codex-mastery"><div class="codex-mastery-label">熟练度 <b>' + mastery + '</b> / 20</div><div class="codex-mastery-bar">' +
+              Array.apply(null, { length: 20 }).map(function (_, i) { return '<i class="' + (i < mastery ? 'on' : '') + '"></i>'; }).join('') +
+            '</div></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="codex-actions">' +
+          '<button type="button" class="copper-btn codex-action-btn" data-act="codex-brief" data-hero-id="' + esc(h.id) + '">技能速读</button>' +
+          '<button type="button" class="copper-btn codex-action-btn codex-app-btn" data-act="codex-appearance" data-hero-id="' + esc(h.id) + '">外观装备<small>积分 ' + pts + '</small></button>' +
+        '</div>' +
       '</div>' +
+      codexSkinModalHtml(h, name, pts) +
       '<div class="codex-lightbox' + (uiCache.codexLightbox ? ' show' : '') + '" data-act="codex-lightbox-close">' +
         '<img src="' + esc(art) + '" alt="' + esc(name) + '">' +
-        '<button class="copper-btn codex-lightbox-close" data-act="codex-lightbox-close">×</button>' +
+        '<button type="button" class="copper-btn codex-lightbox-close" data-act="codex-lightbox-close">×</button>' +
         '<div class="codex-lightbox-name">' + esc(name) + '</div>' +
       '</div>' +
     '</div>';
@@ -1583,6 +1665,7 @@
     refs = null; firstPaint = true; clearTimers();
   }
   Render.renderCodex = renderCodex;
+
 
   function renderSkillBrief(heroId) {
     currentScreen = 'guide-brief';
