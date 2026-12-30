@@ -45,11 +45,18 @@ async function runBatch(page, jobs, seedBase, level) {
       const mode = jobs[j];
       const g = QBS.Core.newGame({ mode: mode, seed: nextSeed(), selfSlot: 0 });
       const raw = g.raw;
+      const memory = (QBS.AI && typeof QBS.AI.createMemory === 'function') ? QBS.AI.createMemory() : null;
+      if (memory) { memory.lordSeat = raw.lordSeat >= 0 ? raw.lordSeat : null; memory.round = 1; }
       const acc = raw.players.map(() => ({ damage: 0, kills: 0, rescues: 0, dodges: 0 }));
       const tl = [];
       function pn(pid) { const p = raw.players[pid]; return (p && (p.displayName || p.heroName)) || ('玩家' + pid); }
       function pushT(text) { if (tl.length < 180) tl.push({ type: 'log', text: String(text || '') }); }
       try {
+        g.on('ruleLog', function (p) {
+          if (memory && QBS.AI && typeof QBS.AI.observe === 'function') {
+            try { QBS.AI.observe(memory, (p && p.event) || '', (p && p.data) || {}); } catch (e) {}
+          }
+        });
         g.on('damage', function (p) {
           if (p && p.source != null && acc[p.source] && p.source !== p.pid) acc[p.source].damage += Math.max(0, Number(p.amount) || 0);
           if (p) pushT(pn(p.pid) + ' 受到 ' + (p.amount || 0) + ' 点伤害' + (p.source != null ? '（来源：' + pn(p.source) + '）' : ''));
@@ -73,7 +80,8 @@ async function runBatch(page, jobs, seedBase, level) {
           const pid = raw.pending ? raw.pending.pid : raw.current;
           const st = g.getState(pid);
           if (!st) break;
-          const action = QBS.AI.aiDecide(st, pid, level);
+          if (memory) memory.round = st.round || raw.round || 1;
+          const action = QBS.AI.aiDecide(st, pid, level, memory);
           if (!action) break;
           g.step(action);
           steps++;

@@ -7,7 +7,8 @@
  *   ③ 出牌：集火主公 / 护主 / 平衡局势 / 留闪留药，确定性评分
  *   ④ 技能释放：按技能文本语义（时机/代价/目标/效果）计算收益，非乱放
  *   ⑤ 响应与弃牌：按身份与血量决策
- * 导出：module.exports = { decide, createMemory, observe, pickHeroes, heroFitness }
+ * 导出：module.exports = { decide, createMemory, observe, pickHeroes, heroFitness,
+ *                          scoreTarget, skillGain, beliefOf }
  */
 'use strict';
 
@@ -25,39 +26,129 @@ const CONTROL_KEYS = new Set(['reverse', 'scorched', 'purge', 'requisition', 'ch
   'nightfall', 'barrage', 'duel', 'borrowed_blade']);
 const DRAW_KEYS = new Set(['paradox', 'jungle_heart', 'borrowed_blade']);
 
-function createMemory() {
-  return { suspicion: {}, lastActor: null, round: 0, heroRoster: [] };
+/* =========================================================================
+ * 身份信念模型（只基于公开信息）
+ * ========================================================================= */
+
+function createMemory(seed) {
+  // rngState：让试玩/回归可复现；不传 seed 时使用固定常数，调用方可传对局 seed
+  const s = (Number(seed) >>> 0) || 0x9e3779b9;
+  return {
+    round: 1,
+    lordSeat: null,          // 主公座位（公开）；playtest harness 会直接赋值
+    evidence: {},            // pid -> 公开行为观察累计
+    lastActor: null,
+    choiceSeen: {},
+    rngState: s
+  };
 }
 
-// 通过引擎 ruleLog 观察行为，更新「谁像反贼/忠臣」的判断（不读隐藏身份）
-function observe(memory, event, payload) {
-  if (!memory || !payload) return;
-  const src = payload.src, dst = payload.dst, ev = event || '';
-  if (src == null || dst == null || src === dst) return;
-  if (!memory.suspicion[src]) memory.suspicion[src] = { lordAtk: 0, lordHelp: 0, atk: 0 };
-  const s = memory.suspicion[src];
-  const lordSeat = 0; // 主公身份公开；由 harness 传入实际主公座位
-  if (memory.lordSeat != null) s.lordSeat = memory.lordSeat;
-  const lord = memory.lordSeat != null ? memory.lordSeat : lordSeat;
-  if (/DAMAGE|USE_CARD/.test(ev)) {
-    s.atk += 1;
-    if (dst === lord) s.lordAtk += 3; // 老玩家：只要攻击过主公就记反贼嫌疑
+function nextRand(memory) {
+  let x = (memory && Number(memory.rngState)) >>> 0;
+  if (!x) x = 0x9e3779b9;
+  x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
+  if (memory) memory.rngState = x;
+  return x / 4294967296;
+}
+
+function lordSeatOf(state, memory) {
+  if (memory && memory.lordSeat != null) return memory.lordSeat;
+  if (state && Array.isArray(state.players)) {
+    for (let i = 0; i < state.players.length; i++) {
+      if (state.players[i] && state.players[i].identity === 'lord') return i;
+    }
   }
-  if (/HEAL|GIVE_CARD|EQUIP/.test(ev) && dst === lord) s.lordHelp += 3;
+  return 0;
 }
 
+function ensureEv(memory, pid) {
+  if (!memory.evidence[pid]) {
+    memory.evidence[pid] = { atkLord: 0, helpLord: 0, attacks: 0, helps: 0, atkUnknown: 0 };
+  }
+  return memory.evidence[pid];
+}
+
+// 通过引擎 ruleLog 观察行为，更新「谁像反贼/忠臣」的判断（不读隐藏身份）。
+// event 为 ruleLog 事件名，payload 为 data（src/dst/type/by/extra…），state 可选。
+// 注意：DEATH 等事件的 payload.extra 可能携带身份，属于旁路信息，一律不读取。
+function observe(memory, event, payload, state) {
+  if (!memory) memory = createMemory();
+  if (!memory.evidence) memory.evidence = {};
+  const ev = String(event || '').toUpperCase();
+  const d = payload || {};
+  if (state && Number(state.round) > 0) memory.round = Number(state.round);
+  if (memory.lordSeat == null) memory.lordSeat = lordSeatOf(state, memory);
+  const lord = memory.lordSeat != null ? memory.lordSeat : 0;
+  const src = d.src, dst = d.dst;
+
+  if (ev === 'TURN_START') { if (src != null) ensureEv(memory, src); return memory; }
+  if (ev === 'USE_CARD' || ev === 'SKILL') { memory.lastActor = src; return memory; }
+
+  if (src == null || dst == null || src === dst) return memory;
+  const s = ensureEv(memory, src);
+
+  if (ev === 'DAMAGE' || ev === 'DUEL_LOSS' || ev === 'DAMAGE_PREVENTED') {
+    s.attacks += 1;
+    if (dst === lord) s.atkLord += 1; else s.atkUnknown += 1;
+  } else if (ev === 'HP_CHANGE') {
+    if (d.type === 'heal') {
+      s.helps += 1;
+      if (dst === lord) s.helpLord += 1;
+    } else if (d.type === 'lose') {
+      s.attacks += 0.5;
+      if (dst === lord) s.atkLord += 0.5;
+    }
+  } else if (ev === 'ZONE_MOVE' || ev === 'TAKE_CARD') {
+    if (!(d.extra === 'hand' && dst === -1)) {
+      s.helps += 1;
+      if (dst === lord) s.helpLord += 1;
+    }
+  }
+  // EQUIP / DRAW / JUDGE_* 等自助事件不携带阵营信号，忽略。
+  return memory;
+}
+
+// 信念：side ∈ lord/loyalist/rebel/traitor/unknown；affinity ∈ [-1,1]；confidence ∈ [0,1]。
+function beliefOf(state, pid, target, memory) {
+  const unknown = { side: 'unknown', affinity: 0, confidence: 0, known: false };
+  if (!state || !state.players || !state.players[target]) return unknown;
+  if (target === pid) {
+    const selfId = state.players[pid].identity || 'unknown';
+    return { side: selfId, affinity: selfId === 'rebel' ? -1 : 1, confidence: 1, known: true };
+  }
+  const known = state.players[target].identity; // 隐藏身份由引擎置 null，禁止旁路读取
+  if (known) return { side: known, affinity: known === 'rebel' ? -1 : 1, confidence: 1, known: true };
+
+  const ev = (memory && memory.evidence && memory.evidence[target]) || null;
+  const total = ev ? (ev.atkLord + ev.helpLord + ev.attacks + ev.helps) : 0;
+  if (!ev || total === 0) return unknown;
+
+  let side = 'unknown', affinity = 0;
+  if (ev.atkLord > 0 && ev.helpLord === 0) {
+    side = 'rebel';
+    affinity = -Math.min(1, 0.4 + ev.atkLord * 0.25);
+  } else if (ev.helpLord > 0 && ev.atkLord === 0) {
+    side = 'loyalist';
+    affinity = Math.min(1, 0.4 + ev.helpLord * 0.25);
+  } else if (ev.atkLord > 0 && ev.helpLord > 0) {
+    side = 'traitor';
+    affinity = 0;
+  } else {
+    affinity = Math.max(-0.3, Math.min(0.3, ev.helps - ev.attacks * 0.5));
+  }
+  const confidence = Math.min(1, (ev.atkLord + ev.helpLord) / 3 + (ev.attacks + ev.helps) / 6);
+  return { side, affinity: Math.max(-1, Math.min(1, affinity)), confidence, known: false };
+}
+
+function evidenceLevel(memory, target) {
+  const ev = memory && memory.evidence && memory.evidence[target];
+  if (!ev) return 0;
+  return ev.atkLord + ev.helpLord + ev.attacks + ev.helps;
+}
+
+// 兼容旧引用：返回信念侧别字符串
 function factionBelief(state, pid, target, memory) {
-  const me = state.players[pid];
-  const t = state.players[target];
-  if (!me || !t) return 'unknown';
-  if (target === pid) return me.identity || 'unknown';
-  // 主公身份在身份局里公开；自己的身份也已知
-  if (t.identity === 'lord') return 'lord';
-  const o = (memory && memory.suspicion && memory.suspicion[target]) || { lordAtk: 0, lordHelp: 0 };
-  if (o.lordAtk >= 1 && o.lordHelp === 0) return 'rebel';
-  if (o.lordHelp >= 2 && o.lordAtk === 0) return 'loyalist';
-  if (o.lordAtk > 0 && o.lordHelp > 0) return 'traitor';
-  return 'unknown';
+  return beliefOf(state, pid, target, memory).side;
 }
 
 function scoreTarget(state, pid, target, memory) {
@@ -65,35 +156,47 @@ function scoreTarget(state, pid, target, memory) {
   const t = state.players[target];
   if (!t || t.dead) return -9999;
   const role = state.players[pid].identity;
-  const belief = factionBelief(state, pid, target, memory);
+  const b = beliefOf(state, pid, target, memory);
   const hurt = (t.maxHp - t.hp) * 3 + (10 - Math.min(10, t.hp)) * 1.2;
   const handThreat = Math.min(8, (Array.isArray(t.hand) ? t.hand.length : t.hand) * 0.8);
   const equipVal = t.equip ? ((t.equip.weapon ? 3 : 0) + (t.equip.armor ? 3 : 0)) : 0;
   let s = hurt + handThreat + equipVal;
-  if (state.mode === 'duel') return s;
+  const lowEvidence = evidenceLevel(memory, target) === 0;
+  const round = (memory && memory.round) || state.round || 1;
+
+  if (state.mode === 'duel') return s + 10;
+
   if (role === 'rebel') {
-    if (belief === 'lord') s += 40;
-    else if (belief === 'loyalist') s += 12;
-    else s += 3;
+    if (b.side === 'lord') s += 40;
+    else if (b.side === 'loyalist') s += 12;
+    else if (b.side === 'traitor') s += 8;
+    else s += 3; // 未知：轻微进攻倾向，不集火
   } else if (role === 'loyalist') {
-    if (belief === 'lord') return -9999;
-    if (belief === 'rebel' || belief === 'traitor') s += 24;
-    else s += 4; // 未知身份保守，避免误伤忠臣队友
+    if (b.side === 'lord' || b.side === 'loyalist') return -9999;
+    if (b.side === 'rebel' || b.side === 'traitor') s += 24;
+    else s += lowEvidence ? 1 : 4; // 未知保守，避免误伤忠臣队友
   } else if (role === 'lord') {
-    if (belief === 'rebel' || belief === 'traitor') s += 26;
-    else if (belief === 'loyalist') return -9999;
-    else s += 3;
+    if (b.side === 'loyalist' || b.side === 'lord') return -9999;
+    if (b.side === 'rebel' || b.side === 'traitor') s += 26;
+    else s += lowEvidence ? 1 : 4;
   } else if (role === 'traitor') {
-    const others = state.players.filter(p => !p.dead && p.id !== pid && p.id !== 0);
+    const lord = lordSeatOf(state, memory);
+    const others = state.players.filter(p => !p.dead && p.id !== pid && p.id !== lord);
     if (others.length === 0) {
-      if (belief === 'lord') s += 60; // 清场后单挑主公
+      if (b.side === 'lord') s += 60; // 清场后单挑主公
     } else {
-      if (belief === 'lord') s -= 45; // 留主公到最后
-      else if (belief === 'rebel') s += 24; // 老玩家内奸前期先帮主忠清打主公的反贼，防反贼碾压
+      if (b.side === 'lord') s -= 45; // 留主公到最后
+      else if (b.side === 'rebel') s += 24; // 前期先帮主忠清打主公的反贼
       else if (t.hp >= 3) s += 12;
       else s -= 4;
     }
+  } else {
+    // 无身份信息（异常/单挑）：中性
   }
+
+  // 首轮 / 证据不足：非反贼对未知目标降攻击性
+  if (lowEvidence && b.side === 'unknown' && role !== 'rebel' && round <= 1) s -= 6;
+  if (t.equip && (t.equip.weapon || t.equip.armor)) s += 2;
   return s;
 }
 
@@ -250,6 +353,9 @@ function decidePlay(state, pid, memory) {
   const legal = (state.legal || []).filter(a => a.type === 'play');
   const me = state.players[pid];
   const hand = me.hand || [];
+  const role = me.identity;
+  const round = (memory && memory.round) || state.round || 1;
+  const cautious = round <= 1 && role !== 'rebel';
   // 1) 主动技能：按收益确定性判断，先于出牌
   const skills = (state.legal || []).filter(a => a.type === 'skill');
   if (skills.length) {
@@ -298,7 +404,15 @@ function decidePlay(state, pid, memory) {
       s += 5 + (t >= 0 ? scoreTarget(state, pid, t, memory) * 0.4 : 0);
     } else if (ATTACK_KEYS.has(k)) {
       const t = bestTarget(state, pid, a.targets, memory);
-      s += 4 + (t >= 0 ? scoreTarget(state, pid, t, memory) * 0.5 : 0);
+      let atk = 4 + (t >= 0 ? scoreTarget(state, pid, t, memory) * 0.5 : 0);
+      // 首轮/证据不足：未知目标的致命开火降权，控制牌保留信息收益
+      if (cautious && t >= 0) {
+        const b = beliefOf(state, pid, t, memory);
+        if (b.side === 'unknown' && evidenceLevel(memory, t) === 0) {
+          atk += CONTROL_KEYS.has(k) ? 2 : -4;
+        }
+      }
+      s += atk;
       if (me.hand.length <= 2 && sub === 'strike' && !(c.damage_type === 'fire' || c.damage_type === 'thunder')) s -= 3;
     } else s += 3;
     // 忠臣/主公不浪费攻击牌打自己人
@@ -312,6 +426,14 @@ function decidePlay(state, pid, memory) {
   if (chosen.s < 0) return { type: 'pass', pid };
   const c = hand.find(x => (x.card_id || x.uid) === chosen.cardUid) || {};
   const t = bestTarget(state, pid, chosen.targets, memory);
+  // 保守局面：最高分仍是对未知目标的致命开火时，倾向过牌留牌
+  if (cautious && t >= 0) {
+    const b = beliefOf(state, pid, t, memory);
+    const lethal = ATTACK_KEYS.has(c.key || chosen.cardName) && !CONTROL_KEYS.has(c.key || chosen.cardName);
+    if (b.side === 'unknown' && evidenceLevel(memory, t) === 0 && lethal && nextRand(memory) < 0.3) {
+      return { type: 'pass', pid };
+    }
+  }
   const allTargets = c.targeting === 'all' || c.targeting === 'all_other';
   return { type: 'play', pid, cardUid: chosen.cardUid,
            targets: allTargets ? chosen.targets : (t >= 0 ? [t] : chosen.targets) };
@@ -320,6 +442,8 @@ function decidePlay(state, pid, memory) {
 function decide(state, pid, memory) {
   try {
     if (!state || !state.players || !state.players[pid] || state.gameOver) return { type: 'pass', pid: pid || 0 };
+    if (!memory) memory = createMemory();
+    if (Number(state.round) > 0) memory.round = Number(state.round);
     const pend = state.pending;
     if (pend && pend.pid === pid) {
       if (pend.type === 'respond') return decideRespond(state, pid, memory);
@@ -383,4 +507,4 @@ function pickHeroes(roles, seatCount, roundIndex, pool) {
   return chosen;
 }
 
-module.exports = { decide, createMemory, observe, pickHeroes, heroFitness, scoreTarget, skillGain };
+module.exports = { decide, createMemory, observe, pickHeroes, heroFitness, scoreTarget, skillGain, beliefOf };

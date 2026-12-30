@@ -130,7 +130,9 @@
       case 'all_other': return others.slice();
       case 'single_enemy_in_range':
         return others.filter(function (id) {
-          return api.distance(pid, id) <= api.attackRange(pid) || !!g.flags.ignoreDistance[pid];
+          return api.distance(pid, id) <= api.attackRange(pid) ||
+            !!((g.flags.permIgnoreDistance && g.flags.permIgnoreDistance[pid]) ||
+               (g.flags.ignoreDistance && g.flags.ignoreDistance[pid]));
         });
       case 'single_nearby':
         return others.filter(function (id) { return api.distance(pid, id) <= 1; });
@@ -161,7 +163,8 @@
   function strikeLimit(g, api, pid) {
     var w = weaponTag(g, pid, 'unlimited_strike');
     if (w) return Infinity;
-    if (g.flags.ignoreStrikeLimit && g.flags.ignoreStrikeLimit[pid]) return Infinity;
+    if ((g.flags.permIgnoreStrikeLimit && g.flags.permIgnoreStrikeLimit[pid]) ||
+        (g.flags.ignoreStrikeLimit && g.flags.ignoreStrikeLimit[pid])) return Infinity;
     return Math.max(1, Number(g.flags.strikeLimit[pid] || 1));
   }
   function strikeUsed(g, pid) { return Number(g.flags.strikeUsed[pid] || 0); }
@@ -372,7 +375,12 @@
           g.players[dt].judge.push(card);
           api.ruleLog('DELAYED_MOUNT', { src: actor, dst: dt, by: 'card:' + card.card_id });
           api.emit('trick', { pid: actor, target: dt, card: api.cardView(card) });
+        } else {
+          g.discard.push(card);
+          api.ruleLog('DELAYED_FULL_DISCARD', { src: actor, dst: dt, by: 'card:' + card.card_id });
         }
+      } else {
+        g.discard.push(card);
       }
       api.trigger(TIMING.AFTER_USE_CARD, ctx);
       return;
@@ -392,6 +400,56 @@
   Cards.use = use;
 
   // -------------------------------------------------------------------------
+  // 丈八蛇矛（古灵精怪枪）：两张手牌当【开火】使用或打出
+  // -------------------------------------------------------------------------
+  function synthStrike(g) {
+    var base = Core && Core.Data && Core.Data.cardByKey && Core.Data.cardByKey['strike'] || null;
+    var d = base || { category: 'basic', sub_type: 'strike', effect_id: 'EFF_STRIKE',
+      targeting: 'single_enemy_in_range', damage_type: 'normal', key: 'strike', name_key: 'card.strike' };
+    g._synthSeq = g._synthSeq || 0;
+    return {
+      card_id: '__oddgun_' + g._synthSeq, key: d.key, name_key: d.name_key,
+      suit: d.suit, color: d.color, rank: d.rank, rank_label: d.rank_label,
+      virtual: true, converted: true
+    };
+  }
+  Cards.synthStrike = synthStrike;
+
+  function handByUid(g, pid, uid, exclude) {
+    var h = handOf(g, pid);
+    for (var i = 0; i < h.length; i++) if (h[i].card_id === uid && h[i] !== exclude) return h[i];
+    return null;
+  }
+
+  Cards.convertTwoAsStrike = function (g, api, pid, uids, targets) {
+    var p = g.players[pid];
+    if (!p || p.dead) return false;
+    var wdef = def(p.equip.weapon);
+    if (!hasTag(wdef, 'two_cards_as_strike')) return false;
+    var u1 = uids && uids[0], u2 = uids && uids[1];
+    if (u1 == null || u2 == null) return false;
+    // 允许两张物理牌恰好同 card_id（复制牌/同名同点数实例，甚至手牌里是同一对象的两次引用）：
+    // 只要手牌里该 card_id 至少出现两次，就能依次弃置两张
+    var hNow = handOf(g, pid);
+    if (u1 === u2) {
+      if (hNow.filter(function (c) { return c.card_id === u1; }).length < 2) return false;
+    } else if (!handByUid(g, pid, u1, null) || !handByUid(g, pid, u2, null)) return false;
+    var c1 = handByUid(g, pid, u1, null);
+    if (!c1) return false;
+    removeHand(g, api, pid, c1);
+    var c2 = handByUid(g, pid, u2, null);
+    if (!c2) return false;
+    removeHand(g, api, pid, c2);
+    if (api.ruleLog) api.ruleLog('WEAPON_EFFECT', {
+      src: pid, by: 'card:' + (p.equip.weapon && p.equip.weapon.card_id), extra: 'two_cards_as_strike'
+    });
+    var synth = synthStrike(g);
+    g._synthSeq = (g._synthSeq || 0) + 1;
+    use(g, api, synth, pid, targets || [], {});
+    return true;
+  };
+
+  // -------------------------------------------------------------------------
   // Basic cards
   // -------------------------------------------------------------------------
   function resolveBasic(g, api, card, actor, targets, ctx) {
@@ -406,7 +464,28 @@
       if (weaponTag(g, actor, 'empty_hand_bonus') && !g.players[t].hand.length) bonus += 1;
       var applyHit = function (extra) {
         var amount = 1 + bonus + (extra || 0);
-        api.damage(t, amount, actor, card, { damage_type: dmgType });
+        // 寒冰剑（双管猎枪）：造成伤害时可防止之，改为弃置该角色两张牌（先手牌后装备）
+        var shotgun = weaponTag(g, actor, 'prevent_damage_discard_two');
+        if (shotgun && alive(g, t)) {
+          var disc = 0;
+          while (disc < 2) {
+            var hc = g.players[t].hand[0];
+            if (hc) { api.discardFromHand(t, hc.card_id); disc++; continue; }
+            var eslot = null;
+            for (var ek in g.players[t].equip) { if (g.players[t].equip[ek]) { eslot = ek; break; } }
+            if (eslot) {
+              var eqc = g.players[t].equip[eslot];
+              g.players[t].equip[eslot] = null;
+              g.discard.push(eqc);
+              if (api.invalidateDistance) api.invalidateDistance();
+              disc++; continue;
+            }
+            break;
+          }
+          api.ruleLog('WEAPON_EFFECT', { src: actor, dst: t, by: 'card:' + card.card_id, extra: 'prevent_damage_discard_two' });
+        } else {
+          api.damage(t, amount, actor, card, { damage_type: dmgType });
+        }
         // weapon: EFF_STANDARD_MUSKET -> target cannot dodge this turn
         if (weaponTag(g, actor, 'no_dodge') && alive(g, t)) {
           g.flags.noDodge[t] = true;
@@ -796,6 +875,9 @@
             var q = g.players[nid];
             if (q.dead) continue;
             if (q.judge.length >= Core.JUDGE_CAPACITY) continue; // skip full judge zone (bug #7)
+            // 判定阶段已把此牌放进弃牌堆；移动到下一家判定区时必须从弃牌堆取回，否则同一张牌会变成两份
+            var dIdx = g.discard.lastIndexOf(card);
+            if (dIdx >= 0) g.discard.splice(dIdx, 1);
             q.judge.push(card);
             api.ruleLog('STARFALL_PLACED', { dst: nid, by: 'card:' + card.card_id });
             break;

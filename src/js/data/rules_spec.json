@@ -5514,15 +5514,7 @@
     },
     {
      "op": "UNDEFINED",
-     "raw": "EFF_REGISTER_HOOK:JUNGLE_DYING:ON_DYING=>EFF_REMOVE_MARKER:SELF:JUNGLE_HEART:1"
-    },
-    {
-     "op": "UNDEFINED",
-     "raw": "EFF_REGISTER_HOOK:JUNGLE_DYING2:ON_DYING=>EFF_HEAL_TO:1:SELF"
-    },
-    {
-     "op": "UNDEFINED",
-     "raw": "EFF_REGISTER_HOOK:JUNGLE_DYING3:ON_DYING=>EFF_SKIP_TURN:SELF:1"
+     "raw": "EFF_REGISTER_HOOK:JUNGLE_DYING:ON_DYING=>EFF_WHEN:pid==self && marker(self,JUNGLE_HEART)>0:EFF_SEQ:EFF_REMOVE_MARKER:SELF:JUNGLE_HEART:1|EFF_HEAL_TO:1:SELF|EFF_SKIP_TURN:SELF:1"
     }
    ],
    "notes": [
@@ -10015,14 +10007,6 @@
     {
      "op": "USE_AS",
      "raw": "EFF_USE_AS:strike:1:SELF"
-    },
-    {
-     "op": "UNDEFINED",
-     "raw": "EFF_IGNORE_STRIKE_LIMIT"
-    },
-    {
-     "op": "UNDEFINED",
-     "raw": "EFF_IGNORE_DISTANCE"
     },
     {
      "op": "BRANCH",
@@ -16496,47 +16480,11 @@
     },
     {
      "op": "UNDEFINED",
-     "raw": "EFF_SET_FLAG:SELF:MAIL_PENDING:TGT|SRC|CHOICE"
+     "raw": "EFF_RECORD_MAIL:SELF"
     },
     {
      "op": "UNDEFINED",
-     "raw": "EFF_REGISTER_HOOK:MAIL_RESOLVE:TURN_END=>EFF_RESOLVE_MAIL"
-    },
-    {
-     "op": "BRANCH",
-     "raw": "EFF_BRANCH:BOUNTY:mail_choice==bounty"
-    },
-    {
-     "op": "GAIN",
-     "raw": "EFF_TAKE_CARD:1:SELF:SRC:ANY"
-    },
-    {
-     "op": "BRANCH",
-     "raw": "EFF_BRANCH:INTEL:mail_choice==intel"
-    },
-    {
-     "op": "DRAW",
-     "raw": "EFF_DRAW:2:SELF"
-    },
-    {
-     "op": "BRANCH",
-     "raw": "EFF_BRANCH:BLOOD_DEBT:mail_choice==blood_debt"
-    },
-    {
-     "op": "CHOOSE",
-     "raw": "EFF_CHOICE:HEAL1|DAMAGE_SRC1"
-    },
-    {
-     "op": "UNDEFINED",
-     "raw": "EFF_WHEN:chosen==heal1:EFF_HEAL:1:SELF"
-    },
-    {
-     "op": "UNDEFINED",
-     "raw": "EFF_WHEN:chosen==damage_src1:EFF_DAMAGE:1:normal:SRC"
-    },
-    {
-     "op": "UNDEFINED",
-     "raw": "EFF_BRANCH_END"
+     "raw": "EFF_REGISTER_HOOK:MAIL_RESOLVE:TURN_END=>EFF_WHEN:turn_owner==self:EFF_RESOLVE_MAIL"
     }
    ],
    "notes": [

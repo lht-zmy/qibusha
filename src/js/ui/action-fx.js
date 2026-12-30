@@ -208,10 +208,19 @@
     if (e.type === 'JUDGE_REVEAL') showCard(e, ms, 'is-judge');
     if (e.type === 'CARD_PLAYED' || e.type === 'CARD_RESPONDED' || e.type === 'CARD_GAINED') showCard(e, ms);
     if (e.type === 'SKILL_ACTIVATED') showSkill(e, ms);
-    if (e.type === 'DAMAGE') flashSeat(e.target_ids && e.target_ids[0]);
+    if (e.type === 'DAMAGE') flashSeat(e.target_ids && e.target_ids[0], 'fx-hit');
+    if (e.type === 'HEAL') flashSeat(e.target_ids && e.target_ids[0], 'fx-heal');
+    if (e.type === 'DYING') phaseFlash('qbs-phase-dying', Math.max(700, Math.min(1200, ms)));
+    if (e.type === 'DEATH') phaseFlash('qbs-phase-death', Math.max(900, Math.min(1400, ms)));
     if (e.type === 'CARD_PLAYED' || e.type === 'DAMAGE' || e.type === 'SKILL_ACTIVATED') attackLine(e, ms);
     broadcast(e._text, Math.max(2400, ms));
     appendLog(e);
+  }
+  function phaseFlash(cls, ms) {
+    var h = host(); if (!h) return;
+    h.classList.remove('qbs-phase-death', 'qbs-phase-dying', 'qbs-phase-heal');
+    h.classList.add(cls);
+    root.setTimeout(function () { h.classList.remove(cls); }, ms);
   }
   function banner(text, ms) {
     var h = host(); if (!h) return;
@@ -270,13 +279,14 @@
     node.classList.remove('show'); void node.offsetWidth; node.classList.add('show');
     root.setTimeout(function () { node.classList.remove('show'); }, Math.max(700, Math.min(1300, ms || 900)));
   }
-  function flashSeat(pid) {
+  function flashSeat(pid, cls) {
     if (pid == null) return;
     var d = doc(); if (!d) return;
     var seat = d.querySelector('.seat[data-pid="' + pid + '"]');
     if (!seat) return;
-    seat.classList.remove('fx-hit'); void seat.offsetWidth; seat.classList.add('fx-hit');
-    root.setTimeout(function () { seat.classList.remove('fx-hit'); }, 620);
+    cls = cls || 'fx-hit';
+    seat.classList.remove('fx-hit', 'fx-heal'); void seat.offsetWidth; seat.classList.add(cls);
+    root.setTimeout(function () { seat.classList.remove(cls); }, 620);
   }
   function seatRect(pid) {
     var d = doc(), n = d && d.querySelector('.seat[data-pid="' + pid + '"]');

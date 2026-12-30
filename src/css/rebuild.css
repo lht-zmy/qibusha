@@ -1799,3 +1799,81 @@ body:has(.screen-codex) #qbs-ec-checkin-entry { display: none !important; }
 .screen-codex .codex-radar { width: auto; height: auto; min-height: 250px; flex: 0 0 296px; padding: 0 0 4px; }
 .screen-codex .codex-mastery { width: auto; height: auto; }
 .screen-codex .codex-rating { width: auto; height: auto; }
+
+/* ============================================================
+   v1.0.23 · 对局动效层次与手牌状态打磨（兼容 ActionFX 事件流，不改状态机）
+   ============================================================ */
+/* 手牌：按压态 + 焦点描边；悬停抬升发光沿用既有规则，这里只补过渡与按压 */
+.hand-card { transition: transform 150ms cubic-bezier(.2,.8,.3,1), filter 150ms ease, box-shadow 150ms ease; }
+.hand-card:not(.disabled):not(.is-dragging):active { --lift: -14px; --zoom-scale: 1.03; filter: brightness(.98); }
+.hand-card:focus-visible { outline: 2px solid var(--copper-light); outline-offset: 2px; }
+.hand-card.disabled { cursor: not-allowed; }
+
+/* 出牌特写：定位参照 + 斜向扫光，进入时随入场动画一次划过 */
+.qbs-play-card { position: relative; overflow: hidden; }
+.qbs-play-card::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255,240,196,.32) 48%, transparent 66%);
+  transform: translateX(-130%);
+  animation: qbs-play-sweep 520ms cubic-bezier(.22,.8,.3,1) 120ms 1 forwards;
+}
+.qbs-play-card b, .qbs-play-card .qbs-play-corner, .qbs-play-card .qbs-play-caption { position: relative; z-index: 3; }
+@keyframes qbs-play-sweep { to { transform: translateX(130%); } }
+
+/* 回合横幅：顶部金色光带扫过 */
+.qbs-turn-banner::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; overflow: hidden;
+  background: linear-gradient(115deg, transparent 32%, rgba(255,240,196,.22) 50%, transparent 68%);
+  transform: translateX(-130%);
+}
+.qbs-turn-banner.show::after { animation: qbs-play-sweep 640ms ease-out 80ms 1 forwards; }
+
+/* 播报条：细金内边线 */
+.qbs-action-broadcast { box-shadow: 0 6px 18px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 1px rgba(201,162,39,.25); }
+
+/* 牌堆 / 弃牌堆：层叠边影与悬停徽标加亮 */
+.pile-stack { box-shadow: 0 8px 18px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,236,190,.14); }
+.pile-stack:hover .pile-badge { box-shadow: 0 0 0 1px rgba(232,200,106,.5), 0 3px 10px rgba(0,0,0,.6); }
+
+/* 回复座位反馈：青玉回弹（与受击朱红抖动区分） */
+.seat.fx-heal .seat-info { animation: qbs-heal-bounce 560ms ease-out; border-color: #6FB98A !important; box-shadow: 0 0 0 2px rgba(111,185,138,.6), 0 0 22px rgba(111,185,138,.45) !important; }
+@keyframes qbs-heal-bounce {
+  0% { transform: translateY(0); filter: brightness(1.25) saturate(1.1); }
+  35% { transform: translateY(-5px); }
+  70% { transform: translateY(2px); filter: brightness(1.08); }
+  100% { transform: translateY(0); filter: none; }
+}
+
+/* ActionFX 阶段氛围层：濒死暗红脉冲 / 阵亡深红渐隐（只叠加在 fx 层，不改结算状态） */
+#qbs-action-fx.qbs-phase-dying::before,
+#qbs-action-fx.qbs-phase-death::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(ellipse at center, transparent 46%, rgba(120,20,16,.34) 100%);
+  animation: qbs-phase-fade 1s ease-out forwards;
+}
+#qbs-action-fx.qbs-phase-death::before { background: radial-gradient(ellipse at center, transparent 38%, rgba(80,12,10,.5) 100%); }
+@keyframes qbs-phase-fade { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 战报条目进入淡入上移 */
+.qbs-battle-log-row { animation: qbs-log-row-in 240ms ease-out; }
+@keyframes qbs-log-row-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+/* 阵亡座位：信息层同步压暗，保留身份徽章高亮（既有规则） */
+.seat.is-dead .seat-info { filter: grayscale(.5) brightness(.72); }
+
+/* 技能特写：外圈淡金扩散环 */
+.qbs-skill-flash::before {
+  content: ''; position: absolute; inset: -18px; border-radius: 999px; pointer-events: none;
+  border: 1px solid rgba(255,222,140,.35);
+  animation: qbs-skill-ring 900ms cubic-bezier(.2,.85,.3,1) forwards;
+}
+@keyframes qbs-skill-ring { 0% { transform: scale(.82); opacity: .8; } 100% { transform: scale(1.25); opacity: 0; } }
+
+/* 等待胶囊上移一层：与底部行动播报条错开，AI 回合不再出现两行文字重叠 */
+.qbs-status-pill { bottom: calc(27vh + 46px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .qbs-play-card::after, .qbs-turn-banner::after, .qbs-skill-flash::before,
+  .qbs-battle-log-row, .seat.fx-heal .seat-info,
+  #qbs-action-fx.qbs-phase-dying::before, #qbs-action-fx.qbs-phase-death::before { animation: none !important; }
+}

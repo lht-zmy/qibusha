@@ -1288,3 +1288,51 @@
 .qbs-st-step-no { flex: none; width: 22px; color: #5E6B92; font-family: "QBS Num", "QBS Sans"; font-weight: 700; }
 .qbs-st-step.is-done { color: #A9B6D8; }
 .qbs-st-step.is-cur { background: rgba(92,107,240,.22); color: #FFF6E2; border: 1px solid rgba(143,155,255,.55); }
+
+/* ============================================================
+   v1.0.23 · 商城 / 签到商品卡状态、页签与按压反馈收尾（不改经济逻辑）
+   ============================================================ */
+/* 商品英雄卡：悬停插画缓推 + 层级加深 */
+.qbs-ec-hero-card { transition: transform 180ms var(--fx-ease-out), border-color 180ms ease, box-shadow 180ms ease, filter 180ms ease; }
+.qbs-ec-hero-art-wrap { transition: filter 180ms ease; }
+.qbs-ec-hero-art { transition: transform 240ms var(--fx-ease-out); }
+.qbs-ec-hero-card:hover .qbs-ec-hero-art { transform: scale(1.06); }
+.qbs-ec-hero-card:hover .qbs-ec-hero-art-wrap { filter: brightness(1.06); }
+.qbs-ec-hero-card:active { transform: translateY(-1px) scale(.99); }
+/* 已拥有：青玉描边 + 淡绿内光；积分不足：朱红描边 + 价格加重 */
+.qbs-ec-hero-card.is-owned { box-shadow: 0 10px 26px rgba(0,0,0,.48), inset 0 0 0 1px rgba(94,138,90,.5), inset 0 0 22px rgba(94,138,90,.12); }
+.qbs-ec-hero-card.is-insufficient .qbs-ec-hero-badge { background: rgba(140,43,34,.08); }
+.qbs-ec-hero-card.is-locked .qbs-ec-hero-art { filter: grayscale(.75) brightness(.7); }
+.qbs-ec-hero-card.is-unlocked { box-shadow: 0 0 24px rgba(232,200,106,.72), 0 10px 26px rgba(0,0,0,.5); }
+
+/* 外观卡：悬停上浮 + 选中金环；缩略图缓推 */
+.qbs-ec-cos-card { transition: transform 160ms var(--fx-ease-out), border-color 160ms ease, box-shadow 160ms ease; }
+.qbs-ec-cos-card:not(.is-selected):hover { transform: translateY(-3px); border-color: var(--copper-light); box-shadow: 0 8px 18px rgba(0,0,0,.35); }
+.qbs-ec-cos-card:active { transform: translateY(0) scale(.985); }
+.qbs-ec-cos-thumb { transition: filter 160ms ease; }
+.qbs-ec-cos-card:hover .qbs-ec-cos-thumb { filter: brightness(1.07); }
+
+/* 页签：悬停提亮 + 激活态底部金光线 */
+.qbs-ec-tab { transition: background 160ms ease, color 160ms ease, border-color 160ms ease, transform 120ms ease, box-shadow 160ms ease; }
+.qbs-ec-tab:hover:not(.is-active) { border-color: var(--copper-light); color: var(--text-light); filter: brightness(1.1); }
+.qbs-ec-tab:active { transform: translateY(1px) scale(.99); }
+.qbs-ec-tab.is-active { box-shadow: 0 0 14px rgba(232,200,106,.35), inset 0 -3px 0 var(--copper-deep); }
+
+/* 七日签到格：悬停轻抬；大奖格金角强化；月度条目悬停 */
+.qbs-ec-checkin-day { transition: transform 160ms var(--fx-ease-out), box-shadow 160ms ease, border-color 160ms ease; }
+.qbs-ec-checkin-day:not(.is-done):not(.is-today):hover { transform: translateY(-3px); border-color: var(--copper-light); box-shadow: 0 10px 20px rgba(0,0,0,.2); }
+.qbs-ec-checkin-day.is-grand { border-color: var(--copper-light); background: linear-gradient(180deg, rgba(232,200,106,.14), var(--paper)); }
+.qbs-ec-checkin-month-item { transition: border-color 160ms ease, background 160ms ease, transform 160ms ease; }
+.qbs-ec-checkin-month-item:not(.is-done):hover { border-color: var(--copper-light); transform: translateY(-2px); }
+
+/* 按钮按压反馈 */
+.qbs-ec-btn, .qbs-ec-mini-btn, .qbs-ec-pack-item { transition: transform 120ms ease, filter 160ms ease, box-shadow 160ms ease, background 160ms ease; }
+.qbs-ec-btn:active:not(:disabled), .qbs-ec-mini-btn:active:not(:disabled) { transform: translateY(1px) scale(.985); filter: brightness(.96); }
+.qbs-ec-btn:disabled, .qbs-ec-mini-btn:disabled { cursor: not-allowed; opacity: .55; }
+
+/* 领取成功金扫光已存在；礼包选中项金环补全 */
+.qbs-ec-pack-item.is-selected { border-color: #F2D68E; box-shadow: 0 0 14px rgba(242,214,142,.5); }
+
+@media (prefers-reduced-motion: reduce) {
+  .qbs-ec-hero-art, .qbs-ec-cos-card, .qbs-ec-hero-card, .qbs-ec-checkin-day, .qbs-ec-checkin-month-item { transition: opacity 150ms !important; }
+}

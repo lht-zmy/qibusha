@@ -21,7 +21,7 @@
         "EFF_DRAW:1:TGT",
         "EFF_BRANCH:LONG_ISLAND:hand(tgt)>hp(tgt)",
         "EFF_ADD_MARKER:TGT:DRUNK:1:UNTIL_NEXT_TURN_START",
-        "EFF_REGISTER_HOOK:DRUNK_DMG_RED:BEFORE_DAMAGE=>EFF_DAMAGE_MOD:-1:INCOMING",
+        "EFF_REGISTER_HOOK:DRUNK_DMG_RED:BEFORE_DAMAGE=>EFF_WHEN:marker(dmg.target,DRUNK)>0:EFF_DAMAGE_MOD:-1:INCOMING",
         "EFF_BRANCH_END"
       ],
       "card_refs": [
@@ -44,7 +44,7 @@
         "EFF_SET_FLAG:SELF:SELF_DIST_MINUS_1:THIS_TURN",
         "EFF_FORCE_PLAY:dodge:2:TGT",
         "EFF_REGISTER_HOOK:QUICK_DRAW_HAND_LIMIT:AFTER_DAMAGE=>EFF_WHEN:distance(self,tgt)>1:EFF_DISCARD:1:SELF:HAND",
-        "EFF_REGISTER_HOOK:QUICK_DRAW_HAND_LIMIT2:AFTER_DAMAGE=>EFF_HAND_LIMIT_MOD:-1:tgt:THIS_TURN"
+        "EFF_REGISTER_HOOK:QUICK_DRAW_HAND_LIMIT2:AFTER_DAMAGE=>EFF_WHEN:dmg.src==self && dmg.target==tgt:EFF_HAND_LIMIT_MOD:-1:tgt:THIS_TURN"
       ],
       "card_refs": [
         "strike",
@@ -125,8 +125,8 @@
         "EFF_CHOICE:TARGET",
         "EFF_SET_FLAG:SELF:PARTNER:PER_GAME:TGT",
         "EFF_REGISTER_HOOK:PARTNER_DRAW:TURN_END=>EFF_WHEN:turn_owner==partner:EFF_DRAW:1:SELF",
-        "EFF_REGISTER_HOOK:PARTNER_DEATH:ON_DEATH=>EFF_TAKE_CARD:ALL:SELF:PARTNER:EQUIP",
-        "EFF_REGISTER_HOOK:SELF_DEATH:ON_DEATH=>EFF_GIVE_CARD:ALL:SELF:PARTNER:EQUIP"
+        "EFF_REGISTER_HOOK:PARTNER_DEATH:ON_DEATH=>EFF_WHEN:pid==partner:EFF_TAKE_CARD:ALL:SELF:PARTNER:EQUIP",
+        "EFF_REGISTER_HOOK:SELF_DEATH:ON_DEATH=>EFF_WHEN:pid==self:EFF_GIVE_CARD:ALL:SELF:PARTNER:EQUIP"
       ],
       "card_refs": [],
       "notes": "v1.0.20：舞伴羁绊持续联动（舞伴回合结束你摸1张）；PARTNER 标记改为记录舞伴座位。"
@@ -319,7 +319,7 @@
       "skill_id": "skill_keluoge_zhengyi",
       "trigger": "ON_DYING",
       "type": "normal",
-      "condition": "dmg.src!=nil",
+      "condition": "pid==self && dmg.src!=nil",
       "cost": "discard_all_hand",
       "limit_domain": "LIMIT_NONE",
       "effects": [
@@ -369,8 +369,8 @@
       "limit_domain": "PER_TURN",
       "effects": [
         "EFF_ADD_MARKER:SELF:RELIC:2",
-        "EFF_REGISTER_HOOK:RELIC_GIVE:PHASE_START=>EFF_TRANSFER_MARKER:SELF:TGT:RELIC:1",
-        "EFF_REGISTER_HOOK:RELIC_GIVE_DRAW:PHASE_START=>EFF_DRAW:1:SELF"
+        "EFF_REGISTER_HOOK:RELIC_GIVE:PHASE_START=>EFF_WHEN:turn_owner==self:EFF_TRANSFER_MARKER:SELF:TGT:RELIC:1",
+        "EFF_REGISTER_HOOK:RELIC_GIVE_DRAW:PHASE_START=>EFF_WHEN:turn_owner==self:EFF_DRAW:1:SELF"
       ],
       "card_refs": [],
       "notes": "Dual trigger: the 2 initial RELIC markers fire once at GAME_START; the give+draw hook is PER_TURN in own play phase. Two distinct counters required.",
@@ -444,7 +444,7 @@
         "EFF_REMOVE_MARKER:SELF:WOOD:3",
         "EFF_REMOVE_MARKER:SELF:STONE:3",
         "EFF_ADD_MARKER:SELF:FORT:1",
-        "EFF_REGISTER_HOOK:FORT_DRAW:TURN_START=>EFF_DRAW:1:SELF",
+        "EFF_REGISTER_HOOK:FORT_DRAW:TURN_START=>EFF_WHEN:turn_owner==self && marker(self,FORT)>0:EFF_DRAW:1:SELF",
         "EFF_BRANCH_END"
       ],
       "card_refs": [],
@@ -536,10 +536,10 @@
         "EFF_DRAW:1:SELF",
         "EFF_BRANCH:SNAKE:choice==snake",
         "EFF_ADD_MARKER:TGT:SNAKE_VENOM:3",
-        "EFF_REGISTER_HOOK:SNAKE_TICK:TURN_START=>EFF_REMOVE_MARKER:SELF:SNAKE_VENOM:1",
+        "EFF_REGISTER_HOOK:SNAKE_TICK:TURN_START=>EFF_WHEN:marker(actor,SNAKE_VENOM)>0:EFF_REMOVE_MARKER:ACTOR:SNAKE_VENOM:1",
         "EFF_BRANCH:ELEPHANT:choice==elephant",
         "EFF_ADD_MARKER:TGT:TRAMPLE:1:TWO_TURNS",
-        "EFF_REGISTER_HOOK:TRAMPLE_TICK:TURN_END=>EFF_DAMAGE:1:normal:SELF",
+        "EFF_REGISTER_HOOK:TRAMPLE_TICK:TURN_END=>EFF_WHEN:marker(actor,TRAMPLE)>0:EFF_DAMAGE:1:normal:ACTOR",
         "EFF_BRANCH_END"
       ],
       "card_refs": [],
@@ -630,20 +630,18 @@
       "skill_id": "skill_jiji_conglinzhixin",
       "trigger": "BEFORE_DAMAGE",
       "type": "locked",
-      "condition": "marker(self,JUNGLE_HEART)>0",
+      "condition": "dmg.target==self && marker(self,JUNGLE_HEART)>0",
       "cost": "opt:remove_marker:JUNGLE_HEART:1",
       "limit_domain": "LIMIT_NONE",
       "effects": [
         "EFF_DAMAGE_MOD:1:OUTGOING_STRIKE",
         "EFF_PREVENT_DAMAGE",
-        "EFF_REGISTER_HOOK:JUNGLE_DYING:ON_DYING=>EFF_REMOVE_MARKER:SELF:JUNGLE_HEART:1",
-        "EFF_REGISTER_HOOK:JUNGLE_DYING2:ON_DYING=>EFF_HEAL_TO:1:SELF",
-        "EFF_REGISTER_HOOK:JUNGLE_DYING3:ON_DYING=>EFF_SKIP_TURN:SELF:1"
+        "EFF_REGISTER_HOOK:JUNGLE_DYING:ON_DYING=>EFF_WHEN:pid==self && marker(self,JUNGLE_HEART)>0:EFF_SEQ:EFF_REMOVE_MARKER:SELF:JUNGLE_HEART:1|EFF_HEAL_TO:1:SELF|EFF_SKIP_TURN:SELF:1"
       ],
       "card_refs": [
         "strike"
       ],
-      "notes": "Damage prevention is optional consumption of JUNGLE_HEART; three separate effects all gated by the same marker. Skip applies to self next turn.",
+      "notes": "Damage prevention consumes one JUNGLE_HEART; the ON_DYING last-stand only triggers when the owner is the dying player and still holds a JUNGLE_HEART, then atomically consumes one heart, heals to 1 and skips the next own turn. With zero hearts, dying proceeds to death normally.",
       "extra_triggers": [
         "ON_DYING"
       ]
@@ -721,7 +719,7 @@
       "limit_domain": "LIMIT_NONE",
       "effects": [
         "EFF_ADD_MARKER:SELF:CHANT:1",
-        "EFF_REGISTER_HOOK:CHANT_CLEAR:TURN_END=>EFF_REMOVE_MARKER:SELF:CHANT:ALL"
+        "EFF_REGISTER_HOOK:CHANT_CLEAR:TURN_END=>EFF_WHEN:turn_owner==self:EFF_REMOVE_MARKER:SELF:CHANT:ALL"
       ],
       "card_refs": [],
       "notes": "Must listen to AFTER_USE_CARD only (never AFTER_PLAY_CARD) per prompt 4.3."
@@ -969,7 +967,7 @@
       "skill_id": "skill_yakesi_shengyou",
       "trigger": "ON_DYING",
       "type": "locked",
-      "condition": "cross_card_exists",
+      "condition": "pid==self && cross_card_exists",
       "cost": "remove_marker:CROSS_CARD:1",
       "limit_domain": "LIMIT_NONE",
       "effects": [
@@ -1073,7 +1071,7 @@
       "limit_domain": "LIMIT_NONE",
       "effects": [
         "EFF_TOGGLE_FORM:SELF:JUSTICE",
-        "EFF_REGISTER_HOOK:FORM_SWITCH:AFTER_DAMAGE=>EFF_TOGGLE_FORM:SELF:NEXT"
+        "EFF_REGISTER_HOOK:FORM_SWITCH:AFTER_DAMAGE=>EFF_WHEN:dmg.src==self || dmg.target==self:EFF_TOGGLE_FORM:SELF:NEXT"
       ],
       "card_refs": [],
       "notes": "Form toggles after every damage event where self deals OR receives damage; flag persists in save.",
@@ -1147,8 +1145,6 @@
       "limit_domain": "PER_TURN",
       "effects": [
         "EFF_USE_AS:strike:1:SELF",
-        "EFF_IGNORE_STRIKE_LIMIT",
-        "EFF_IGNORE_DISTANCE",
         "EFF_BRANCH:RANK_A:used.rank==1",
         "EFF_DAMAGE_MOD:1:NEXT_STRIKE",
         "EFF_BRANCH:RANK_FACE:used.rank in (11,12,13)",
@@ -1159,7 +1155,7 @@
         "strike",
         "dodge"
       ],
-      "notes": "Virtual strike must not increment the normal strike counter and ignores distance; rank branch applies to the card used as cost."
+      "notes": "Virtual strike is resolved inside EFF_USE_AS: consumes 1 hand card, builds a synthetic strike from that card's suit/rank, ignores limit/distance only for this one strike, and does not increment the normal strike counter. Ignore-limit/distance exemption is scoped to the converted strike only (no permanent flag). Rank branch applies to the card used as cost."
     },
     {
       "hero_index": 23,
@@ -1168,7 +1164,7 @@
       "skill_id": "skill_kahuang_wangpai",
       "trigger": "BEFORE_PLAY_CARD",
       "type": "locked",
-      "condition": "played.rank==1",
+      "condition": "actor==self && played.rank==1",
       "cost": "none",
       "limit_domain": "LIMIT_NONE",
       "effects": [
@@ -1197,10 +1193,10 @@
       "effects": [
         "EFF_ADD_MARKER:SELF:SPACE:1",
         "EFF_SET_ENV:FROST",
-        "EFF_REGISTER_HOOK:SPACE_CHANGE:TURN_START=>EFF_CHOICE:FROST|BLISS|VOID",
-        "EFF_REGISTER_HOOK:SPACE_FROST:DRAW_PHASE=>EFF_DRAW_MOD:-1:ALL:DRAW",
-        "EFF_REGISTER_HOOK:SPACE_BLISS:PLAY_PHASE=>EFF_BAN_CATEGORY:trick:ALL:THIS_PHASE",
-        "EFF_REGISTER_HOOK:SPACE_VOID:TURN_END=>EFF_DISCARD:1:ALL:HAND"
+        "EFF_REGISTER_HOOK:SPACE_CHANGE:TURN_START=>EFF_WHEN:turn_owner==self:EFF_CHOICE:FROST|BLISS|VOID",
+        "EFF_REGISTER_HOOK:SPACE_FROST:DRAW_PHASE=>EFF_WHEN:space==FROST:EFF_DRAW_MOD:-1:ALL:DRAW",
+        "EFF_REGISTER_HOOK:SPACE_BLISS:PLAY_PHASE=>EFF_WHEN:space==BLISS:EFF_BAN_CATEGORY:trick:ALL:THIS_PHASE",
+        "EFF_REGISTER_HOOK:SPACE_VOID:TURN_END=>EFF_WHEN:space==VOID:EFF_DISCARD:1:ALL:HAND"
       ],
       "card_refs": [],
       "notes": "Initial FROST env is GAME_START; subsequent env switch is PER_TURN at own TURN_START. Only one env active at a time; env hooks must be globally broadcast, not per-card.",
@@ -1501,7 +1497,7 @@
       "skill_id": "skill_jiesen_mengjing",
       "trigger": "PHASE_START",
       "type": "normal",
-      "condition": "phase==play",
+      "condition": "phase==play && turn_owner==self",
       "cost": "discard_hand:1",
       "limit_domain": "PER_TURN",
       "effects": [
@@ -1527,7 +1523,7 @@
       "skill_id": "skill_jiesen_mengyan",
       "trigger": "PHASE_START",
       "type": "ultimate",
-      "condition": "phase==play",
+      "condition": "phase==play && turn_owner==self",
       "cost": "none",
       "limit_domain": "PER_GAME",
       "effects": [
@@ -1734,7 +1730,7 @@
         "EFF_BRANCH:SPADE:judge.suit==spade",
         "EFF_GRANT_SKILL:SELF:SKILL_JIELUN_KUAISU_BAQIANG:UNTIL_NEXT_DAMAGE",
         "EFF_BRANCH_END",
-        "EFF_REGISTER_HOOK:PREDESTINE_EXPIRE:AFTER_DAMAGE=>EFF_LOSE_SKILL:SELF:GRANTED_BY_PREDESTINE"
+        "EFF_REGISTER_HOOK:PREDESTINE_EXPIRE:AFTER_DAMAGE=>EFF_WHEN:dmg.target==self:EFF_LOSE_SKILL:SELF:GRANTED_BY_PREDESTINE"
       ],
       "card_refs": [
         "strike",
@@ -1837,7 +1833,7 @@
       "cost": "none",
       "limit_domain": "LIMIT_NONE",
       "effects": [
-        "EFF_REGISTER_HOOK:NAVY_JUSTICE:TURN_END=>EFF_DISCARD:1:SRC:HAND"
+        "EFF_REGISTER_HOOK:NAVY_JUSTICE:TURN_END=>EFF_RETRIB_DISCARD"
       ],
       "card_refs": [],
       "notes": "Scheduled discard fires at the damage source TURN_END (if still alive); no per-round cap in source.",
@@ -1857,20 +1853,11 @@
       "limit_domain": "LIMIT_NONE",
       "effects": [
         "EFF_CHOICE:BOUNTY|INTEL|BLOOD_DEBT",
-        "EFF_SET_FLAG:SELF:MAIL_PENDING:TGT|SRC|CHOICE",
-        "EFF_REGISTER_HOOK:MAIL_RESOLVE:TURN_END=>EFF_RESOLVE_MAIL",
-        "EFF_BRANCH:BOUNTY:mail_choice==bounty",
-        "EFF_TAKE_CARD:1:SELF:SRC:ANY",
-        "EFF_BRANCH:INTEL:mail_choice==intel",
-        "EFF_DRAW:2:SELF",
-        "EFF_BRANCH:BLOOD_DEBT:mail_choice==blood_debt",
-        "EFF_CHOICE:HEAL1|DAMAGE_SRC1",
-        "EFF_WHEN:chosen==heal1:EFF_HEAL:1:SELF",
-        "EFF_WHEN:chosen==damage_src1:EFF_DAMAGE:1:normal:SRC",
-        "EFF_BRANCH_END"
+        "EFF_RECORD_MAIL:SELF",
+        "EFF_REGISTER_HOOK:MAIL_RESOLVE:TURN_END=>EFF_WHEN:turn_owner==self:EFF_RESOLVE_MAIL"
       ],
       "card_refs": [],
-      "notes": "Deferred interactive state: choose at damage time, resolve only if no further damage before own next turn end; any new damage cancels and re-opens the choice with the new source. All branches must execute inside MAIL_RESOLVE.",
+      "notes": "Deferred interactive state: choose at damage time and record source + choice; any new damage cancels the old mail and reopens with the new source. Resolve at own turn end via MAIL_RESOLVE: BOUNTY takes 1 any card from source (invalid if source dead), INTEL draws 2, BLOOD_DEBT heals 1 if wounded else deals 1 to source (invalid if source dead). All branches execute inside MAIL_RESOLVE.",
       "extra_triggers": [
         "TURN_END"
       ]
@@ -2095,7 +2082,7 @@
     "EFF_HEAL": "EFF_HEAL:<N|AMOUNT>[:<TGT>] | heal TGT by N; AMOUNT means equal to the prevented heal amount; capped at max HP.",
     "EFF_HEAL_TO": "EFF_HEAL_TO:<N>:<TGT> | set TGT HP to at least N (used for dying recovery to 1).",
     "EFF_HEAL_FULL": "EFF_HEAL_FULL:<TGT> | heal TGT to full max HP.",
-    "EFF_HEAL_DISTRIBUTE": "EFF_HEAL_DISTRIBUTE:<TOTAL|ALIVE_COUNT>:<MAX_PER_TARGET> | interactive HP distribution prompt 5.5-3; TOTAL=ALIVE_COUNT means sum equals alive player count; each target capped at MAX_PER_TARGET.",
+    "EFF_HEAL_DISTRIBUTE": "EFF_HEAL_DISTRIBUTE:<TOTAL|ALIVE_COUNT>:<MAX_PER_TARGET> | HP distribution 5.5-3; TOTAL=ALIVE_COUNT means sum equals alive player count; each target capped at MAX_PER_TARGET. Headless/AI: deterministically favors the most wounded, never exceeding maxHp.",
     "EFF_LOSE_HP": "EFF_LOSE_HP:<N>[:<TGT>] | lose N HP directly; not a damage event (no dodge, no heal request, no damage triggers).",
     "EFF_SET_HP": "EFF_SET_HP:<N|MIN_ALIVE_HP>:<TGT> | atomically set TGT HP to N (or minimum alive HP) and broadcast one HP-change event.",
     "EFF_MAX_HP_MOD": "EFF_MAX_HP_MOD:<DELTA>[:<TGT>] | change TGT max HP by DELTA and clamp current HP.",
@@ -2129,7 +2116,8 @@
     "EFF_ADD_TARGET": "EFF_ADD_TARGET:<PSEUDO_ID>:<CARD_KEY>:<FLAGS> | expose a pseudo-target (e.g. BOSS) to CARD_KEY with FLAGS (IGNORE_DISTANCE).",
     "EFF_SET_ENV": "EFF_SET_ENV:<ENV_ID> | activate the single global environment ENV_ID (FROST|BLISS|VOID|SPACE|MOON|MARS) and enable its registered hooks.",
     "EFF_REDIRECT_TARGET": "EFF_REDIRECT_TARGET:<NEW_CONTROLLER> | override the target selection of the current card to a target chosen by NEW_CONTROLLER.",
-    "EFF_RESOLVE_MAIL": "EFF_RESOLVE_MAIL | resolve the pending mail choice using stored MAIL_PENDING state (used as a hook body in songxin).",
+    "EFF_RECORD_MAIL": "EFF_RECORD_MAIL:<SELF> | record damage source and current CHOICE into pending mail state; a later damage overwrites the old mail with the new source/choice (used by 送信).",
+    "EFF_RESOLVE_MAIL": "EFF_RESOLVE_MAIL | resolve the pending mail recorded by EFF_RECORD_MAIL at own turn end (hook body in songxin). No-op if no pending mail; BOUNTY/DEBT branches downgrade to inactive when source is dead, INTEL still draws 2.",
     "EFF_JUDGE": "EFF_JUDGE:<N>[:<TGT>] | perform N judgment(s) for TGT and broadcast BEFORE_JUDGE / ON_JUDGE_REVEAL / BEFORE_JUDGE_EFFECT / AFTER_JUDGE.",
     "EFF_JUDGE_MODIFY": "EFF_JUDGE_MODIFY:<MODE> | modify the effective judge result at BEFORE_JUDGE_EFFECT: REPLACE_WITH_PLAYED_CARD | REDRAW | OVERRIDE_SUIT_RANK_WITH_PLAYED_CARD (prompt 5.5-2)."
   },

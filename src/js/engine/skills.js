@@ -95,9 +95,9 @@ function stripOuterParens(s) {
     var t = String(token).trim();
     if (t === 'self' || t === 'owner') return owner;
     if (t === 'nil' || t === 'null' || t === 'none') return null;
-    if (t === 'tgt' || t === 'target') return ctx.target != null ? ctx.target : owner;
+    if (t === 'tgt' || t === 'target' || t === 'dmg.target') return ctx.target != null ? ctx.target : owner;
     if (t === 'actor') return ctx.actor != null ? ctx.actor : owner;
-    if (t === 'src' || t === 'source') return ctx.source != null ? ctx.source : null;
+    if (t === 'src' || t === 'source' || t === 'dmg.src' || t === 'dmg.source') return ctx.source != null ? ctx.source : null;
     if (/^\d+$/.test(t)) return Number(t);
     return resolveWho(t, g, api, owner, ctx);
   }
@@ -159,14 +159,21 @@ function stripOuterParens(s) {
     expr = String(expr).trim();
     if (!expr) return true;
     ctx = ctx || {};
-    if (expr === 'outside_turn') return g.current !== owner;
+    if (expr === 'outside_turn') {
+      // “回合外”指这张牌的使用者不在自己的回合（响应牌/他人回合出牌），不是“当前不是技能拥有者回合”
+      var outActor = ctx.actor != null ? ctx.actor : (ctx.pid != null ? ctx.pid : (ctx.src != null ? ctx.src : owner));
+      return g.current !== Number(outActor);
+    }
     var ors = splitTop(expr, '||');
     if (ors.length > 1) return ors.some(function (s) { return evalCond(s, g, api, owner, ctx); });
     var ands = splitTop(expr, '&&');
     if (ands.length > 1) return ands.every(function (s) { return evalCond(s, g, api, owner, ctx); });
     var s = stripOuterParens(expr);
     if (s === 'always') return true;
-    if (s === 'outside_turn') return g.current !== owner;
+    if (s === 'outside_turn') {
+      var outActor2 = ctx.actor != null ? ctx.actor : (ctx.pid != null ? ctx.pid : (ctx.src != null ? ctx.src : owner));
+      return g.current !== Number(outActor2);
+    }
     if (s.charAt(0) === '!' && s.charAt(1) !== '=') return !evalCond(s.slice(1), g, api, owner, ctx);
     var p = g.players[owner];
     var m, who, actual, rhs;
@@ -175,6 +182,13 @@ function stripOuterParens(s) {
     if (s === 'turn_owner==other' || s === 'turn_owner!=self') return g.current !== owner;
     if (s === 'turn_owner==actor') return ctx.actor != null && g.current === ctx.actor;
     if (s === 'turn_owner==partner') return p && p.flags && p.flags.PARTNER != null && g.current === Number(p.flags.PARTNER);
+    // Dying / death event subject seat check (pid is the event ctx.pid)
+    if (s === 'pid==self') return ctx.pid != null && Number(ctx.pid) === Number(owner);
+    if (s === 'pid!=self') return ctx.pid == null || Number(ctx.pid) !== Number(owner);
+    if (s === 'pid==partner') return p && p.flags && p.flags.PARTNER != null && ctx.pid != null && Number(ctx.pid) === Number(p.flags.PARTNER);
+    if (s === 'pid==actor') return ctx.pid != null && ctx.actor != null && Number(ctx.pid) === Number(ctx.actor);
+    if (s.indexOf('space==') === 0) return g.flags.space === s.split('==')[1];
+    if (s.indexOf('env==') === 0) return g.flags.env === s.split('==')[1];
 
     // ---------- 牌面属性（card / played / used / judge / dmg_card） ----------
     if ((m = /^(card|played|used|judge|dmg_card)\.(sub_type|category)==(\w+)$/.exec(s))) {
@@ -263,7 +277,14 @@ function stripOuterParens(s) {
     if ((m = /^used\(([\w_]+)\)$/.exec(s))) {
       return !!(g.flags.everUsedSkills && g.flags.everUsedSkills[owner] && g.flags.everUsedSkills[owner][m[1]]);
     }
-    if (s === 'used_last_turn') return !!(g.flags.usedLastTurn && g.flags.usedLastTurn[owner]);
+    if (s === 'used_last_turn') {
+      // Record the owner's own turn on which the skill actually fired; avoids the
+      // old playedTurn heuristic (stays 0 when the play phase is skipped, allowing reuse).
+      var lsid = ctx.skill_id || '';
+      var lastRec = g.flags.lastSkillTurn && g.flags.lastSkillTurn[owner] ? g.flags.lastSkillTurn[owner][lsid] : null;
+      var tc = Number((g.flags.turnCount && g.flags.turnCount[owner]) || 0);
+      return lastRec != null && (tc - Number(lastRec)) <= 1;
+    }
     if ((m = /^used_all_options\(([\w_]+)\)$/.exec(s))) return allOptionsUsed(g, m[1]);
     if (s === 'all_7_paradoxes_used') return allOptionsUsed(g, 'skill_aiersi_beilun');
     if ((m = /^chosen_sequence\s*==\s*(.+)$/.exec(s))) {
@@ -328,8 +349,8 @@ function stripOuterParens(s) {
       var jo = ctx.pid != null && ctx.pid === condWho(m[2], g, api, owner, ctx);
       return m[1] === '==' ? jo : !jo;
     }
-    // 通用角色比较（actor!=self / src==self / target==tgt 等）
-    if ((m = /^(actor|src|source|target|owner)\s*(==|!=)\s*(\w+)$/.exec(s))) {
+    // Generic seat comparison (actor!=self / src==self / target==tgt / dmg.src==self ...)
+    if ((m = /^(?:dmg\.)?(actor|src|source|target|owner)\s*(==|!=)\s*(\w+)$/.exec(s))) {
       var left = condWho(m[1], g, api, owner, ctx);
       var right = condWho(m[3], g, api, owner, ctx);
       var eq = left != null && right != null && Number(left) === Number(right);
@@ -360,6 +381,7 @@ function stripOuterParens(s) {
     return out;
   }
   Skills.evalCond = evalCond;
+  Skills.markSkillUsed = markSkillUsed;
 
   // -------------------------------------------------------------------------
   // Registry construction
@@ -491,7 +513,7 @@ function stripOuterParens(s) {
     'sg_zhugeliang_2': { timing: 'BECOME_TARGET', fn: function (g, api, o, c) {
       if (c.card_def && c.card_def.sub_type === 'strike' && c.target === o && g.players[o].hand.length === 0) c.intercept = true;
     }},
-    'sg_zhangfei_1': { timing: 'GAME_START', fn: function (g, api, o) { g.flags.ignoreStrikeLimit[o] = true; }},
+    'sg_zhangfei_1': { timing: 'GAME_START', fn: function (g, api, o) { g.flags.permIgnoreStrikeLimit[o] = true; }},
     'sg_xiahoudun_1': { timing: 'AFTER_DAMAGE', fn: function (g, api, o, c) {
       if (c.target === o && c.source != null && c.source !== o) api.damage(c.source, 1, o, null, { damage_type: 'normal' });
     }},
@@ -953,6 +975,10 @@ function stripOuterParens(s) {
     g.flags.usedSkills = g.flags.usedSkills || {};
     g.flags.usedSkills[owner] = g.flags.usedSkills[owner] || {};
     g.flags.usedSkills[owner][sid] = true;
+    g.flags.lastSkillTurn = g.flags.lastSkillTurn || {};
+    g.flags.lastSkillTurn[owner] = g.flags.lastSkillTurn[owner] || {};
+    var tc = g.flags.turnCount && g.flags.turnCount[owner] != null ? g.flags.turnCount[owner] : (g.flags.turnSerial || 0);
+    g.flags.lastSkillTurn[owner][sid] = tc;
   }
   function payCost(g, api, owner, spec, ctx) {
     var cost = String(spec.cost || 'none');
@@ -1156,6 +1182,14 @@ function stripOuterParens(s) {
                         dueRound: g.round + num(when, 1), skill_id: ctx.skill_id });
       return true;
     }
+    if (op === 'EFF_SEQ') {
+      // Atomic sequence: run sub-effects in order within the same trigger; sub-effects may
+      // still contain colons, separated by '|'.
+  parts.slice(1).join(':').split('|').forEach(function (sub) {
+        if (sub && String(sub).trim()) execExpr(String(sub).trim(), g, api, owner, ctx, reg);
+      });
+      return true;
+    }
     if (op === 'EFF_BRANCH') {
       ctx.branch_active = evalCond(parts.slice(2).join(':'), g, api, owner, ctx);
       ctx.branch_tag = parts[1];
@@ -1282,6 +1316,16 @@ function stripOuterParens(s) {
       });
       return true;
     },
+    EFF_RETRIB_DISCARD: function (p, g, api, owner, ctx) {
+      // Navy justice: the last player who damaged the owner discards one hand card at turn end
+      var src = g.flags.lastSrcByTarget && g.flags.lastSrcByTarget[owner];
+      if (src == null || Number(src) === Number(owner)) return true;
+      var sp = g.players[src];
+      if (!sp || sp.dead) return true;
+      if (sp.hand.length) api.discardFromHand(src, sp.hand[0].card_id);
+      delete g.flags.lastSrcByTarget[owner];
+      return true;
+    },
     EFF_SHOW_HAND: function (p, g, api, owner, ctx) {
       var shownAll = [];
       forEachTarget(p[2] || 'SELF', g, api, owner, ctx, function (id) {
@@ -1361,9 +1405,88 @@ function stripOuterParens(s) {
       return true;
     },
     EFF_USE_AS: function (p, g, api, owner, ctx) {
-      var key = p[1], tgt = resolveWho(p[3], g, api, owner, ctx);
-      var d = Core.Data.cardByKey[key];
-      if (d) api.ruleLog('USE_AS', { src: owner, dst: tgt, by: 'key:' + key });
+      var key = p[1];
+      // 兼容两种写法：EFF_USE_AS:<key>:<n>:<who> 与 EFF_USE_AS:<key>:<who>（省略 n，默认 1）
+      var nTok = p[2], whoTok = p[3];
+      var WHO_RE = /^SELF|TGT|ACTOR|PARTNER|ALL_OTHER|SRC|OTHER$/;
+      if (whoTok == null && nTok && WHO_RE.test(nTok)) { whoTok = nTok; nTok = '1'; }
+      var pHand = g.players[owner].hand;
+      if (!pHand || !pHand.length) return true;
+
+      // 目标列表：ALL_OTHER → 全体存活他人；SELF 表示“自己转化”，开火/决斗目标取技能选定目标；其余解析单人
+      function listTargets() {
+        if (whoTok === 'ALL_OTHER') {
+          var out = [];
+          for (var i = 0; i < g.players.length; i++) if (i !== owner && g.players[i] && !g.players[i].dead) out.push(i);
+          return out;
+        }
+        var t;
+        if (whoTok === 'SELF') {
+          t = (ctx.targets && ctx.targets[0] != null) ? ctx.targets[0] :
+            (g.players.some(function (x, i) { return i !== owner && !x.dead; }) ? null : owner);
+          if (t == null) { for (var k = 0; k < g.players.length; k++) if (k !== owner && !g.players[k].dead) { t = k; break; } }
+        } else {
+          t = whoTok ? resolveWho(whoTok, g, api, owner, ctx) : owner;
+        }
+        return (t != null && g.players[t] && !g.players[t].dead) ? [t] : [];
+      }
+      var targets = listTargets();
+
+      // 素材手牌：优先 UI 勾选的牌，否则取最左一张；消耗进弃牌堆
+      var picked = ctx && ctx.choose && ctx.choose.cards && ctx.choose.cards[0];
+      var mat = picked ? pHand.filter(function (c) { return c.card_id === picked; })[0] : pHand[0];
+      if (!mat) return true;
+      var baseDef = Core.Data.cardByKey[key] || Core.Data.cardByKey['strike'];
+      var matDef = api.defOf(mat) || {};
+      var synth = {
+        card_id: '__useas_' + ((g._useasSeq = (g._useasSeq || 0) + 1)),
+        key: baseDef && baseDef.key, name_key: baseDef && baseDef.name_key,
+        suit: matDef.suit, color: matDef.color, rank: matDef.rank, rank_label: matDef.rank_label,
+        virtual: true, converted: true
+      };
+      // 后续 RANK_A / RANK_FACE / suit 分支从 ctx.card 读取素材牌属性
+      ctx.card = synth; ctx.card_def = baseDef; ctx.def = baseDef;
+
+      if (key === 'heal') {
+        var n = num(nTok, 1);
+        targets.forEach(function (t) { api.heal(t, n); });
+        api.removeHandCard(owner, mat.card_id); g.discard.push(mat);
+        api.ruleLog('USE_AS', { src: owner, dst: targets[0], by: 'key:' + key });
+        return true;
+      }
+
+      if (key === 'equip') {
+        // 素材本身就是装备牌：在自己手牌里找一张装备直接装备
+        var eqCard = pHand.filter(function (c) { var d = api.defOf(c); return d && d.category === 'equip'; })[0];
+        if (eqCard) {
+          g.players[owner].hand.splice(pHand.indexOf(eqCard), 1);
+          api.equip(owner, eqCard);
+          api.ruleLog('USE_AS', { src: owner, by: 'key:' + key });
+        }
+        return true;
+      }
+
+      // strike / duel：消耗素材，合成对应牌后走 Cards.use 真实结算
+      api.removeHandCard(owner, mat.card_id); g.discard.push(mat);
+      if (key === 'strike') {
+        // 本次合成开火豁免次数/距离：仅作用于这一次，结算前后快照恢复，不计入普通开火计数
+        var snapLimit = g.flags.ignoreStrikeLimit[owner];
+        var snapDist = g.flags.ignoreDistance[owner];
+        var snapUsed = g.flags.strikeUsed[owner] || 0;
+        g.flags.ignoreStrikeLimit[owner] = true;
+        g.flags.ignoreDistance[owner] = true;
+        targets.forEach(function (t) {
+          if (g.players[t] && !g.players[t].dead && QBS.Cards) QBS.Cards.use(g, api, synth, owner, [t], { useAs: true });
+        });
+        g.flags.strikeUsed[owner] = snapUsed; // 合成开火不占用普通开火次数
+        g.flags.ignoreStrikeLimit[owner] = snapLimit;
+        g.flags.ignoreDistance[owner] = snapDist;
+      } else {
+        targets.forEach(function (t) {
+          if (g.players[t] && !g.players[t].dead && QBS.Cards) QBS.Cards.use(g, api, synth, owner, [t], { useAs: true });
+        });
+      }
+      api.ruleLog('USE_AS', { src: owner, dst: targets[0], by: 'key:' + key });
       return true;
     },
     EFF_FORCE_USE: function (p, g, api, owner, ctx) {
@@ -1520,7 +1643,26 @@ function stripOuterParens(s) {
       });
       return true;
     },
-    EFF_HEAL_DISTRIBUTE: function () { return true; },
+    EFF_HEAL_DISTRIBUTE: function (p, g, api, owner, ctx) {
+      // EFF_HEAL_DISTRIBUTE:<TOTAL|ALIVE_COUNT>:<MAX_PER_TARGET>
+      // 总回复点数 = 存活角色数（ALIVE_COUNT）或指定点数；每人至多 MAX_PER_TARGET，不超体力上限。
+      // headless/AI 确定性分配：优先最受伤的角色，避免交互卡死。
+      var totalTok = p[1] || 'ALIVE_COUNT';
+      var maxPer = num(p[2], 2);
+      var alive = g.players.map(function (pl, idx) { return { id: idx, pl: pl }; })
+        .filter(function (x) { return !x.pl.dead; });
+      var total = totalTok === 'ALIVE_COUNT' ? alive.length : num(totalTok, alive.length);
+      var order = alive.sort(function (a, b) { return a.pl.hp - b.pl.hp; });
+      var remaining = total;
+      order.forEach(function (x) {
+        if (remaining <= 0) return;
+        var need = x.pl.maxHp - x.pl.hp;
+        if (need <= 0) return;
+        var give = Math.min(maxPer, need, remaining);
+        if (give > 0) { api.heal(x.id, give); remaining -= give; }
+      });
+      return true;
+    },
     EFF_LOSE_HP: function (p, g, api, owner, ctx) {
       var n = num(p[1], 1);
       forEachTarget(p[2] || 'SELF', g, api, owner, ctx, function (id) {
@@ -1649,6 +1791,9 @@ function stripOuterParens(s) {
       var id = resolveWho(p[1], g, api, owner, ctx);
       var cur = g.players[id].flags.FORM || 'justice';
       g.players[id].flags.FORM = (p[2] === 'NEXT') ? (cur === 'justice' ? 'dark' : 'justice') : String(p[2]).toLowerCase();
+      // 形态切换：清除该角色回合级的无视开火次数/距离（正义形态专属豁免不再残留到黑暗形态）
+      g.flags.ignoreStrikeLimit[id] = false;
+      g.flags.ignoreDistance[id] = false;
       return true;
     },
     EFF_GRANT_SKILL: function (p, g, api, owner, ctx) {
@@ -1705,17 +1850,27 @@ function stripOuterParens(s) {
     },
     EFF_IMMUNE: function (p, g, api, owner, ctx) {
       var flag = p[1];
+      var dur = p[3];
       forEachTarget(p[2] || 'SELF', g, api, owner, ctx, function (id) {
         api.addMarker(g.players[id], 'IMMUNE_' + flag, true);
         if (flag === 'ALL_DAMAGE') g.flags.immuneDamage[id] = true;
         if (flag === 'CHAIN') g.flags.immuneChain[id] = true;
         if (flag === 'FLIP') g.flags.immuneFlip[id] = true;
+        // Transient immunity (until own next turn start) is registered for expiry cleanup;
+        // permanent immunity granted by locked skills carries no duration and is untouched.
+        if (dur === 'UNTIL_NEXT_TURN_START') {
+          g.flags.transientImmune = g.flags.transientImmune || {};
+          g.flags.transientImmune[id] = g.flags.transientImmune[id] || {};
+          g.flags.transientImmune[id][flag] = true;
+        }
       });
       return true;
     },
     EFF_IGNORE_STRIKE_LIMIT: function (p, g, api, owner, ctx) {
-      var id = p[1] ? resolveWho(p[1], g, api, owner, ctx) : owner;
-      g.flags.ignoreStrikeLimit[id] = true;
+      var id = p[1] && /^SELF|TGT|ACTOR|PARTNER|ALL_OTHER|SRC$/.test(p[1]) ? resolveWho(p[1], g, api, owner, ctx) : owner;
+      var dur = p[1] && !/^SELF|TGT|ACTOR|PARTNER|ALL_OTHER|SRC$/.test(p[1]) ? p[1] : p[2];
+      if (dur === 'PERM') { g.flags.permIgnoreStrikeLimit[id] = true; }
+      else { g.flags.ignoreStrikeLimit[id] = true; } // PER_TURN / UNTIL_NEXT_TURN_START / 缺省：回合级
       return true;
     },
     EFF_STRIKE_LIMIT_MOD: function (p, g, api, owner, ctx) {
@@ -1743,8 +1898,11 @@ function stripOuterParens(s) {
       return true;
     },
     EFF_IGNORE_DISTANCE: function (p, g, api, owner, ctx) {
-      var id = p[1] ? resolveWho(p[1], g, api, owner, ctx) : owner;
-      g.flags.ignoreDistance[id] = true;
+      var whoTok = p[1] && /^SELF|TGT|ACTOR|PARTNER|ALL_OTHER|SRC$/.test(p[1]) ? p[1] : null;
+      var id = whoTok ? resolveWho(whoTok, g, api, owner, ctx) : owner;
+      var dur = whoTok ? p[2] : p[1];
+      if (dur === 'PERM') { g.flags.permIgnoreDistance[id] = true; }
+      else { g.flags.ignoreDistance[id] = true; } // PER_TURN / UNTIL_NEXT_TURN_START / 缺省：回合级
       return true;
     },
     EFF_EXTRA_TARGET: function () { return true; },
@@ -1755,7 +1913,38 @@ function stripOuterParens(s) {
       return true;
     },
     EFF_REDIRECT_TARGET: function () { return true; },
-    EFF_RESOLVE_MAIL: function () { return true; },
+    EFF_RECORD_MAIL: function (p, g, api, owner, ctx) {
+      // 送信：受伤时记录伤害来源与当前选择；若再次受伤，取消旧邮件并用新来源/新选择覆盖
+      var choice = String(ctx.choice || ctx.chosen || '').toLowerCase();
+      g.flags.mail = g.flags.mail || {};
+      g.flags.mail[owner] = {
+        source: ctx.source != null ? ctx.source : null,
+        choice: choice
+      };
+      return true;
+    },
+    EFF_RESOLVE_MAIL: function (p, g, api, owner, ctx) {
+      // 送信：到自己回合结束时结算待办邮件。钩子外层已守卫 turn_owner==self；此处再校验存在待办邮件。
+      g.flags.mail = g.flags.mail || {};
+      var m = g.flags.mail[owner];
+      if (!m) return true;
+      var src = m.source;
+      var srcAlive = src != null && g.players[src] && !g.players[src].dead;
+      var me = g.players[owner];
+      if (m.choice === 'bounty') {
+        // 悬赏：从来源处拿 1 张任意牌；来源已阵亡则该分支无效（降级）
+        if (srcAlive) moveZoneCards('1', 'ANY', g, api, owner, ctx, src, owner);
+      } else if (m.choice === 'intel') {
+        // 情报：摸 2 张，与来源是否存活无关
+        api.draw(owner, 2);
+      } else if (m.choice === 'blood_debt') {
+        // 血债：自身受伤则回复 1；满血则对来源造成 1 点伤害（来源已阵亡则该分支无效）
+        if (me.hp < me.maxHp) api.heal(owner, 1);
+        else if (srcAlive) api.damage(src, 1, owner, null, { damage_type: 'normal', by: 'skill:' + (ctx.skill_id || '') });
+      }
+      delete g.flags.mail[owner];
+      return true;
+    },
     EFF_JUDGE: function (p, g, api, owner, ctx) {
       var n = num(p[1], 1);
       forEachTarget(p[2] || 'SELF', g, api, owner, ctx, function (id) {

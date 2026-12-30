@@ -17,6 +17,7 @@
 
   var root = (typeof globalThis !== 'undefined' ? globalThis : null);
   var game = null;
+  var aiMemory = null; // v1.0.23：本局 AI 的公开行为观察记忆（每局重置，不读隐藏身份）
   var selfSlot = 0;
   var level = 2;
   var speed = 600;
@@ -267,6 +268,11 @@
       pushTimeline('discardCard', dcLine, { actor: payload.source, target: payload.pid });
     }));
     unbindEvents.push(g.on('ruleLog', function (p) {
+      // v1.0.23：AI 只从公开规则事件里做行为观察（攻击/治疗/给牌主公），不读取隐藏身份
+      if (aiMemory && QBS.AI && typeof QBS.AI.observe === 'function') {
+        try { QBS.AI.observe(aiMemory, (p && p.event) || '', (p && p.data) || {}, g.getState ? g.getState() : null); }
+        catch (e) { console.warn('[AI] observe', e && e.message); }
+      }
       if (!p || !p.data) return;
       if (QBS.ActionFX) {
         try { QBS.ActionFX.captureLog(p.event, p, null); }
@@ -543,7 +549,8 @@
       renderNow(); return;
     }
     var state = game.getState(pid);
-    var action = QBS.AI.aiDecide(state, pid, level);
+    if (aiMemory) aiMemory.round = state.round || (game.raw && game.raw.round) || 1;
+    var action = QBS.AI.aiDecide(state, pid, level, aiMemory);
     if (!action) { schedule(loop, 400); return; }
     game.step(action);
     aiFxSettled = false;
@@ -597,6 +604,11 @@
       seed: opts.seed, selfSlot: selfSlot,
       humanHeroId: opts.heroId || opts.humanHeroId, heroIds: opts.heroIds
     });
+    aiMemory = (QBS.AI && typeof QBS.AI.createMemory === 'function') ? QBS.AI.createMemory() : null;
+    if (aiMemory) {
+      aiMemory.lordSeat = game.raw.lordSeat >= 0 ? game.raw.lordSeat : null;
+      aiMemory.round = 1;
+    }
     QBS.UIState = { selectedUid: null, targetPid: null, singleTarget: false, selectedDiscard: [], detail: null, pendingSelectUid: null };
     var selfHero = game.raw.players[selfSlot] && game.raw.players[selfSlot].heroId;
     if (selfHero) QBS.UIState.activeHeroId = selfHero;

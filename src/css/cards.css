@@ -351,3 +351,20 @@
 .tall-card.game-card.no-art .game-rank,
 .tall-card.game-card.no-art .game-effect { display: none; }
 .detail-card.type-basic, .detail-card.type-trick, .detail-card.type-equip { --hero-accent: var(--gem-color); }
+
+/* ============================================================
+   v1.0.23 · 牌面角标 / 花色点数可读性与类型徽标对比度收尾
+   ============================================================ */
+.card .card-suit, .card .card-rank, .card .card-name {
+  text-shadow: 0 1px 2px rgba(0,0,0,.92), 0 0 6px rgba(0,0,0,.55);
+}
+.card .card-suit.red, .card .card-rank.red { color: #FF9A96; }
+.card .card-suit.black, .card .card-rank.black { color: #F0F1F6; }
+.card .card-range, .card .card-armor-badge, .card .card-mount-badge, .card .card-element {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 1px 2px rgba(0,0,0,.35);
+  letter-spacing: .02em;
+}
+/* 锦囊 / 装备 / 基本牌类型角标在浅色卡面上也保持描边 */
+.card .card-badge { box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+/* 手牌悬停时牌名与角标提亮 */
+.hand-card:hover .card-name, .hand-card:hover .card-suit, .hand-card:hover .card-rank { filter: brightness(1.06); }

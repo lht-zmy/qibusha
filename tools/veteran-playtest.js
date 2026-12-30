@@ -34,7 +34,7 @@ const ANOMALY_TYPES = ['SKILL_NO_EFFECT', 'ILLEGAL_ACTION', 'LIMIT_EXCEEDED',
 const stats = {
   generatedAt: new Date().toISOString(), tag: TAG, gamesPerMode: GAMES,
   modes: {}, anomalies: {}, samples: [], heroStats: {}, seedBase: 910000 + SEED_OFFSET,
-  skillTriggers: {}, skillAnomalies: {}, recent: []
+  skillTriggers: {}, skillAnomalies: {}, recent: [], unfinishedSamples: []
 };
 MODES.forEach(m => { stats.modes[m] = { games: 0, steps: 0, unfinished: 0, factions: {}, anomalies: {} }; });
 Core.Data.heroes.forEach(h => {
@@ -43,9 +43,9 @@ Core.Data.heroes.forEach(h => {
     configRating: (META_BY_ID[h.id] || {}).rating || '—',
     configStats: (META_BY_ID[h.id] || {}).stats || {},
     configBasis: (META_BY_ID[h.id] || {}).rating_basis || '',
-    byMode: { identity5: { games: 0, wins: 0, byRole: {} },
-              identity8: { games: 0, wins: 0, byRole: {} },
-              total: { games: 0, wins: 0, byRole: {} } }
+    byMode: { identity5: { games: 0, wins: 0, deaths: 0, byRole: {} },
+              identity8: { games: 0, wins: 0, deaths: 0, byRole: {} },
+              total: { games: 0, wins: 0, deaths: 0, byRole: {} } }
   };
 });
 
@@ -97,7 +97,7 @@ function runOne(mode, seed, gameIndex) {
   const roles = Rng.assignIdentities(labels, seed, seatCount);
   const heroIds = Veteran.pickHeroes(roles, seatCount, gameIndex, Core.Data.heroes);
   const g = Core.newGame({ mode, seed, heroIds });
-  const memory = Veteran.createMemory();
+  const memory = Veteran.createMemory(seed);
   memory.lordSeat = roles.indexOf('lord');
   const logs = [];
   // v1.0.20：最后 N 局录时间线（回放用）；QBS_FULLSTATS=1 时全部对局累计座位级数据（AI 战绩统计用）
@@ -228,6 +228,24 @@ function runOne(mode, seed, gameIndex) {
     stats.skillTriggers[sid].phases.GAME_START = (stats.skillTriggers[sid].phases.GAME_START || 0) + fired[sid];
   }
   const fin = g.getState();
+  if (!fin.gameOver) {
+    const upid = g.raw.pending ? g.raw.pending.pid : g.raw.current;
+    const ustate = g.getState(upid);
+    const sample = {
+      mode: mode, seed: seed, steps: steps, round: g.raw.round,
+      current: g.raw.current, phase: g.raw.phase,
+      pending: g.raw.pending ? { type: g.raw.pending.type, pid: g.raw.pending.pid, need: g.raw.pending.need } : null,
+      heroIds: g.raw.players.map(p => p.heroId + ':' + p.role + ':' + p.hp + ':' + (p.dead ? 'dead' : 'alive')),
+      legal: (ustate && ustate.legal ? ustate.legal : []).slice(0, 6).map(a => a.type + ':' + (a.cardUid || a.skillId || '')),
+      logs: logs.slice(-8)
+    };
+    if (!stats.unfinishedSamples) stats.unfinishedSamples = [];
+    if (stats.unfinishedSamples.length < 30) stats.unfinishedSamples.push(sample);
+    if (process.env.QBS_STOP_UNFINISHED && stats.unfinishedSamples.length >= Number(process.env.QBS_STOP_UNFINISHED)) {
+      console.log('[unfinished-sample] ' + JSON.stringify(sample));
+      process.exit(0);
+    }
+  }
   const faction = fin.winnerFaction ? String(fin.winnerFaction).toLowerCase() : 'draw';
   stats.modes[mode].games++;
   stats.modes[mode].steps += steps;
@@ -241,6 +259,7 @@ function runOne(mode, seed, gameIndex) {
     for (const scope of [hs.byMode[mode], hs.byMode.total]) {
       scope.games++;
       if (won) scope.wins++;
+      if (p.dead) scope.deaths++;
       if (!scope.byRole[role]) scope.byRole[role] = { games: 0, wins: 0 };
       scope.byRole[role].games++;
       if (won) scope.byRole[role].wins++;
@@ -267,8 +286,8 @@ function runOne(mode, seed, gameIndex) {
       bm.games++; bm.rounds += roundN;
       seats.forEach(function (s) {
         let h = A.heroMap[s.heroId];
-        if (!h) h = A.heroMap[s.heroId] = { heroId: s.heroId, heroName: s.heroName, games: 0, wins: 0, damage: 0, kills: 0, score: 0, mvp: 0 };
-        h.games++; if (s.won) h.wins++;
+        if (!h) h = A.heroMap[s.heroId] = { heroId: s.heroId, heroName: s.heroName, games: 0, wins: 0, deaths: 0, damage: 0, kills: 0, score: 0, mvp: 0 };
+        h.games++; if (s.won) h.wins++; if (s.dead) h.deaths++;
         h.damage += s.damage; h.kills += s.kills; h.score += s.score; if (s.mvp) h.mvp++;
       });
       seats.forEach(function (s) { bm.score += s.score; bm.kills += s.kills; bm.damage += s.damage; bm.seats++; });

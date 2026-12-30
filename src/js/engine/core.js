@@ -391,10 +391,12 @@
         wineUsed: {}, strikeUsed: {}, strikeLimit: {}, damageBonus: {},
         extraTargets: {}, noDodge: {}, immuneDamage: {}, immuneChain: {},
         immuneFlip: {}, immuneDiscardEquip: {}, damageAsHeal: {},
+        transientImmune: {},
         preventDamage: {}, rangeMod: {}, rangeOverride: {}, distMod: {},
         canUseStrike: {}, canUseTrick: {}, skippedDraw: {}, skippedPlay: {},
         usedSkills: {}, manualSkillUsed: {}, revealedHands: {}, dodgeRequired: {}, ignoreArmor: {},
-        ignoreDistance: {}, ignoreStrikeLimit: {}, banUse: {}, banUseMeta: {},
+        ignoreDistance: {}, ignoreStrikeLimit: {},
+        permIgnoreDistance: {}, permIgnoreStrikeLimit: {}, banUse: {}, banUseMeta: {},
         turnSerial: 0, turnCount: {},
         playedTurn: {}, healedTurn: {}, usedLastTurn: {}, everUsedSkills: {},
         optionSets: {}, choiceSeq: {}, declaredFor: {}
@@ -630,6 +632,17 @@
       });
     }
 
+    // Clear transient immunity that expires at own next turn start (chanzu-style);
+    // permanent immunity granted by locked skills is not listed here and is preserved.
+    function clearTransientImmune(pid) {
+      var tr = g.flags.transientImmune && g.flags.transientImmune[pid];
+      if (!tr) return;
+      if (tr.ALL_DAMAGE) delete g.flags.immuneDamage[pid];
+      if (tr.CHAIN) delete g.flags.immuneChain[pid];
+      if (tr.FLIP) delete g.flags.immuneFlip[pid];
+      delete g.flags.transientImmune[pid];
+    }
+
     // -----------------------------------------------------------------------
     // Players
     // -----------------------------------------------------------------------
@@ -816,8 +829,14 @@
       emit('equip', { pid: pid, card: null, slot: slot, removed: cardView(card) });
       trigger(TIMING.ON_EQUIP_CHANGE, { pid: pid, card: card, slot: slot, equipped: false });
       trigger(TIMING.ON_CARD_LOST, { pid: pid, card: card, zone: 'equip:' + slot });
-      if (card && defOf(card) && defOf(card).effect_id === 'EFF_ARMOR_IRON' && !g.players[pid].dead) {
-        api.heal(pid, 1); // iron armor heal-on-lose (locked)
+      if (card && defOf(card) && !g.players[pid].dead) {
+        var lostDef = defOf(card);
+        var healOnLose = lostDef.effect_id === 'EFF_ARMOR_IRON' ||
+          (lostDef.tags && lostDef.tags.indexOf('heal_on_lose') >= 0);
+        if (healOnLose) {
+          api.heal(pid, 1); // 白银狮子/玄铁重铠：失去装备时回复 1 点体力
+          ruleLog('EQUIP_HEAL_ON_LOSE', { src: pid, by: 'card:' + card.card_id });
+        }
       }
     }
     function equip(pid, card) {
@@ -1016,6 +1035,8 @@
       };
       if (!dyingAlreadyActive) pushFrame(follow); // caller paused; follow sits under any dying interrupt
       hpChange(target, -ctx.amount, { source: ctx.source, reason: 'damage', by: ctx.by });
+      g.flags.lastSrcByTarget = g.flags.lastSrcByTarget || {};
+      g.flags.lastSrcByTarget[target] = source;
       ruleLog('DAMAGE', { src: ctx.source, dst: target, type: ctx.damage_type,
                           value: ctx.amount, by: ctx.by,
                           extra: ctx.is_transmitted ? 'transmitted' : null });
@@ -1390,6 +1411,7 @@
       g.flags.turnCount = g.flags.turnCount || {};
       g.flags.turnCount[pid] = (g.flags.turnCount[pid] || 0) + 1;
       expireBans(pid);
+      clearTransientImmune(pid);
       if (g.players[pid].skipNextTurn || g.players[pid].flipped) {
         g.players[pid].skipNextTurn = false;
         g.players[pid].flipped = false;
@@ -1410,6 +1432,9 @@
       g.flags.noDodge[pid] = false;
       g.flags.skippedDraw[pid] = false;
       g.flags.skippedPlay[pid] = false;
+      // 回合级忽略开火次数/距离：每回合开始清零（锁定技的永久豁免存于 perm 层，保留）
+      g.flags.ignoreStrikeLimit[pid] = false;
+      g.flags.ignoreDistance[pid] = false;
       g.flags.usedSkills[pid] = {};
       g.flags.rangeMod[pid] = 0;
       g.flags.rangeOverride[pid] = null;
@@ -1811,6 +1836,21 @@
             });
           }
         }
+        // 丈八蛇矛（古灵精怪枪）：两张手牌当【开火】使用
+        var wdef0 = defOf(p.equip.weapon);
+        if (Cards && Cards.synthStrike && wdef0 && (wdef0.tags || []).indexOf('two_cards_as_strike') >= 0 && p.hand.length >= 2) {
+          var synth0 = Cards.synthStrike(g);
+          // 转化开火同样受每回合【开火】次数、禁开火、目标合法性约束（避免同一出牌阶段无限连打）
+          if (!Cards.canPlay || Cards.canPlay(g, api, pid, synth0)) {
+            var synthTargets0 = (Cards.targetsFor && Cards.targetsFor(g, api, pid, synth0)) || [];
+            if (synthTargets0.length > 0) out.push({
+              type: 'play', pid: pid, convert: [p.hand[0].card_id, p.hand[1].card_id],
+              cardUid: synth0.card_id, cardName: 'strike', name_key: synth0.name_key,
+              displayName: t(synth0.name_key),
+              targets: synthTargets0
+            });
+          }
+        }
         heroSkills(pid).forEach(function (sid) {
           if (!lordSkillActive(pid, sid)) return;
           var spec = Data.skillById[sid];
@@ -1983,6 +2023,25 @@
         return getState(pid);
       }
       if (action.type === 'play' && g.pending.type === 'play') {
+        // 丈八蛇矛：两张手牌转化为一张【开火】
+        var cwDef = defOf(p.equip.weapon);
+        if (cwDef && (cwDef.tags || []).indexOf('two_cards_as_strike') >= 0) {
+          var convertUids = Array.isArray(action.convert) && action.convert.length === 2 ? action.convert : null;
+          // AI/上游可能只回传合成牌 cardUid（未带 convert），此时取当前前两张手牌作为转化素材
+          if (!convertUids && action.cardUid && String(action.cardUid).indexOf('__oddgun_') === 0) {
+            if (p.hand.length >= 2) convertUids = [p.hand[0].card_id, p.hand[1].card_id];
+          }
+          if (convertUids) {
+            var synthC = Cards.synthStrike(g);
+            if (Cards.canPlay && !Cards.canPlay(g, api, pid, synthC)) return getState(pid);
+            var targetsC = (action.targets && action.targets.length) ? action.targets :
+              ((Cards.targetsFor && Cards.targetsFor(g, api, pid, synthC)) || []);
+            g.pending = null;
+            Cards.convertTwoAsStrike(g, api, pid, convertUids, targetsC);
+            if (!g.resp.length && !g.dying && g.phase === 'play') advance(); else syncPending();
+            return getState(pid);
+          }
+        }
         var c = handCard(pid, action.cardUid);
         if (!c || !Cards || !Cards.canPlay || !Cards.canPlay(g, api, pid, c)) return getState(pid);
         var targets = (action.targets && action.targets.length) ? action.targets :
@@ -1990,7 +2049,8 @@
         g.pending = null;
         removeHandCard(pid, c.card_id);
         var d = defOf(c);
-        if (!d || d.category !== 'equip') g.discard.push(c);
+        // 延时锦囊由 Cards.use 放进目标判定区（或判定区满时弃置），不能预先同时塞进弃牌堆，否则同一张牌会复制成多份
+        if (!d || (d.category !== 'equip' && d.sub_type !== 'trick_delayed')) g.discard.push(c);
         // 星际改造·火星：非「爱」使用【开火】须额外弃置一张手牌，否则此【开火】无效
         if (g.flags.env === 'MARS' && g.flags.envOwner != null && pid !== g.flags.envOwner && d && d.sub_type === 'strike') {
           if (p.hand.length >= 1) {
